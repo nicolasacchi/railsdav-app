@@ -51,6 +51,21 @@ docker compose up --build
 
 Then open [http://localhost:3000](http://localhost:3000).
 
+## Searching contacts
+
+`GET /contacts?q=...` searches every contact you can see (owned address books plus accepted shares) across all pages. Matching is accent- and case-insensitive, ANDs whitespace-separated tokens, and also matches organization, nickname, all email addresses, vCard categories and phone digits (formatted numbers are folded to digits).
+
+- Encrypted (E2EE) contacts and vCard notes/URLs/addresses are **not** searchable from the web.
+- The query runs server-side, so results are correct beyond the first page; pagination, address-book and group filters preserve `q`.
+
+## Maintenance
+
+Search projections are rebuilt automatically on every contact write (web, CardDAV PUT, encryption change). To rebuild after a bulk import or a restore from a pre-migration backup:
+
+```sh
+bin/rails contacts:rebuild_search_projections
+```
+
 ## CardDAV
 
 Point a CardDAV client at:

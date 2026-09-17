@@ -18,13 +18,21 @@
       </div>
 
       <div class="contacts-toolbar">
-        <div class="search-wrapper">
+        <form action="<%= all_contacts_path %>" method="get" class="search-wrapper" style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
+          <% if @selected_addressbook_id.present? %>
+            <input type="hidden" name="addressbook_id" value="<%= @selected_addressbook_id %>">
+          <% end %>
+          <% if @selected_group_id.present? %>
+            <input type="hidden" name="group_id" value="<%= @selected_group_id %>">
+          <% end %>
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <input type="text" class="search-input" id="contact-search"
-                 placeholder="Search contacts..." autocomplete="off">
-        </div>
+          <input type="text" class="search-input" id="contact-search" name="q" value="<%= @q %>" style="min-width: 0; min-height: 44px;"
+                 aria-label="Search contacts" placeholder="Search contacts..." autocomplete="off">
+          <button type="submit" class="btn btn-sm" style="min-height: 44px; flex-shrink: 0;">Search</button>
+        </form>
         <% if @addressbooks_for_filter.size > 1 %>
-          <select id="addressbook-filter" onchange="if(this.value){window.location.href='?addressbook_id='+this.value}else{window.location.href=window.location.pathname}">
+          <select id="addressbook-filter" data-path="<%= all_contacts_path %>" data-query="<%= { q: @q.presence, group_id: @selected_group_id }.compact.to_query %>"
+                  onchange="var query = new URLSearchParams(this.dataset.query); if (this.value) query.set('addressbook_id', this.value); window.location.href = this.dataset.path + (query.toString() ? '?' + query.toString() : '');">
             <option value="">All addressbooks</option>
             <% @addressbooks_for_filter.each do |ab| %>
               <% label = ab.user_id == current_user.id ? ab.displayname : "#{ab.displayname} (#{ab.user.username})" %>
@@ -38,9 +46,9 @@
 
       <% if @groups.any? %>
         <div class="group-filter">
-          <a href="<%= request.path %>?<%= { addressbook_id: @selected_addressbook_id }.compact.to_query %>" class="group-tag <%= 'active' unless @selected_group_id && @selected_group_id > 0 %>">All</a>
+          <a href="<%= all_contacts_path({ addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' unless @selected_group_id && @selected_group_id > 0 %>">All</a>
           <% @groups.each do |group| %>
-            <a href="<%= request.path %>?<%= { group_id: group.id, addressbook_id: @selected_addressbook_id }.compact.to_query %>" class="group-tag <%= 'active' if @selected_group_id == group.id %>">
+            <a href="<%= all_contacts_path({ group_id: group.id, addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' if @selected_group_id == group.id %>">
               <%= group.name %> <span class="group-count">(<%= group.contacts.individuals.count %>)</span>
             </a>
           <% end %>
@@ -49,20 +57,31 @@
     </div>
 
     <div class="contacts-scroll">
+      <% if @q.present? %>
+        <div class="search-result-tools">
+          <span class="search-hint">Encrypted contacts can't be searched from the web.</span>
+          <%= link_to "Clear search", all_contacts_path({ addressbook_id: @selected_addressbook_id, group_id: @selected_group_id }.compact), class: "btn btn-sm" %>
+        </div>
+      <% end %>
       <% if @parsed_contacts.empty? %>
         <div class="empty-state">
-          <p>No contacts yet.</p>
-          <% if @writable_addressbooks.any? %>
-            <p>Click "+ New" to add your first contact.</p>
+          <% if @q.present? %>
+            <p>No contacts match "<%= @q %>".</p>
+          <% else %>
+            <p>No contacts yet.</p>
+            <% if @writable_addressbooks.any? %>
+              <p>Click "+ New" to add your first contact.</p>
+            <% end %>
           <% end %>
         </div>
       <% else %>
-        <% @grouped_contacts.sort.each do |letter, items| %>
-          <div class="letter-heading" id="letter-<%= letter %>"><%= letter %></div>
+        <% (@q.present? ? [[nil, @parsed_contacts]] : @grouped_contacts.sort).each do |letter, items| %>
+          <% unless @q.present? %>
+            <div class="letter-heading" id="letter-<%= letter %>"><%= letter %></div>
+          <% end %>
           <ul class="contact-list">
             <% items.each do |item| %>
-              <% search_text = [item[:display]&.full_name, item[:display]&.emails&.map { |e| e[:value] }, item[:display]&.phones&.map { |p| p[:value] }, item[:addressbook].displayname, item[:display]&.categories].flatten.compact.join(' ').downcase %>
-              <li class="contact-item" data-search="<%= search_text %>" data-href="<%= addressbook_contact_path(item[:addressbook].uri, item[:contact].uri) %>">
+              <li class="contact-item" data-href="<%= addressbook_contact_path(item[:addressbook].uri, item[:contact].uri) %>">
                 <div>
                   <div class="contact-name">
                     <a href="<%= addressbook_contact_path(item[:addressbook].uri, item[:contact].uri) %>" data-panel-link>
@@ -70,8 +89,9 @@
                     </a>
                     <span class="contact-addressbook-badge"><%= item[:addressbook].displayname %><% if item[:addressbook].user_id != current_user.id %> (<%= item[:addressbook].user.username %>)<% end %></span>
                   </div>
-                  <% if item[:display]&.emails&.any? %>
-                    <div class="contact-meta"><%= item[:display].emails.first[:value] %></div>
+                  <% contact_meta = item[:search_context].presence || item[:display]&.emails&.first&.dig(:value) %>
+                  <% if contact_meta.present? %>
+                    <div class="contact-meta"><%= contact_meta %></div>
                   <% end %>
                 </div>
                 <% if item[:display]&.phones&.any? %>
@@ -86,13 +106,13 @@
       <% if @pagy.pages > 1 %>
         <div class="pagination">
           <% if @pagy.previous %>
-            <a href="<%= request.path %>?<%= { page: @pagy.previous, addressbook_id: @selected_addressbook_id, group_id: @selected_group_id }.compact.to_query %>" class="btn btn-sm">&laquo; Prev</a>
+            <a href="<%= all_contacts_path({ page: @pagy.previous, addressbook_id: @selected_addressbook_id, group_id: @selected_group_id, q: @q.presence }.compact) %>" class="btn btn-sm">&laquo; Prev</a>
           <% else %>
             <span class="btn btn-sm disabled">&laquo; Prev</span>
           <% end %>
           <span class="pagination-info">Page <%= @pagy.page %> of <%= @pagy.pages %></span>
           <% if @pagy.next %>
-            <a href="<%= request.path %>?<%= { page: @pagy.next, addressbook_id: @selected_addressbook_id, group_id: @selected_group_id }.compact.to_query %>" class="btn btn-sm">Next &raquo;</a>
+            <a href="<%= all_contacts_path({ page: @pagy.next, addressbook_id: @selected_addressbook_id, group_id: @selected_group_id, q: @q.presence }.compact) %>" class="btn btn-sm">Next &raquo;</a>
           <% else %>
             <span class="btn btn-sm disabled">Next &raquo;</span>
           <% end %>
@@ -100,7 +120,7 @@
       <% end %>
     </div>
 
-    <% if @parsed_contacts.any? && @pagy.pages <= 1 %>
+    <% if @q.blank? && @parsed_contacts.any? && @pagy.pages <= 1 %>
       <div class="alphabet-bar">
         <% ('A'..'Z').each do |letter| %>
           <% if @grouped_contacts.key?(letter) %>
@@ -157,7 +177,7 @@
             panel.appendChild(source.firstChild);
           }
         }
-        history.pushState(null, "", "/contacts#" + href);
+        history.pushState(null, "", window.location.pathname + window.location.search + "#" + href);
         highlightActive();
       })
       .catch(function(err) {
@@ -252,22 +272,5 @@
     }
   })();
 
-  // Client-side search
-  var search = document.getElementById("contact-search");
-  if (search) {
-    search.addEventListener("input", function() {
-      var q = this.value.toLowerCase();
-      sidebar.querySelectorAll(".contact-item").forEach(function(el) {
-        var text = el.getAttribute("data-search") || "";
-        el.style.display = (!q || text.includes(q)) ? "" : "none";
-      });
-      sidebar.querySelectorAll(".letter-heading").forEach(function(h) {
-        var list = h.nextElementSibling;
-        if (!list) { h.style.display = "none"; return; }
-        var visible = list.querySelectorAll(".contact-item:not([style*='display: none'])");
-        h.style.display = visible.length > 0 ? "" : "none";
-      });
-    });
-  }
 })();
 <% end %>

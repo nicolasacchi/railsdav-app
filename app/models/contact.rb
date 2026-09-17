@@ -1,6 +1,8 @@
 require "e2ee/detection"
 
 class Contact < ApplicationRecord
+  include ContactSearchNormalization
+
   belongs_to :addressbook
   has_many :contact_group_memberships, dependent: :destroy
   has_many :contact_groups, through: :contact_group_memberships
@@ -26,6 +28,7 @@ class Contact < ApplicationRecord
   before_validation :compute_etag, if: -> { vcard_data.present? && vcard_data_changed? }
   before_validation :extract_uid, if: -> { vcard_data.present? && vcard_data_changed? && !encrypted? }
   before_validation :cache_display_name, if: -> { vcard_data.present? && vcard_data_changed? }
+  before_validation :build_search_projections, if: -> { vcard_data_changed? || encrypted_changed? || kind_changed? || uid_changed? }
   after_save :sync_groups_from_vcard, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
   after_save :sync_phone_numbers, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
 
@@ -60,6 +63,28 @@ class Contact < ApplicationRecord
   end
 
   private
+
+  def build_search_projections
+    self.search_name_text = ""
+    self.search_content_text = ""
+    self.search_phone_digits = ""
+    return if encrypted? || bootstrap_vcard? || kind != "individual"
+
+    parsed = Vcard::Parser.parse(raw_vcard_data)
+    return unless parsed
+
+    self.search_name_text = ContactSearchNormalization.normalize([
+      parsed.full_name, parsed.first_name, parsed.last_name, parsed.middle_name,
+      parsed.name_prefix, parsed.name_suffix, parsed.nickname,
+      parsed.phonetic_first_name, parsed.phonetic_last_name
+    ].compact.join(" "))
+    self.search_content_text = ContactSearchNormalization.normalize([
+      parsed.organization, *parsed.emails.map { |email| email[:value] }, *parsed.categories
+    ].compact.join(" "))
+    self.search_phone_digits = parsed.phones.map do |phone|
+      ContactSearchNormalization.phone_digits(phone[:value])
+    end.reject(&:empty?).join(" ")
+  end
 
   def compute_etag
     self.etag = "\"#{Digest::SHA256.hexdigest(raw_vcard_data)}\""

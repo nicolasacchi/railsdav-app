@@ -23,7 +23,7 @@ class ContactsController < ApplicationController
     end
 
     addressbook_ids = addressbooks_to_show.map(&:id)
-    scope = Contact.individuals.non_bootstrap.where(addressbook_id: addressbook_ids).display_order
+    scope = Contact.individuals.non_bootstrap.where(addressbook_id: addressbook_ids).display_order.order(id: :asc)
 
     # Group filtering
     @groups = ContactGroup.where(addressbook_id: addressbook_ids).ordered
@@ -33,13 +33,22 @@ class ContactsController < ApplicationController
                    .where(contact_group_memberships: { contact_group_id: @selected_group_id })
     end
 
+    @q = params[:q].to_s.strip
+    scope = Contacts::Search.call(scope, @q)
+    query_tokens = @q.split.map { |token| ContactSearchNormalization.normalize(token) }.reject(&:empty?)
+    phone_queries = (query_tokens + [ContactSearchNormalization.normalize(@q)]).filter_map do |token|
+      digits = ContactSearchNormalization.phone_digits(token)
+      digits if token.match?(Contacts::Search::PHONE_PATTERN) && digits.length >= 3
+    end.uniq
+
     @contact_count = scope.count
     @pagy, contacts = pagy(scope)
 
     ab_lookup = addressbooks_to_show.index_by(&:id)
     @parsed_contacts = contacts.map do |c|
       display = c.encrypted? ? nil : Vcard::Parser.parse(c.vcard_data)
-      { contact: c, display: display, addressbook: ab_lookup[c.addressbook_id] }
+      { contact: c, display: display, addressbook: ab_lookup[c.addressbook_id],
+        search_context: matching_search_context(display, query_tokens, phone_queries) }
     end
 
     @grouped_contacts = @parsed_contacts.group_by do |item|
@@ -148,6 +157,21 @@ class ContactsController < ApplicationController
   end
 
   private
+
+  def matching_search_context(display, query_tokens, phone_queries)
+    return if display.nil? || query_tokens.empty?
+
+    values = display.emails.map { |email| [email[:value], false] } +
+      display.phones.map { |phone| [phone[:value], true] } + [[display.organization, false]]
+    match = values.find do |value, phone|
+      next false if value.blank?
+
+      normalized = ContactSearchNormalization.normalize(value)
+      query_tokens.any? { |token| normalized.include?(token) } ||
+        (phone && phone_queries.any? { |digits| ContactSearchNormalization.phone_digits(value).include?(digits) })
+    end
+    match&.first
+  end
 
   def set_addressbook
     @addressbook = current_user.addressbooks.find_by(uri: params[:addressbook_uri])

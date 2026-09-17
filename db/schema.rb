@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_10_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_09_17_000001) do
   create_table "addressbook_shares", force: :cascade do |t|
     t.integer "addressbook_id", null: false
     t.datetime "created_at", null: false
@@ -90,6 +90,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_10_000001) do
     t.string "encryption_version"
     t.string "etag", null: false
     t.string "kind", default: "individual", null: false
+    t.text "search_content_text", default: ""
+    t.text "search_name_text", default: ""
+    t.text "search_phone_digits", default: ""
     t.string "uid", null: false
     t.datetime "updated_at", null: false
     t.string "uri", null: false

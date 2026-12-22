@@ -1094,6 +1094,7 @@ body:has(.contacts-layout) .container { width: 100%; }
 /* A phone number keeps to one line; a long name next to it wraps instead. */
 .contact-item > div { min-width: 0; }
 .contact-item > .contact-meta { flex-shrink: 0; margin-left: 0.75rem; white-space: nowrap; }
+main > .container > .flash { margin-top: 1rem; }
 
 /* Wide tables scroll inside their card instead of scrolling the page. */
 .card:has(> .admin-table) { overflow-x: auto; }
@@ -1111,6 +1112,9 @@ body:has(.contacts-layout) .container { width: 100%; }
   .nav-user { margin-left: auto; }
   .nav-toggle { order: 2; margin-left: 0; min-width: 44px; min-height: 44px; justify-content: center; align-items: center; }
   .nav-user { border-bottom: 0; }
+  /* With copy and call buttons beside it, the number leaves the name no room. */
+  .card .contact-item { flex-wrap: wrap; }
+  .card .contact-item > .contact-meta { margin-left: 0; }
   .admin-table { white-space: nowrap; }
   .cookie-table { display: block; overflow-x: auto; }
   /* The list scrolls with the page here, so a sticky letter would hide under the navbar. */

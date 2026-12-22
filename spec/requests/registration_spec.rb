@@ -71,7 +71,7 @@ RSpec.describe "Registration", type: :request do
         password: "password123",
         password_confirmation: "password123"
       } }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "shows errors for duplicate username" do
@@ -82,7 +82,7 @@ RSpec.describe "Registration", type: :request do
         password: "password123",
         password_confirmation: "password123"
       } }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include("has already been taken")
     end
 
@@ -92,7 +92,7 @@ RSpec.describe "Registration", type: :request do
         password: "password123",
         password_confirmation: "different"
       } }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 

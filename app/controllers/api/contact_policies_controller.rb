@@ -14,11 +14,11 @@ module Api
     def create
       policy = params[:policy].to_s
       unless Addressbook::CALL_SCREENING_POLICIES.include?(policy)
-        return render(json: { ok: false, error: "invalid_policy" }, status: :unprocessable_entity)
+        return render(json: { ok: false, error: "invalid_policy" }, status: :unprocessable_content)
       end
 
       e164 = SpamNumber.normalize_e164(params[:phone])
-      return render(json: { ok: false, error: "invalid_phone" }, status: :unprocessable_entity) if e164.nil?
+      return render(json: { ok: false, error: "invalid_phone" }, status: :unprocessable_content) if e164.nil?
 
       contact = existing_contact_for(e164)
       if contact
@@ -26,7 +26,7 @@ module Api
         contact.addressbook.record_sync_change!(uri: contact.uri, change_type: "modified")
       else
         book = target_addressbook_for_api_user
-        return render(json: { ok: false, error: "no_addressbook" }, status: :unprocessable_entity) if book.nil?
+        return render(json: { ok: false, error: "no_addressbook" }, status: :unprocessable_content) if book.nil?
         vcard = Vcard::Parser.generate(full_name: params[:name].to_s.presence || e164, phones: [ e164 ])
         contact = book.contacts.create!(uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard, call_screening_policy: policy)
         book.record_sync_change!(uri: contact.uri, change_type: "created")

@@ -9,11 +9,11 @@ module Api
 
     def create
       e164 = SpamNumber.normalize_e164(params[:phone])
-      return render(json: { ok: false, error: "invalid_phone" }, status: :unprocessable_entity) if e164.nil?
+      return render(json: { ok: false, error: "invalid_phone" }, status: :unprocessable_content) if e164.nil?
 
       source = params[:source].to_s.presence || "ntfy_report"
       unless valid_source?(source)
-        return render(json: { ok: false, error: "invalid_source" }, status: :unprocessable_entity)
+        return render(json: { ok: false, error: "invalid_source" }, status: :unprocessable_content)
       end
 
       SpamNumber.upsert_report!(

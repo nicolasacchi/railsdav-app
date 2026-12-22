@@ -58,7 +58,7 @@ RSpec.describe "Admin::Users", type: :request do
     it "renders errors on invalid update" do
       other = create(:user, username: "taken")
       patch admin_user_path(regular_user), params: { user: { username: "taken" } }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "toggles admin flag" do

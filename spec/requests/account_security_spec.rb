@@ -38,7 +38,7 @@ RSpec.describe "Account security", type: :request do
 
       patch profile_path, params: { user: { email: "attacker@example.com" } }
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).to include("Enter your current password to change the email address.")
       expect(user.reload.email).to eq(email)
     end

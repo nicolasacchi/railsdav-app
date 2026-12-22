@@ -83,7 +83,7 @@ RSpec.describe "Api per-tenant token auth", type: :request do
     it "cannot file a report as a manual entry or another feed" do
       %w[manual feed:tellows feed:callscreen_auto2].each do |source|
         post "/api/spam_reports", headers: auth, params: { phone: "+393331234567", source: source }
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response).to have_http_status(:unprocessable_content)
       end
       expect(SpamNumber.count).to eq(0)
     end

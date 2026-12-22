@@ -99,7 +99,7 @@ class ContactsController < ApplicationController
 
     @display = Vcard::Parser.parse(vcard_data)
     @groups = @addressbook.contact_groups.ordered
-    render :new, status: :unprocessable_entity
+    render :new, status: :unprocessable_content
   end
 
   def edit
@@ -147,7 +147,7 @@ class ContactsController < ApplicationController
     @raw_vcard = raw
     @display = Vcard::Parser.parse(raw ? @contact.vcard_data_in_database : vcard_data)
     @groups = @addressbook.contact_groups.ordered
-    render :edit, status: :unprocessable_entity
+    render :edit, status: :unprocessable_content
   end
 
   def destroy
@@ -189,7 +189,7 @@ class ContactsController < ApplicationController
     @unsaved_raw = raw unless opened
     @contact.errors.add(:base, "This contact was changed elsewhere while you were editing it, so nothing was saved. " \
                                "The form now shows the current version: make your changes again and save.")
-    render :edit, status: :unprocessable_entity
+    render :edit, status: :unprocessable_content
   end
 
   # The raw vCard box carries the version the page was opened on, unless the

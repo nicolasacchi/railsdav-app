@@ -30,7 +30,7 @@ module Admin
       if @user.save
         redirect_to admin_user_path(@user), notice: "User created."
       else
-        render :new, status: :unprocessable_entity
+        render :new, status: :unprocessable_content
       end
     end
 
@@ -43,7 +43,7 @@ module Admin
         session[:auth] = session_stamp(@user) if @user.id == current_user.id
         redirect_to admin_user_path(@user), notice: "User updated."
       else
-        render :edit, status: :unprocessable_entity
+        render :edit, status: :unprocessable_content
       end
     end
 

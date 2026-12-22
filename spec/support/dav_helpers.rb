@@ -47,7 +47,8 @@ module DavHelpers
     h.merge!(basic_auth_header(user.username, password || DAV_TEST_PASSWORD)) if user
     h["HTTP_IF_MATCH"] = if_match if if_match
     h["HTTP_IF_NONE_MATCH"] = if_none_match if if_none_match
-    process(:put, path, headers: h, params: body)
+    # Rack's mock request marks the string it is given as binary.
+    process(:put, path, headers: h, params: body.dup)
   end
 
   def dav_get(path, user: nil, password: nil, if_none_match: nil)

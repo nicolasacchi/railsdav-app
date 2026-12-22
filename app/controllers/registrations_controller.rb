@@ -52,7 +52,7 @@ class RegistrationsController < ApplicationController
       start_session_for(@user)
       redirect_to all_contacts_path, notice: "Account created successfully."
     else
-      render :new, status: :unprocessable_entity
+      render :new, status: :unprocessable_content
     end
   end
 

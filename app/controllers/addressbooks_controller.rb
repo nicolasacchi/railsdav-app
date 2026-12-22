@@ -35,7 +35,7 @@ class AddressbooksController < ApplicationController
       flash[:dav_password] = @addressbook.initial_dav_password
       redirect_to addressbook_path(@addressbook.uri), notice: "Address book created. Copy its DAV password now — it won't be shown again."
     else
-      render :new, status: :unprocessable_entity
+      render :new, status: :unprocessable_content
     end
   end
 
@@ -46,7 +46,7 @@ class AddressbooksController < ApplicationController
     if @addressbook.update(addressbook_params)
       redirect_to addressbook_path(@addressbook.uri), notice: "Address book updated."
     else
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   end
 

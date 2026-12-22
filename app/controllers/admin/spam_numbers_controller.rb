@@ -37,7 +37,7 @@ module Admin
           Rails.logger.info("[ADMIN] #{current_user.username} added spam_number phone=#{@spam_number.phone} id=#{@spam_number.id}")
           redirect_to admin_spam_number_path(@spam_number), notice: "Spam number added."
         else
-          render :new, status: :unprocessable_entity
+          render :new, status: :unprocessable_content
         end
       end
     end
@@ -50,7 +50,7 @@ module Admin
       if @spam_number.update(update_params)
         redirect_to admin_spam_number_path(@spam_number), notice: "Notes updated."
       else
-        render :edit, status: :unprocessable_entity
+        render :edit, status: :unprocessable_content
       end
     end
 

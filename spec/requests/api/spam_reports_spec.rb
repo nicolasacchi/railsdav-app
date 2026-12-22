@@ -68,7 +68,7 @@ RSpec.describe "Api::SpamReports", type: :request do
 
     it "returns 422 on invalid phone" do
       post "/api/spam_reports", params: { phone: "garbage" }, headers: auth_header
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(JSON.parse(response.body)).to eq("ok" => false, "error" => "invalid_phone")
     end
 
@@ -76,7 +76,7 @@ RSpec.describe "Api::SpamReports", type: :request do
       post "/api/spam_reports",
            params: { phone: phone, source: "evil" },
            headers: auth_header
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(JSON.parse(response.body)).to eq("ok" => false, "error" => "invalid_source")
     end
 

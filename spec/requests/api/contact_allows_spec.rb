@@ -25,7 +25,7 @@ RSpec.describe "Api::ContactAllows", type: :request do
 
     it "422 for a non-E.164 phone" do
       post "/api/contacts/upsert_allow", params: { phone: "anonymous" }, headers: auth_header
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "creates an allow contact when the number is unknown" do

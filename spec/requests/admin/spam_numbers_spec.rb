@@ -53,7 +53,7 @@ RSpec.describe "Admin::SpamNumbers", type: :request do
 
     it "rejects an invalid phone with 422" do
       post admin_spam_numbers_path, params: { spam_number: { phone: "garbage" } }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "logs an [ADMIN] line on create" do

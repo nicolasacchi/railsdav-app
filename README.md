@@ -2,13 +2,13 @@
 
 Self-hosted [CardDAV](https://datatracker.ietf.org/doc/html/rfc6352) server with a web UI for address books and contacts.
 
-- **Stack:** Rails 8.1, Ruby 3.4.8, SQLite
+- **Stack:** Rails 8.1, Ruby 3.4.13, SQLite
 - **CardDAV** is implemented in-tree (`app/middleware/card_dav`). This application does **not** use the `nicolasacchi/railsdav` gem.
 - **Source:** [github.com/nicolasacchi/railsdav-app](https://github.com/nicolasacchi/railsdav-app)
 
 ## Requirements
 
-- Ruby 3.4.8 and Bundler (development)
+- Ruby 3.4.13 and Bundler (development)
 - SQLite 3
 - Docker and Docker Compose (optional, production-like)
 

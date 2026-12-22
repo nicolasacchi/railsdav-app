@@ -30,7 +30,7 @@ class PasswordResetsController < ApplicationController
       start_session_for(@user)
       redirect_to all_contacts_path, notice: "Password has been reset. You are now logged in."
     else
-      render :edit, status: :unprocessable_entity
+      render :edit, status: :unprocessable_content
     end
   end
 end

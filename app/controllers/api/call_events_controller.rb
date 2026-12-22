@@ -17,11 +17,11 @@ module Api
 
     def create
       e164 = SpamNumber.normalize_e164(text_param(:phone))
-      return render(json: { ok: false, error: "invalid_phone" }, status: :unprocessable_entity) if e164.nil?
+      return render(json: { ok: false, error: "invalid_phone" }, status: :unprocessable_content) if e164.nil?
 
       status = text_param(:status).to_s
       unless STATUS_FORMAT.match?(status)
-        return render(json: { ok: false, error: "invalid_status" }, status: :unprocessable_entity)
+        return render(json: { ok: false, error: "invalid_status" }, status: :unprocessable_content)
       end
 
       result = Contacts::CallerCapture.call(

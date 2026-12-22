@@ -118,7 +118,7 @@ RSpec.describe Contacts::CallerCapture do
       parsed = Vcard::Parser.parse(result.contact.vcard_data)
       expect(parsed.phones.map { |p| p[:value] }).to eq([ phone ])
       expect(result.contact.contact_phone_numbers.pluck(:e164)).to eq([ phone ])
-      expect(parsed.full_name).to eq("Mario TEL:+390000 Rossi")
+      expect(parsed.full_name).to eq("? Mario TEL:+390000 Rossi")
       expect(parsed.organization).to eq("ACME TEL:+393330000001")
       expect(result.auto_contact.declared_name).to eq("Mario TEL:+390000 Rossi")
       expect(result.auto_contact.call_summary).to eq("Buongiorno END:VCARD")

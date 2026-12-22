@@ -47,6 +47,66 @@ RSpec.describe Contacts::Importer do
     end
   end
 
+  describe "limits" do
+    def vcf_with(count)
+      Array.new(count) { |i| "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bulk-#{i}\r\nFN:Bulk #{i}\r\nEND:VCARD\r\n" }.join
+    end
+
+    def import(content)
+      described_class.new(addressbook: addressbook, file: make_file(content, "contacts.vcf"), filename: "contacts.vcf").call
+    end
+
+    it "refuses a file with more contacts than the limit, importing none of them" do
+      stub_const("Contacts::Importer::MAX_CARDS", 3)
+
+      expect { import(vcf_with(4)) }.to raise_error(Contacts::Importer::ParseError, /more than 3 contacts/)
+      expect(addressbook.contacts.count).to eq(0)
+    end
+
+    it "refuses a file over the size limit" do
+      stub_const("Contacts::Importer::MAX_BYTES", 100)
+
+      expect { import(vcf_with(4)) }.to raise_error(Contacts::Importer::ParseError, /larger than/)
+    end
+
+    it "gives each batch a newer sync token, so a client syncing mid-import still gets the rest" do
+      stub_const("Contacts::Importer::BATCH_SIZE", 2)
+      before = addressbook.sync_token
+
+      result = import(vcf_with(5))
+
+      expect(result.imported).to eq(5)
+      tokens = addressbook.sync_changes.order(:id).pluck(:sync_token)
+      expect(tokens.uniq.size).to eq(3)
+      expect(tokens).to eq(tokens.sort)
+      expect(tokens.first).to be > before
+    end
+
+    it "counts a card too large to store as failed and imports the others" do
+      huge = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:huge-1\r\nFN:Huge\r\nNOTE:#{'x' * (Contact::MAX_VCARD_BYTES + 1)}\r\nEND:VCARD\r\n"
+
+      result = import(huge + vcf_with(1))
+
+      expect(result.imported).to eq(1)
+      expect(result.failed).to eq(1)
+      expect(addressbook.contacts.pluck(:uid)).to eq([ "bulk-0" ])
+    end
+
+    it "leaves an encrypted contact with the same UID untouched" do
+      blob = SecureRandom.random_bytes(64)
+      encrypted = addressbook.contacts.new(uri: "enc.vcf", uid: "bulk-0", encrypted: true)
+      encrypted.vcard_data = blob
+      encrypted.save!
+
+      result = import(vcf_with(2))
+
+      expect(result.failed).to eq(1)
+      expect(result.imported).to eq(1)
+      expect(encrypted.reload.vcard_data.b).to eq(blob.b)
+      expect(encrypted).to be_encrypted
+    end
+  end
+
   describe "CSV import" do
     let(:csv_content) do
       "uid,full_name,first_name,last_name,email_1,phone_1,organization,title,note\n" \

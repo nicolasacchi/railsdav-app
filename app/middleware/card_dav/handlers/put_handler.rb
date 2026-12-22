@@ -16,7 +16,9 @@ module CardDav
         return text_response(413, "Request body too large") if context.body.bytesize > 1_048_576
 
         vcard_data = context.body
-        is_encrypted = E2ee::Detection.encrypted?(vcard_data)
+        # Classified once: each classification is a full pass over the body.
+        kind = E2ee::Detection.classify(vcard_data)[:classification]
+        is_encrypted = %i[encrypted_blob encrypted_vcard].include?(kind)
 
         # Content-Type validation only for plaintext vCards
         if !is_encrypted && context.content_type && !context.content_type.match?(%r{text/vcard|text/x-vcard}i)
@@ -43,7 +45,8 @@ module CardDav
         if existing
           update_contact(context, addressbook, existing, vcard_data, encrypted: is_encrypted)
         else
-          create_contact(context, addressbook, vcard_data, uid: uid, encrypted: is_encrypted)
+          create_contact(context, addressbook, vcard_data, uid: uid, encrypted: is_encrypted,
+                         bootstrap: kind == :bootstrap_vcard)
         end
       end
 
@@ -80,9 +83,14 @@ module CardDav
         # this book — a no-uid-conflict precondition failure (RFC 6352 §6.3.2),
         # not a server error.
         text_response(409, "Conflict: a contact with this UID already exists in this addressbook")
+      rescue ActiveRecord::RecordInvalid => e
+        # E.g. encrypting a contact that carries a call-screening policy: the
+        # server could no longer honour a "block" it cannot read a number for,
+        # so the client is told instead of the policy being dropped silently.
+        text_response(409, "Conflict: #{e.record.errors.full_messages.to_sentence}")
       end
 
-      def create_contact(context, addressbook, vcard_data, uid:, encrypted: false)
+      def create_contact(context, addressbook, vcard_data, uid:, encrypted: false, bootstrap: false)
         if context.if_match
           return precondition_failed
         end
@@ -91,7 +99,7 @@ module CardDav
           return text_response(409, "Conflict: a contact with this UID already exists in this addressbook")
         end
 
-        is_bootstrap = !encrypted && E2ee::Detection.bootstrap_vcard?(vcard_data)
+        is_bootstrap = bootstrap
 
         contact = nil
         ActiveRecord::Base.transaction do

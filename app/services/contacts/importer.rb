@@ -5,6 +5,15 @@ module Contacts
   class Importer
     class UnsupportedFormat < StandardError; end
     class ParseError < StandardError; end
+    # One card that cannot be imported; counted as failed, the rest go on.
+    class Skipped < StandardError; end
+
+    MAX_BYTES = 10.megabytes
+    MAX_CARDS = 10_000
+    # Committed in batches: a whole file in one transaction holds SQLite's
+    # write lock — and with it every CardDAV client and API call — until the
+    # last card is saved.
+    BATCH_SIZE = 200
 
     ImportResult = Data.define(:imported, :updated, :failed, :errors)
 
@@ -26,6 +35,9 @@ module Contacts
 
     def initialize(addressbook:, file:, filename:)
       @addressbook = addressbook
+      size = file.respond_to?(:size) ? file.size : file.to_s.bytesize
+      raise ParseError, "the file is larger than #{MAX_BYTES / 1.megabyte} MB" if size > MAX_BYTES
+
       @content = file.respond_to?(:read) ? file.read : file.to_s
       @content = @content.force_encoding("UTF-8")
       @filename = filename
@@ -33,40 +45,50 @@ module Contacts
 
     def call
       vcards = parse_to_vcards
-      imported = 0
-      updated = 0
-      failed = 0
+      raise ParseError, "the file has more than #{MAX_CARDS} contacts" if vcards.size > MAX_CARDS
+
+      counts = { imported: 0, updated: 0, failed: 0 }
       errors = []
 
-      ActiveRecord::Base.transaction do
-        @addressbook.increment_sync!
-        token = @addressbook.sync_token
+      vcards.each_slice(BATCH_SIZE) do |batch|
+        ActiveRecord::Base.transaction do
+          # A new token per batch: a client that syncs between two batches must
+          # still see the later one as newer than what it has.
+          @addressbook.increment_sync!
+          token = @addressbook.sync_token
 
-        vcards.each do |vcard_data|
-          uid = extract_uid(vcard_data)
-
-          existing = @addressbook.contacts.find_by(uid: uid) if uid.present?
-
-          if existing
-            existing.update!(vcard_data: vcard_data)
-            @addressbook.sync_changes.create!(uri: existing.uri, sync_token: token, change_type: "modified")
-            updated += 1
-          else
-            contact = @addressbook.contacts.new(uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard_data)
-            contact.save!
-            @addressbook.sync_changes.create!(uri: contact.uri, sync_token: token, change_type: "created")
-            imported += 1
+          batch.each do |vcard_data|
+            counts[import_one(vcard_data, token)] += 1
+          rescue => e
+            counts[:failed] += 1
+            errors << e.message
           end
-        rescue => e
-          failed += 1
-          errors << e.message
         end
       end
 
-      ImportResult.new(imported: imported, updated: updated, failed: failed, errors: errors)
+      ImportResult.new(**counts, errors: errors)
     end
 
     private
+
+    def import_one(vcard_data, token)
+      uid = extract_uid(vcard_data)
+      existing = @addressbook.contacts.find_by(uid: uid) if uid.present?
+
+      if existing
+        # The stored body is ciphertext only the owner's devices can read;
+        # writing the file's plaintext over it would destroy it for good.
+        raise Skipped, "#{existing.uri}: encrypted contact left unchanged" if existing.encrypted?
+
+        existing.update!(vcard_data: vcard_data)
+        @addressbook.sync_changes.create!(uri: existing.uri, sync_token: token, change_type: "modified")
+        :updated
+      else
+        contact = @addressbook.contacts.create!(uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard_data)
+        @addressbook.sync_changes.create!(uri: contact.uri, sync_token: token, change_type: "created")
+        :imported
+      end
+    end
 
     def parse_to_vcards
       ext = File.extname(@filename).downcase

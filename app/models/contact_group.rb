@@ -5,6 +5,8 @@ class ContactGroup < ApplicationRecord
   has_many :contacts, through: :contact_group_memberships
 
   validates :name, presence: true, uniqueness: { scope: :addressbook_id }
+  # The name is written into every member's CATEGORIES line.
+  validates :name, format: { without: /[\x00-\x1F\x7F]/, message: "cannot contain control characters" }
 
   scope :ordered, -> { order(:name) }
 

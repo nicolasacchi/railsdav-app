@@ -20,6 +20,14 @@
       <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: "you@example.com" %>
     </div>
 
+    <% if @user.email_was.present? %>
+      <div class="form-group">
+        <%= label_tag :current_password, "Current password" %>
+        <%= password_field_tag :current_password, nil, autocomplete: "current-password" %>
+        <small class="text-muted" style="display: block;">Only needed when you change the email address.</small>
+      </div>
+    <% end %>
+
     <h2 style="font-size: 1.1rem; margin: 1.5rem 0 0.75rem;">Call automation</h2>
 
     <div class="form-group">

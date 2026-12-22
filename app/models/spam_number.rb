@@ -42,14 +42,7 @@ class SpamNumber < ApplicationRecord
 
     existing = lock.find_by(phone: e164)
     if existing
-      existing.with_lock do
-        existing.report_count += 1
-        existing.last_seen_at = Time.current
-        existing.notes = notes if notes.present? && existing.notes.blank?
-        existing.source = source if upgrades_source?(existing.source, source)
-        existing.save!
-      end
-      existing
+      existing.record_repeat!(source: source, submitted_by_username: submitted_by_username, notes: notes)
     else
       now = Time.current
       create!(
@@ -64,15 +57,22 @@ class SpamNumber < ApplicationRecord
     end
   rescue ActiveRecord::RecordNotUnique
     # Lost the race with a parallel insert — retry once.
-    existing = find_by!(phone: e164)
-    existing.with_lock do
-      existing.report_count += 1
-      existing.last_seen_at = Time.current
-      existing.notes = notes if notes.present? && existing.notes.blank?
-      existing.source = source if upgrades_source?(existing.source, source)
-      existing.save!
+    find_by!(phone: e164).record_repeat!(source: source, submitted_by_username: submitted_by_username, notes: notes)
+  end
+
+  # `report_count > 1` means "more than one reporter", and such a number never
+  # decays out of the active list. The first reporter saying it again is not a
+  # second opinion: it refreshes `last_seen_at` and nothing else.
+  def record_repeat!(source:, submitted_by_username: nil, notes: nil)
+    with_lock do
+      same_reporter = submitted_by_username.present? && submitted_by_username == self.submitted_by_username
+      self.report_count += 1 unless same_reporter
+      self.last_seen_at = Time.current
+      self.notes = notes if notes.present? && self.notes.blank?
+      self.source = source if self.class.upgrades_source?(self.source, source)
+      save!
     end
-    existing
+    self
   end
 
   def self.normalize_e164(raw)

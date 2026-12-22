@@ -39,6 +39,8 @@ module Admin
 
     def update
       if @user.update(user_params)
+        # A new password ends that user's sessions; keep the admin's own alive.
+        session[:auth] = session_stamp(@user) if @user.id == current_user.id
         redirect_to admin_user_path(@user), notice: "User updated."
       else
         render :edit, status: :unprocessable_entity

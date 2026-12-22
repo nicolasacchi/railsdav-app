@@ -66,16 +66,15 @@ RSpec.describe User, type: :model do
       expect(ab.displayname).to eq("Contacts")
     end
 
-    it "claims pending invitations matching email" do
+    it "leaves invitations sent to its email pending: creating an account proves nothing about the address" do
       ab = create(:addressbook)
       share = create(:addressbook_share, :pending_new_user, addressbook: ab, invited_email: "newbie@example.com")
 
       user = create(:user, email: "newbie@example.com")
-      share.reload
 
-      expect(share.user_id).to eq(user.id)
-      expect(share.status).to eq("accepted")
-      expect(share.invitation_token).to be_nil
+      expect(share.reload.status).to eq("pending")
+      expect(share.user_id).to be_nil
+      expect(user.shared_addressbooks).to be_empty
     end
   end
 

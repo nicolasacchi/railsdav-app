@@ -41,6 +41,11 @@ module Api
       end
     end
 
+    # For endpoints that are about the whole server, not one user's book.
+    def require_shared_token!
+      head :forbidden if api_authenticated_user
+    end
+
     def bearer_token
       request.headers["Authorization"].to_s.sub(/\ABearer /, "")
     end

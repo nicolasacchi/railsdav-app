@@ -2,6 +2,7 @@ module Api
   # Observability surface for callscreen (or a monitoring scrape). Bearer-gated
   # like the rest of the internal API. Cheap indexed counts only.
   class MetricsController < BaseController
+    before_action :require_shared_token!
     def show
       render json: {
         ok: true,

@@ -6,6 +6,8 @@ module Api
     DEFAULT_PER_PAGE = 100
     MAX_PER_PAGE = 500
 
+    before_action :require_shared_token!
+
     def index
       scope = SpamNumber.all
       scope = scope.active if truthy?(params[:active_only])

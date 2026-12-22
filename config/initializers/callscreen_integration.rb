@@ -30,7 +30,9 @@ Rails.application.config.after_initialize do
   end
 
   if ENV["CALLSCREEN_WEBHOOK_URL"].to_s.present?
-    Rails.logger.info("[callscreen integration] contact-change webhook enabled → #{ENV['CALLSCREEN_WEBHOOK_URL']}")
+    # Host only: the URL may carry credentials or a token in its query.
+    webhook_host = URI.parse(ENV["CALLSCREEN_WEBHOOK_URL"]).host rescue nil
+    Rails.logger.info("[callscreen integration] contact-change webhook enabled → #{webhook_host || 'unparseable URL'}")
   end
 
   lookup_enabled = ENV["OPENROUTER_API_KEY"].present? && ENV["ENRICHMENT_ENABLED"] != "false"

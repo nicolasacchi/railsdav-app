@@ -45,6 +45,15 @@ class AddressbookShare < ApplicationRecord
     update!(status: "accepted", invitation_token: nil)
   end
 
+  # Accepts every open invitation sent to +email+ for +user+. Only call this
+  # once the address is proven — the caller presented a token mailed to it.
+  def self.claim_for!(user, email:)
+    pending_for_email(email).find_each do |share|
+      next if share.invitation_expired?
+      share.update!(user_id: user.id, status: "accepted", invitation_token: nil)
+    end
+  end
+
   def regenerate_invitation_token!
     update!(invitation_token: SecureRandom.urlsafe_base64(24))
   end

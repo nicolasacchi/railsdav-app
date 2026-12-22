@@ -61,6 +61,18 @@ RSpec.describe Addressbook, type: :model do
       expect { ab.increment_sync! }.to change { ab.reload.ctag }.by(1)
         .and change { ab.reload.sync_token }.by(1)
     end
+
+    it "leaves the record holding the new values, with nothing left to save" do
+      ab = create(:user).addressbooks.first
+      stale_copy = Addressbook.find(ab.id)
+      stale_copy.increment_sync!
+
+      ab.increment_sync!
+
+      expect(ab.sync_token).to eq(ab.reload.sync_token)
+      expect(ab.sync_token).to eq(stale_copy.sync_token + 1)
+      expect(ab).not_to be_changed
+    end
   end
 
   describe "#sync_token_url" do

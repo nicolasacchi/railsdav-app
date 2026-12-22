@@ -43,8 +43,11 @@ class RegistrationsController < ApplicationController
     @user.email = @pending_share.invited_email if @pending_share
 
     if @user.save
-      reset_session
-      session[:user_id] = @user.id
+      # Invitations are claimed only on the strength of the mailed token. Open
+      # registration never verifies the address, so signing up with someone
+      # else's email must not hand over the books they were invited to.
+      AddressbookShare.claim_for!(@user, email: @pending_share.invited_email) if @pending_share
+      start_session_for(@user)
       redirect_to all_contacts_path, notice: "Account created successfully."
     else
       render :new, status: :unprocessable_entity

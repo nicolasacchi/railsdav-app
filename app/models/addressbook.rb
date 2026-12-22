@@ -6,7 +6,7 @@ class Addressbook < ApplicationRecord
 
   belongs_to :user
   has_many :contacts, dependent: :destroy
-  has_many :sync_changes, dependent: :destroy
+  has_many :sync_changes, dependent: :delete_all
   has_many :contact_groups, dependent: :destroy
   has_many :shares, class_name: "AddressbookShare", dependent: :destroy
   has_many :shared_users, through: :shares, source: :user
@@ -44,10 +44,13 @@ class Addressbook < ApplicationRecord
     BCrypt::Password.new(dav_password_digest) == password
   end
 
+  # One atomic UPDATE for both counters, then the new values read back: this
+  # runs on every contact write, and once per member when a group is renamed.
   def increment_sync!
-    with_lock do
-      increment!(:ctag)
-      increment!(:sync_token)
+    transaction do
+      self.class.update_counters(id, ctag: 1, sync_token: 1)
+      self[:ctag], self[:sync_token] = self.class.where(id: id).pick(:ctag, :sync_token)
+      clear_attribute_changes(%w[ctag sync_token])
     end
   end
 

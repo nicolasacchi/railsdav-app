@@ -3,7 +3,9 @@ module Contacts
     PHONE_PATTERN = /\A[0-9\s+().,\-]+\z/.freeze
     LIKE_ESCAPE = "\\".freeze
 
-    def self.call(scope, q_string)
+    # +addressbooks+: the books the scope is already limited to, when the
+    # caller holds them — saves a scan of every in-scope contact to find them.
+    def self.call(scope, q_string, addressbooks: nil)
       query = q_string.to_s
       return scope if query.strip.empty?
 
@@ -19,17 +21,17 @@ module Contacts
       end
 
       table = Contact.arel_table
-      addressbooks = nil
+      book_names = addressbooks&.map { |book| [book.id, ContactSearchNormalization.normalize(book.displayname)] }
       tokens.reduce(scope) do |relation, token|
         predicate = if phone_like?(token)
           like_condition(table[:search_phone_digits], ContactSearchNormalization.phone_digits(token))
         elsif token.include?("@")
           like_condition(table[:search_content_text], token)
         else
-          addressbooks ||= Addressbook.where(id: scope.reselect(:addressbook_id).reorder(nil).distinct)
+          book_names ||= Addressbook.where(id: scope.reselect(:addressbook_id).reorder(nil).distinct)
             .pluck(:id, :displayname)
             .map { |id, name| [id, ContactSearchNormalization.normalize(name)] }
-          matching_book_ids = addressbooks.filter_map { |id, name| id if name.include?(token) }
+          matching_book_ids = book_names.filter_map { |id, name| id if name.include?(token) }
           text_match = like_condition(table[:search_name_text], token)
             .or(like_condition(table[:search_content_text], token))
           matching_book_ids.empty? ? text_match : text_match.or(table[:addressbook_id].in(matching_book_ids))

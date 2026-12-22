@@ -4,15 +4,22 @@ class Contact < ApplicationRecord
   include ContactSearchNormalization
 
   belongs_to :addressbook
-  has_many :contact_group_memberships, dependent: :destroy
+  # delete_all: neither model has callbacks, and deleting a large address book
+  # must not load and delete these rows one statement at a time.
+  has_many :contact_group_memberships, dependent: :delete_all
   has_many :contact_groups, through: :contact_group_memberships
-  has_many :contact_phone_numbers, dependent: :destroy
+  has_many :contact_phone_numbers, dependent: :delete_all
   has_one :owned_group, class_name: "ContactGroup", foreign_key: :group_contact_id, dependent: :nullify
   has_one :auto_contact, dependent: :destroy
 
   validates :uri, presence: true, uniqueness: { scope: :addressbook_id }
   validates :uid, presence: true
+  # The size CardDAV advertises as max-resource-size; the web form and the
+  # importer must not be a way around it.
+  MAX_VCARD_BYTES = 1.megabyte
+
   validates :vcard_data, presence: true
+  validate :vcard_data_within_size_limit, if: :vcard_data_changed?
   validates :etag, presence: true
   validates :call_screening_policy,
             inclusion: { in: Addressbook::CALL_SCREENING_POLICIES },
@@ -32,6 +39,7 @@ class Contact < ApplicationRecord
   before_validation :build_search_projections, if: -> { vcard_data_changed? || encrypted_changed? || kind_changed? || uid_changed? }
   after_save :sync_groups_from_vcard, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
   after_save :sync_phone_numbers, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
+  after_save :clear_plaintext_index, if: -> { saved_change_to_encrypted? && encrypted? }
 
   def effective_screening_policy
     call_screening_policy.presence || addressbook&.call_screening_policy || "screen"
@@ -65,13 +73,23 @@ class Contact < ApplicationRecord
 
   private
 
+  # One parse per stored body, shared by the four callbacks of a save.
+  def parsed_vcard
+    raw = raw_vcard_data
+    unless defined?(@parsed_vcard_source) && @parsed_vcard_source == raw
+      @parsed_vcard = Vcard::Parser.parse(raw)
+      @parsed_vcard_source = raw
+    end
+    @parsed_vcard
+  end
+
   def build_search_projections
     self.search_name_text = ""
     self.search_content_text = ""
     self.search_phone_digits = ""
     return if encrypted? || bootstrap_vcard? || kind != "individual"
 
-    parsed = Vcard::Parser.parse(raw_vcard_data)
+    parsed = parsed_vcard
     return unless parsed
 
     self.search_name_text = ContactSearchNormalization.normalize([
@@ -96,6 +114,18 @@ class Contact < ApplicationRecord
     errors.add(:call_screening_policy, "cannot be set on encrypted contacts")
   end
 
+  def vcard_data_within_size_limit
+    return if vcard_data.to_s.bytesize <= MAX_VCARD_BYTES
+    errors.add(:vcard_data, "is too large (maximum is 1 MB)")
+  end
+
+  # A contact that has just become ciphertext must stop answering phone lookups
+  # and group listings with what it used to say in the clear.
+  def clear_plaintext_index
+    contact_phone_numbers.delete_all
+    contact_group_memberships.delete_all
+  end
+
   def extract_uid
     if (match = raw_vcard_data.match(/^UID(?:;[^:]*)?:(.+)$/i))
       self.uid = match[1].strip
@@ -107,7 +137,7 @@ class Contact < ApplicationRecord
       self.cached_display_name = "[Encrypted]"
       self.kind = "individual"
     else
-      parsed = Vcard::Parser.parse(raw_vcard_data)
+      parsed = parsed_vcard
       raw_name = (parsed&.full_name.presence || "").to_s
       self.cached_display_name = raw_name.gsub(/[\r\n\x00-\x1F\x7F]/, "").strip.first(200)
       self.kind = parsed&.kind || "individual"
@@ -115,7 +145,7 @@ class Contact < ApplicationRecord
   end
 
   def sync_groups_from_vcard
-    parsed = Vcard::Parser.parse(raw_vcard_data)
+    parsed = parsed_vcard
     return unless parsed
 
     if kind == "group"
@@ -126,8 +156,7 @@ class Contact < ApplicationRecord
   end
 
   def sync_phone_numbers
-    parsed = Vcard::Parser.parse(raw_vcard_data)
-    raw_entries = Array(parsed&.phones)
+    raw_entries = Array(parsed_vcard&.phones)
 
     default_country = ENV.fetch("PHONE_DEFAULT_COUNTRY", "IT")
     rows = raw_entries.filter_map do |entry|
@@ -144,12 +173,16 @@ class Contact < ApplicationRecord
       }
     end.uniq { |row| row[:e164] }
 
+    # Most saves do not touch the numbers; leave the rows (and their ids) alone.
+    wanted = rows.map { |row| row.values_at(:e164, :raw, :phone_type) }
+    return if contact_phone_numbers.pluck(:e164, :raw, :phone_type).sort_by(&:first) == wanted.sort_by(&:first)
+
     contact_phone_numbers.delete_all
-    rows.each { |row| contact_phone_numbers.create!(row) }
+    ContactPhoneNumber.insert_all(rows.map { |row| row.merge(contact_id: id) }) if rows.any?
   end
 
   def sync_group_vcard(parsed)
-    group_name = parsed.full_name.presence || "Unnamed Group"
+    group_name = group_label(parsed.full_name).presence || "Unnamed Group"
     group = addressbook.contact_groups.find_or_create_by!(name: group_name)
     group.update!(group_contact_id: id) unless group.group_contact_id == id
 
@@ -159,16 +192,14 @@ class Contact < ApplicationRecord
   end
 
   def sync_categories(parsed)
-    categories = parsed.categories || []
-    if categories.any?
-      groups = categories.map do |cat_name|
-        addressbook.contact_groups.find_or_create_by!(name: cat_name) do |g|
-          g.name = cat_name
-        end
-      end
-      self.contact_group_ids = groups.map(&:id)
-    else
-      self.contact_group_ids = []
-    end
+    names = (parsed.categories || []).map { |name| group_label(name) }.reject(&:blank?).uniq
+    groups = names.map { |name| addressbook.contact_groups.find_or_create_by!(name: name) }
+    self.contact_group_ids = groups.map(&:id)
+  end
+
+  # A group name is written back into every member's CATEGORIES line, so a
+  # name from a client's card never carries a line break or control character.
+  def group_label(raw)
+    raw.to_s.gsub(/[\x00-\x1F\x7F]/, " ").squish
   end
 end

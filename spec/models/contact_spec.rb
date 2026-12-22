@@ -125,6 +125,43 @@ RSpec.describe Contact, type: :model do
     end
   end
 
+  describe "saving" do
+    let(:card) { "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:save-1\r\nFN:Ann\r\nTEL:+393331234567\r\nCATEGORIES:Friends\r\nEND:VCARD\r\n" }
+
+    it "parses the card once, not once per derived column" do
+      expect(Vcard::Parser).to receive(:parse).once.and_call_original
+
+      create(:contact, vcard_data: card)
+    end
+
+    it "keeps the phone rows when an edit does not touch the numbers" do
+      contact = create(:contact, vcard_data: card)
+      ids = contact.contact_phone_numbers.pluck(:id)
+
+      contact.update!(vcard_data: card.sub("FN:Ann", "FN:Ann Lee"))
+
+      expect(contact.contact_phone_numbers.pluck(:id)).to eq(ids)
+    end
+
+    it "is refused when the card is larger than the size CardDAV advertises" do
+      contact = build(:contact, vcard_data: card.sub("FN:Ann", "FN:Ann\r\nNOTE:#{'x' * Contact::MAX_VCARD_BYTES}"))
+
+      expect(contact).not_to be_valid
+      expect(contact.errors[:vcard_data]).to include("is too large (maximum is 1 MB)")
+    end
+  end
+
+  describe "group names taken from a client's card" do
+    it "never carry a line break into the group, where it would be written back into other cards" do
+      contact = create(:contact, vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:cat-ctrl\r\nFN:Ann\r\n" \
+                                             "CATEGORIES:Friends\\nTEL:+390000000\r\nEND:VCARD\r\n")
+
+      names = contact.contact_groups.pluck(:name)
+      expect(names.size).to eq(1)
+      expect(names.first).not_to match(/[\r\n]/)
+    end
+  end
+
   describe "phone number sync" do
     let(:vcard_with_phones) do
       "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:phone-1\r\nFN:Phone Test\r\nN:Test;Phone;;;\r\nTEL;TYPE=CELL:+393331234567\r\nTEL;TYPE=HOME:+390591234567\r\nEND:VCARD\r\n"

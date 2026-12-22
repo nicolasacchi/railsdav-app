@@ -103,6 +103,43 @@ RSpec.describe "CardDAV E2EE Support", type: :request do
     end
   end
 
+  describe "encrypting a contact that was stored in the clear" do
+    let(:plain) do
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:plain-001\r\nFN:Alice Plain\r\nTEL:+393331234567\r\n" \
+      "CATEGORIES:Friends\r\nEND:VCARD\r\n"
+    end
+
+    def encrypt!
+      dav_put "#{base}/plain.vcf", body: encrypted_blob, user: user,
+              content_type: "application/octet-stream", headers: { "HTTP_X_E2EE_UID" => "plain-001" }
+    end
+
+    before { dav_put "#{base}/plain.vcf", body: plain, user: user }
+
+    it "stops answering phone lookups and group listings with what it used to say" do
+      contact = ab.contacts.find_by!(uri: "plain.vcf")
+      expect(Contacts::PhoneLookup.find_by_e164("+393331234567", user: user)&.contact).to eq(contact)
+
+      encrypt!
+
+      expect(response).to have_http_status(204)
+      expect(Contacts::PhoneLookup.find_by_e164("+393331234567", user: user)).to be_nil
+      expect(contact.reload.contact_groups).to be_empty
+    end
+
+    it "answers 409, not 500, when the contact carries a screening policy the server could no longer apply" do
+      contact = ab.contacts.find_by!(uri: "plain.vcf")
+      contact.update!(call_screening_policy: "block")
+
+      encrypt!
+
+      expect(response).to have_http_status(409)
+      expect(response.body).to include("cannot be set on encrypted contacts")
+      expect(contact.reload).not_to be_encrypted
+      expect(contact.call_screening_policy).to eq("block")
+    end
+  end
+
   describe "addressbook-query excludes encrypted" do
     before do
       dav_put "#{base}/plain.vcf",

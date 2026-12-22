@@ -86,6 +86,14 @@ RSpec.describe SpamNumber, type: :model do
       expect(second.submitted_by_username).to eq(original_username)
     end
 
+    it "does not count the first reporter saying it again as a second report" do
+      SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report", submitted_by_username: "nicola")
+      sn = SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report", submitted_by_username: "nicola")
+
+      expect(sn.report_count).to eq(1)
+      expect(sn.last_seen_at).to be >= sn.first_reported_at
+    end
+
     it "normalizes phone before upsert (national → E.164)" do
       SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report")
       sn = SpamNumber.upsert_report!(phone: "333 123 4567",     source: "ntfy_report")

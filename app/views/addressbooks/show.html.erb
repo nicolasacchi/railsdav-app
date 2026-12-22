@@ -97,7 +97,7 @@
 
 <div class="card">
   <h3>Groups</h3>
-  <% groups = @addressbook.contact_groups.ordered %>
+  <% groups = @groups %>
   <% if groups.any? %>
     <div class="group-list">
       <% groups.each do |group| %>
@@ -106,7 +106,7 @@
             <input type="text" name="name" value="<%= group.name %>" class="search-input" style="flex: 1;">
             <button type="submit" class="btn btn-sm">Rename</button>
           <% end %>
-          <span class="contact-meta">(<%= group.contacts.individuals.count %>)</span>
+          <span class="contact-meta">(<%= @group_counts[group.id].to_i %>)</span>
           <%= button_to addressbook_group_path(@addressbook.uri, group), method: :delete,
               class: "btn btn-sm btn-danger",
               form: { style: "display: inline;", data: { turbo_confirm: "Delete group \"#{group.name}\"? Contacts will NOT be deleted." } } do %>Delete<% end %>

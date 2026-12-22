@@ -53,6 +53,44 @@ RSpec.describe "Api per-tenant token auth", type: :request do
     expect(response).to have_http_status(:service_unavailable)
   end
 
+  describe "the server-wide spam list" do
+    let(:token) { alice.regenerate_api_token! }
+    let(:auth) { { "Authorization" => "Bearer #{token}" } }
+
+    it "takes a report under the token owner's name, whatever name the request claims" do
+      post "/api/spam_reports", headers: auth,
+           params: { phone: "+393331234567", source: "ntfy_report", submitted_by_username: "bob" }
+
+      expect(response).to have_http_status(:ok)
+      expect(SpamNumber.find_by!(phone: "+393331234567").submitted_by_username).to eq("alice")
+    end
+
+    it "cannot make a number look corroborated by reporting it twice" do
+      2.times { post "/api/spam_reports", headers: auth, params: { phone: "+393331234567", source: "ntfy_report" } }
+
+      expect(SpamNumber.find_by!(phone: "+393331234567").report_count).to eq(1)
+    end
+
+    it "cannot file a report as a manual entry or a feed" do
+      %w[manual feed:tellows].each do |source|
+        post "/api/spam_reports", headers: auth, params: { phone: "+393331234567", source: source }
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+      expect(SpamNumber.count).to eq(0)
+    end
+
+    it "cannot read the whole list or the server's totals" do
+      create(:spam_number, phone: "+393330000001")
+
+      get "/api/spam_numbers", headers: auth
+      expect(response).to have_http_status(:forbidden)
+      expect(response.body).not_to include("+393330000001")
+
+      get "/api/metrics", headers: auth
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
+
   it "does not authenticate a blank token against a null digest" do
     alice # created, but no token issued
     get "/api/contact_lookup", params: { phone: "+393331234567" },

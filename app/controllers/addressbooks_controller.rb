@@ -14,6 +14,10 @@ class AddressbooksController < ApplicationController
     end
     @encryption_enabled = @addressbook.encryption_enabled?
     @encrypted_count = @addressbook.contacts.encrypted.count
+    @groups = @addressbook.contact_groups.ordered.to_a
+    @group_counts = ContactGroupMembership.joins(:contact)
+      .where(contact_group_id: @groups.map(&:id), contacts: { kind: "individual" })
+      .group(:contact_group_id).count
   end
 
   def new
@@ -71,8 +75,9 @@ class AddressbooksController < ApplicationController
       return redirect_to addressbook_path(@addressbook.uri), alert: "Please select a file to import."
     end
 
-    if file.size > 50.megabytes
-      return redirect_to addressbook_path(@addressbook.uri), alert: "File too large (max 50MB)."
+    if file.size > Contacts::Importer::MAX_BYTES
+      return redirect_to addressbook_path(@addressbook.uri),
+                         alert: "File too large (max #{Contacts::Importer::MAX_BYTES / 1.megabyte} MB)."
     end
 
     result = Contacts::Importer.new(

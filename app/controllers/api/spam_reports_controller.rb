@@ -15,7 +15,7 @@ module Api
       SpamNumber.upsert_report!(
         phone: e164,
         source: source,
-        submitted_by_username: params[:submitted_by_username].to_s.presence,
+        submitted_by_username: reporter,
         notes: params[:notes].to_s.presence
       )
       render json: { ok: true }
@@ -23,7 +23,17 @@ module Api
 
     private
 
+    # The list screens every user's calls. A token that belongs to one user
+    # reports under that user's name and as an operator report only — it can
+    # neither speak for someone else nor pose as a curated feed.
+    def reporter
+      return api_authenticated_user.username if api_authenticated_user
+      params[:submitted_by_username].to_s.presence
+    end
+
     def valid_source?(source)
+      return source == "ntfy_report" if api_authenticated_user
+
       SpamNumber::SOURCES_WHITELIST.include?(source) ||
         source.match?(SpamNumber::FEED_SOURCE_FORMAT)
     end

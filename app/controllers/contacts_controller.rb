@@ -37,7 +37,7 @@ class ContactsController < ApplicationController
     end
 
     @q = params[:q].to_s.strip
-    scope = Contacts::Search.call(scope, @q)
+    scope = Contacts::Search.call(scope, @q, addressbooks: addressbooks_to_show)
     query_tokens = @q.split.map { |token| ContactSearchNormalization.normalize(token) }.reject(&:empty?)
     phone_queries = (query_tokens + [ContactSearchNormalization.normalize(@q)]).filter_map do |token|
       digits = ContactSearchNormalization.phone_digits(token)

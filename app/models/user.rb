@@ -28,7 +28,6 @@ class User < ApplicationRecord
 
   before_validation :generate_username_from_email, on: :create
   after_create :create_default_addressbook
-  after_create :claim_pending_invitations
 
   def admin?
     admin == true
@@ -91,11 +90,5 @@ class User < ApplicationRecord
 
   def create_default_addressbook
     addressbooks.create!(uri: "default", displayname: "Contacts", description: "Default address book")
-  end
-
-  def claim_pending_invitations
-    AddressbookShare.where(invited_email: email, status: "pending").find_each do |share|
-      share.update!(user_id: id, status: "accepted", invitation_token: nil)
-    end
   end
 end

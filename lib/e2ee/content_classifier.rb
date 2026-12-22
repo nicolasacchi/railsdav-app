@@ -105,10 +105,8 @@ module E2ee
 
     def shannon_entropy(bytes)
       return 0.0 if bytes.empty?
-      freq = Hash.new(0)
-      bytes.each_byte { |b| freq[b] += 1 }
       len = bytes.length.to_f
-      -freq.values.sum { |c| p = c / len; p * Math.log2(p) }
+      -bytes.each_byte.tally.values.sum { |c| p = c / len; p * Math.log2(p) }
     end
 
     def ascii_printable_ratio(bytes)

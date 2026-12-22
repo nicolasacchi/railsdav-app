@@ -30,7 +30,10 @@ class AddressbooksController < ApplicationController
   def create
     @addressbook = current_user.addressbooks.new(addressbook_params)
     if @addressbook.save
-      redirect_to addressbook_path(@addressbook.uri), notice: "Addressbook created."
+      # Shown once on the next page, like a regenerated one: without it the
+      # first thing a new book needs is a "Regenerate" click.
+      flash[:dav_password] = @addressbook.initial_dav_password
+      redirect_to addressbook_path(@addressbook.uri), notice: "Addressbook created. Copy its DAV password now — it won't be shown again."
     else
       render :new, status: :unprocessable_entity
     end

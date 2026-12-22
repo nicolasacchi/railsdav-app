@@ -75,6 +75,15 @@ RSpec.describe Addressbook, type: :model do
     end
   end
 
+  describe "a new address book" do
+    it "hands out the DAV password it was created with, once" do
+      book = create(:user).addressbooks.create!(uri: "fresh", displayname: "Fresh")
+
+      expect(book.authenticate_dav(book.initial_dav_password)).to be true
+      expect(Addressbook.find(book.id).initial_dav_password).to be_nil
+    end
+  end
+
   describe "#sync_token_url" do
     it "returns a URI-format sync token" do
       user = create(:user)

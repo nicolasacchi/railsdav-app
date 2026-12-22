@@ -20,6 +20,10 @@ class Addressbook < ApplicationRecord
 
   before_create :set_initial_dav_password
 
+  # The password generated for a new book, readable once on the instance that
+  # created it; only its digest is stored.
+  attr_reader :initial_dav_password
+
   # Books created over MKCOL inherit the digest of the book the client was
   # signed in with. Rotating one of them must rotate all of them, or the old
   # password keeps working through a sibling.

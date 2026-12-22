@@ -3,6 +3,11 @@ class AutoContactsController < ApplicationController
 
   helper_method :http_url?
 
+  # Each lookup is a paid web search.
+  rate_limit to: 5, within: 1.hour, only: :retry_enrichment,
+             by: -> { current_user.id },
+             with: -> { redirect_to auto_contacts_path, alert: "Too many lookups. Please try again later." }
+
   def index
     owned = AutoContact.for_user(current_user)
     # contacts has a kind column too, and for_user joins it.
@@ -22,15 +27,7 @@ class AutoContactsController < ApplicationController
   end
 
   def destroy
-    contact = @auto_contact.contact
-    addressbook = contact.addressbook
-    uri = contact.uri
-    # A delete that never reaches the sync log would leave the contact on every
-    # CardDAV client for good.
-    Contact.transaction do
-      contact.destroy!
-      addressbook.record_sync_change!(uri: uri, change_type: "deleted")
-    end
+    @auto_contact.discard!
     redirect_to queue_path, notice: "Contact removed."
   end
 

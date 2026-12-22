@@ -99,13 +99,14 @@ When a call screener (callscreen) is connected through the internal API, it repo
 
 ### Auto-captured callers
 
-When someone calls a user from a number that is in none of that user's address books, the server creates a contact for it in the **Unknown callers** group. The contact is named after what the caller said (name and organization, when they gave them) or, failing that, the number itself, and the screener's summary of the call is stored with it.
+When someone calls a user from a number that is in none of that user's address books, the server creates a contact for it in the **Unknown callers** group. The contact is named after what the caller said (name and organization, when they gave them) or, failing that, the number itself, and the screener's summary of the call is stored with it. A name nobody has verified is written with a leading `? ` (`? Mario Rossi`), so a phone that syncs the contact does not show a caller's claim as a saved name.
 
 - A caller is captured only when the call ended with status `legit`, `completed` or `voicemail`. A call classified `spam` is **never** captured; any other status is ignored.
-- The contact goes into the user's `default` address book, or their first unencrypted book when the default one is encrypted. A user with only encrypted books gets no auto contacts.
+- The contact goes into the user's `default` address book, or their first other book when the default one cannot be used. Encrypted books are never used, and neither are books shared with another user or through a public link — a captured caller would become visible to those people. A user with no eligible book gets no auto contacts.
 - It is always created with screening policy `screen`, set on the contact itself, so an address book whose default is `allow` cannot let a captured number ring straight through. A captured caller is **unverified** until the user keeps it: the name is the caller's own claim.
 - Further calls from the same number update the existing entry (call count, last call) instead of creating another contact.
-- Keeping the contact turns it into an ordinary one: it leaves the Unknown callers group and the forced `screen` policy is removed, so the address book's default applies again.
+- Keeping the contact turns it into an ordinary one: it leaves the Unknown callers group, the `? ` is dropped from its name and the forced `screen` policy is removed, so the address book's default applies again.
+- When the screener later reports a call from the number as `spam` (the operator marked it), a captured caller that was neither kept nor edited is deleted again, from the server and from every synced device.
 
 ### Online lookup
 
@@ -115,15 +116,18 @@ A captured caller can be filled in from the public web. The lookup runs in the b
 - **To whom:** OpenRouter's Responses API (`https://openrouter.ai/api/v1/responses`), which runs the model in `ENRICHMENT_MODEL` with OpenRouter's web-search tool on the Exa engine. The model is asked who publicly owns the number (a business listing, a professional, a public body).
 - **When it changes the contact:** only when the lookup found an owner with confidence ≥ 0.6 **and** the contact has not been edited — in the web UI or by a CardDAV client — since the server last wrote it. Then the name, organization, website and a note with the address and sources are written to the contact. Below that confidence, or after an edit, the result is stored for review and the contact is left alone.
 - The lookup never changes a screening policy, and never runs for contacts in encrypted address books.
-- **Cost:** every lookup is one billed OpenRouter request (model tokens plus at most two web searches). `ENRICHMENT_DAILY_LIMIT` caps the number of lookups across the whole server per rolling 24 hours; callers captured after the cap is reached are saved without a lookup.
+- **Cost:** every lookup is one billed OpenRouter request (model tokens plus at most two web searches). `ENRICHMENT_DAILY_LIMIT` caps the number of lookups across the whole server per day, repeats and failed attempts included; callers captured after the cap is reached are saved without a lookup.
 
-A lookup that fails is retried twice and then marked as failed; the user can start it again from the Callers page. Lookups are background jobs, so Solid Queue must be running (it is in the bundled Docker setup).
+A lookup that fails is retried twice and then marked as failed; the user can start it again from the Callers page, up to five times an hour. Lookups are background jobs, so Solid Queue must be running (it is in the bundled Docker setup).
 
 ### Family sharing
 
 Users can form a **family**. A user belongs to at most one family, a family has at most 10 members (open invitations count), and nobody is added silently: the owner invites an existing account and the invitation takes effect only once the invited user accepts it.
 
 A copy is made when a number calls a user who does not have it, and another member of the same family does. The matching contact is copied into the called user's address book, in the **Family** group, with a note saying whose contacts it came from. It is a one-time copy and it also waits in the review queue. Turning off auto-capture does not stop family copies; leaving the family does.
+
+- Like a captured caller, a copy is made only for a call that ended `legit`, `completed` or `voicemail`, and it is created with screening policy `screen`: the number keeps being screened until the user keeps the copy, whatever either address book allows.
+- A copy never goes into an address book that is shared or has a public link, and at most 20 copies are made for one user in 24 hours.
 
 What is never shared:
 
@@ -170,7 +174,8 @@ It answers `200` with `{ "ok": true, "action": …, "contact_id": …, "reason":
 | `shared` | A family member's contact was copied to this user |
 | `touched` | The number already belongs to an auto contact; the call was counted on it |
 | `known` | The number is in the user's own contacts; nothing changed |
-| `skipped` | Nothing was done; `reason` says why (`spam`, `status`, `capture_disabled`, `no_target_addressbook`) |
+| `removed` | The call was reported as `spam` and the unreviewed contact captured for the number was deleted |
+| `skipped` | Nothing was done; `reason` says why (`spam`, `status`, `capture_disabled`, `no_target_addressbook`, `family_limit`) |
 
 A number that cannot be normalized or a malformed status answers `422` with `{ "ok": false, "error": "invalid_phone" }` or `"invalid_status"`.
 

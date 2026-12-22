@@ -93,7 +93,7 @@
         <% next if membership.pending? && !owner %>
         <% family_owner = membership.user_id == @family.owner_id %>
         <div class="share-row family-row">
-          <span class="share-username"><%= membership.pending? ? membership.user.email : membership.user.username %></span>
+          <span class="share-username"><%= membership.user.username %></span>
           <% if membership.user_id == current_user.id %><span class="contact-meta">(you)</span><% end %>
           <% if family_owner %>
             <span class="status-badge status-active">Owner</span>
@@ -113,7 +113,7 @@
             <span class="family-row-actions">
               <% if membership.pending? %>
                 <%= button_to "Cancel invitation", family_membership_path(membership), method: :delete, class: "btn btn-sm btn-danger",
-                    form: { style: "display: inline;", data: { turbo_confirm: "Cancel the invitation for #{membership.user.email}?" } } %>
+                    form: { style: "display: inline;", data: { turbo_confirm: "Cancel the invitation for #{membership.user.username}?" } } %>
               <% else %>
                 <%= button_to "Remove", family_membership_path(membership), method: :delete, class: "btn btn-sm btn-danger",
                     form: { style: "display: inline;", data: { turbo_confirm: "Remove #{membership.user.username} from the family? Contacts already copied stay where they are." } } %>

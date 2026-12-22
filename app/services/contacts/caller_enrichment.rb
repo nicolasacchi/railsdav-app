@@ -4,10 +4,16 @@ module Contacts
   # overwrites a contact that was edited since the server last wrote it.
   class CallerEnrichment
     MIN_CONFIDENCE = 0.6
-    DAILY_LIMIT = Integer(ENV.fetch("ENRICHMENT_DAILY_LIMIT", "100"))
+    DEFAULT_DAILY_LIMIT = 100
 
     def self.call(auto_contact)
       new(auto_contact).call
+    end
+
+    # Read per call, so a mistyped value falls back to the default instead of
+    # stopping the app at boot.
+    def self.daily_limit
+      Integer(ENV["ENRICHMENT_DAILY_LIMIT"].presence || DEFAULT_DAILY_LIMIT, exception: false) || DEFAULT_DAILY_LIMIT
     end
 
     def initialize(auto_contact)
@@ -15,7 +21,9 @@ module Contacts
     end
 
     def call
-      if (reason = skip_reason)
+      # The budget is asked last: asking counts this attempt against the day.
+      reason = skip_reason || ("daily_limit" unless reserve_lookup)
+      if reason
         @auto_contact.update!(enrichment_status: "skipped", enrichment: { "reason" => reason })
         return @auto_contact
       end
@@ -52,9 +60,17 @@ module Contacts
         "disabled_by_user"
       elsif !NumberLookup.enabled?
         "lookup_disabled"
-      elsif AutoContact.where(enriched_at: 24.hours.ago..).count >= DAILY_LIMIT
+      elsif AutoContact.where(enriched_at: 24.hours.ago..).count >= self.class.daily_limit
         "daily_limit"
       end
+    end
+
+    # Every attempt is billed — a repeat on the same contact, a failure, a job
+    # retry — and none of those add a row for the count above to see. A cache
+    # store without counters answers nil; the row count then stands alone.
+    def reserve_lookup
+      used = Rails.cache.increment("enrichment-lookups:#{Date.current.iso8601}", 1, expires_in: 2.days)
+      used.nil? || used <= self.class.daily_limit
     end
 
     def autofill?(result)
@@ -66,7 +82,7 @@ module Contacts
       contact = @auto_contact.contact
       contact.update!(vcard_data: Vcard::Parser.generate(
         uid: contact.uid,
-        full_name: result.name.presence || result.organization,
+        full_name: AutoContact.unverified_name(result.name.presence || result.organization),
         organization: result.organization,
         phones: [@auto_contact.phone],
         urls: [result.website].compact,

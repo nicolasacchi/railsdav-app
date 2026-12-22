@@ -104,7 +104,7 @@ RSpec.describe Contacts::CallerEnrichment do
       described_class.call(auto)
 
       card = Vcard::Parser.parse(auto.contact.reload.vcard_data)
-      expect(card.full_name).to eq("Studio Legale Rossi")
+      expect(card.full_name).to eq("? Studio Legale Rossi")
       expect(card.urls).to be_empty
       expect(card.note).to eq("Filled in automatically from an online lookup on #{Date.current.iso8601}. Unverified.")
     end
@@ -117,7 +117,7 @@ RSpec.describe Contacts::CallerEnrichment do
 
       contact = auto.contact.reload
       card = Vcard::Parser.parse(contact.vcard_data)
-      expect(card.full_name).to eq("Rossi;Mario,x\\")
+      expect(card.full_name).to eq("? Rossi;Mario,x\\")
       expect(card.phones.map { |tel| tel[:value] }).to eq([phone])
       expect(contact.vcard_data.scan(/^END:VCARD/).size).to eq(1)
       expect(contact.contact_phone_numbers.pluck(:e164)).to eq([phone])
@@ -237,7 +237,7 @@ RSpec.describe Contacts::CallerEnrichment do
     end
 
     it "skips once the daily limit is reached, counting every user's lookups" do
-      stub_const("Contacts::CallerEnrichment::DAILY_LIMIT", 2)
+      allow(described_class).to receive(:daily_limit).and_return(2)
       other_book = create(:user).addressbooks.find_by!(uri: "default")
       capture(addressbook: other_book, number: "+393330000001", enrichment_status: "found", enriched_at: 1.hour.ago)
       capture(addressbook: other_book, number: "+393330000002", enrichment_status: "not_found", enriched_at: 23.hours.ago)
@@ -245,8 +245,44 @@ RSpec.describe Contacts::CallerEnrichment do
       expect_skipped(capture)
     end
 
+    it "counts repeated lookups of the same contact against the daily limit" do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      allow(described_class).to receive(:daily_limit).and_return(2)
+      auto = capture
+      stub_lookup(lookup_result(found: false, confidence: 0.0))
+
+      3.times { described_class.call(AutoContact.find(auto.id)) }
+
+      expect(Contacts::NumberLookup).to have_received(:call).twice
+      expect(auto.reload.enrichment).to eq("reason" => "daily_limit")
+    end
+
+    it "does not spend the daily limit on a lookup it was never going to make" do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      allow(described_class).to receive(:daily_limit).and_return(1)
+      user.update!(online_enrichment: false)
+      described_class.call(capture(number: "+393330000009"))
+      user.update!(online_enrichment: true)
+      auto = capture
+      stub_lookup(lookup_result)
+
+      described_class.call(auto)
+
+      expect(auto.reload.enrichment_status).to eq("found")
+    end
+
+    it "falls back to the default limit when the configured one is not a number" do
+      saved = ENV["ENRICHMENT_DAILY_LIMIT"]
+      ENV["ENRICHMENT_DAILY_LIMIT"] = "lots"
+      expect(described_class.daily_limit).to eq(100)
+      ENV["ENRICHMENT_DAILY_LIMIT"] = "7"
+      expect(described_class.daily_limit).to eq(7)
+    ensure
+      ENV["ENRICHMENT_DAILY_LIMIT"] = saved
+    end
+
     it "does not count lookups older than a day against the limit" do
-      stub_const("Contacts::CallerEnrichment::DAILY_LIMIT", 1)
+      allow(described_class).to receive(:daily_limit).and_return(1)
       capture(number: "+393330000001", enrichment_status: "found", enriched_at: 25.hours.ago)
       auto = capture
       stub_lookup(lookup_result)

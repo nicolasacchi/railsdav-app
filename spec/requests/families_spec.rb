@@ -359,6 +359,16 @@ RSpec.describe "Families", type: :request do
 
     before { login_as(owner) }
 
+    it "lists a pending invitation by username, never by the invitee's current email address" do
+      family.invite!(invitee)
+      invitee.update!(email: "moved-since@example.com")
+
+      get family_path
+
+      expect(response.body).to include(invitee.username)
+      expect(response.body).not_to include("moved-since@example.com")
+    end
+
     it "renames the family" do
       patch family_path, params: { name: "Rossi-Bianchi" }
 

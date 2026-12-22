@@ -44,7 +44,7 @@ RSpec.describe Contacts::CallerCapture do
       expect(Contacts::PhoneLookup.find_by_e164(phone, user: user).policy).to eq("screen")
 
       parsed = Vcard::Parser.parse(contact.vcard_data)
-      expect(parsed.full_name).to eq("Mario Rossi")
+      expect(parsed.full_name).to eq("? Mario Rossi")
       expect(parsed.organization).to eq("Idraulica Rossi")
       expect(parsed.phones.map { |p| p[:value] }).to eq([ phone ])
       expect(parsed.categories).to eq([ Railsdav.caller_group_name ])
@@ -156,12 +156,26 @@ RSpec.describe Contacts::CallerCapture do
       expect(book.contacts.count).to eq(1)
     end
 
-    it "records a later spam call on it without creating anything" do
+    it "is removed again, on every device, when a call from it is marked spam" do
+      first = capture(ref: "call-1", declared_name: "Sedicente Banca")
+      uri = first.contact.uri
+
+      result = capture(ref: "call-1", status: "spam")
+
+      expect(result.action).to eq(:removed)
+      expect(Contact.exists?(first.contact.id)).to be false
+      expect(AutoContact.exists?(first.auto_contact.id)).to be false
+      expect(book.sync_changes.where(uri: uri).order(:id).pluck(:change_type)).to eq(%w[created deleted])
+    end
+
+    it "stays when the user edited it before the call was marked spam" do
       first = capture(ref: "call-1")
-      result = nil
-      expect { result = capture(ref: "call-2", status: "spam") }.not_to change { [ Contact.count, AutoContact.count ] }
+      first.contact.update!(vcard_data: first.contact.vcard_data.sub("END:VCARD", "NICKNAME:Checked\r\nEND:VCARD"))
+
+      result = capture(ref: "call-2", status: "spam")
 
       expect(result.action).to eq(:touched)
+      expect(Contact.exists?(first.contact.id)).to be true
       expect(first.auto_contact.reload.last_call_status).to eq("spam")
     end
   end
@@ -196,7 +210,8 @@ RSpec.describe Contacts::CallerCapture do
   end
 
   describe "a number in a family member's contacts" do
-    it "is shared into the user's addressbook, inheriting that addressbook's policy" do
+    it "is shared into the user's addressbook as a screened copy, whatever either book allows" do
+      book.update!(call_screening_policy: "allow")
       source = family_member_with(phone, policy: "allow")
 
       result = capture(ref: "call-1")
@@ -204,15 +219,35 @@ RSpec.describe Contacts::CallerCapture do
       expect(result.action).to eq(:shared)
       expect(result.contact.addressbook).to eq(book)
       expect(result.contact.cached_display_name).to eq("Dottor Bianchi")
-      expect(result.contact.call_screening_policy).to be_nil
+      expect(result.contact.call_screening_policy).to eq("screen")
+      expect(Contacts::PhoneLookup.find_by_e164(phone, user: user).policy).to eq("screen")
       expect(result.auto_contact.kind).to eq("family")
       expect(result.auto_contact.source_contact_id).to eq(source.id)
       expect(Contacts::PhoneLookup.find_by_e164(phone, user: user).via).to eq(:own)
     end
 
-    it "is shared even when the call was only uncertain" do
+    it "is not copied when the call was only uncertain or the caller hung up" do
       family_member_with(phone)
-      expect(capture(status: "uncertain").action).to eq(:shared)
+
+      %w[uncertain unknown].each do |status|
+        result = nil
+        expect { result = capture(status: status) }.not_to change { records }
+        expect(result.reason).to eq("status")
+      end
+    end
+
+    it "stops copying after the daily limit, so reported calls cannot download a relative's book" do
+      stub_const("Contacts::CallerCapture::FAMILY_COPIES_PER_DAY", 2)
+      numbers = %w[+393330000001 +393330000002 +393330000003]
+      member = create(:user)
+      Family.create_for!(owner: member, name: "Rossi").invite!(user).accept!
+      numbers.each { |number| make_contact(addressbook: member.addressbooks.find_by!(uri: "default"), phone: number) }
+
+      results = numbers.map { |number| capture(phone: number) }
+
+      expect(results.map(&:action)).to eq(%i[shared shared skipped])
+      expect(results.last.reason).to eq("family_limit")
+      expect(book.contacts.count).to eq(2)
     end
 
     it "is shared even when the user turned auto capture off" do
@@ -247,6 +282,17 @@ RSpec.describe Contacts::CallerCapture do
   end
 
   describe "choosing the addressbook" do
+    it "never uses an addressbook that is shared with someone or has a public link" do
+      create(:addressbook_share, addressbook: book, user: create(:user))
+
+      result = nil
+      expect { result = capture }.not_to change { records }
+      expect(result.reason).to eq("no_target_addressbook")
+
+      private_book = create(:addressbook, user: user)
+      expect(capture.contact.addressbook).to eq(private_book)
+    end
+
     it "skips the capture when the user's only addressbook is encrypted" do
       book.update!(encryption_enabled: true)
 

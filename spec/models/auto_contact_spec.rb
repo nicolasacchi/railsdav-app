@@ -69,6 +69,26 @@ RSpec.describe AutoContact, type: :model do
       expect(auto_contact.reload.call_count).to eq(3)
     end
 
+    it "ignores an older call reported again after a newer one, instead of rewinding the last call" do
+      newer = 1.hour.ago
+      auto_contact.record_call!(status: "legit", ref: "call-2", at: newer)
+
+      auto_contact.record_call!(status: "legit", ref: "call-1b", at: 2.hours.ago)
+
+      auto_contact.reload
+      expect(auto_contact.call_count).to eq(2)
+      expect(auto_contact.last_call_at).to be_within(1.second).of(newer)
+      expect(auto_contact.last_call_ref).to eq("call-2")
+    end
+
+    it "still recognises a repeat of the last identified call after one reported without a ref" do
+      auto_contact.record_call!(status: "legit", ref: "call-2")
+      auto_contact.record_call!(status: "legit")
+
+      expect { auto_contact.record_call!(status: "completed", ref: "call-2") }
+        .not_to change { auto_contact.reload.call_count }
+    end
+
     it "fills the declared name and organization only while they are blank" do
       auto_contact.record_call!(status: "legit", ref: "call-2", declared_name: "Mario Rossi")
       auto_contact.record_call!(status: "legit", ref: "call-3", declared_name: "Luigi Verdi",
@@ -206,17 +226,29 @@ RSpec.describe AutoContact, type: :model do
       expect(AutoContact.exists?(auto_contact.id)).to be false
     end
 
-    it "removes only the family group and leaves the policy alone for a family copy" do
-      contact = create(:contact, addressbook: book, call_screening_policy: "block",
+    it "removes only the family group and hands a family copy back to the addressbook's policy" do
+      contact = create(:contact, addressbook: book, call_screening_policy: "screen",
                                  vcard_data: vcard(categories: [family_group, caller_group, "Relatives"]))
       auto_contact = create_auto(contact, kind: "family", source_user_id: create(:user).id)
 
       auto_contact.confirm!
 
       contact.reload
-      expect(contact.call_screening_policy).to eq("block")
+      expect(contact.call_screening_policy).to be_nil
       expect(categories_of(contact)).to eq([caller_group, "Relatives"])
       expect(contact.auto_contact).to be_nil
+    end
+
+    it "drops the unverified marker from the name once the contact is kept" do
+      contact = create(:contact, addressbook: book, call_screening_policy: "screen",
+                                 vcard_data: vcard(categories: [caller_group], full_name: "? Mario Rossi"))
+      auto_contact = create_auto(contact)
+
+      auto_contact.confirm!
+
+      contact.reload
+      expect(Vcard::Parser.parse(contact.vcard_data).full_name).to eq("Mario Rossi")
+      expect(contact.cached_display_name).to eq("Mario Rossi")
     end
 
     it "leaves the contact unconfirmed when the sync change cannot be recorded" do

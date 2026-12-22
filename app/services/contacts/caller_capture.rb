@@ -7,6 +7,10 @@ module Contacts
     NAME_MAX = 120
     ORGANIZATION_MAX = 120
     SUMMARY_MAX = 500
+    # A per-tenant API token can report a call for any number, and a family
+    # match copies the whole card: the cap keeps that from becoming a way to
+    # download a relative's address book.
+    FAMILY_COPIES_PER_DAY = 20
 
     Result = Struct.new(:action, :contact, :auto_contact, :reason, keyword_init: true)
 
@@ -18,9 +22,12 @@ module Contacts
       ).call(phone)
     end
 
+    # Never a book that is shared with someone or has a public link: a capture
+    # or a family copy would become readable by people outside the household.
     def self.target_addressbook(user)
       user.addressbooks
         .where(encryption_enabled: false)
+        .where.missing(:shares)
         .order(Arel.sql("CASE WHEN addressbooks.uri = 'default' THEN 0 ELSE 1 END"), :id)
         .first
     end
@@ -48,12 +55,14 @@ module Contacts
       existing = existing_result(e164)
       return existing if existing
       return skipped("spam") if @status == "spam"
+      # A call nobody understood (hung up, unclear) proves nothing about the
+      # caller, so it neither captures nor copies a family contact.
+      return skipped("status") unless CAPTURE_STATUSES.include?(@status)
 
       match = PhoneLookup.family_match(e164, user: @user)
       return share(match, e164) if match
 
       return skipped("capture_disabled") unless @user.auto_capture_callers?
-      return skipped("status") unless CAPTURE_STATUSES.include?(@status)
 
       capture(e164)
     end
@@ -72,6 +81,8 @@ module Contacts
       return nil if contacts.empty?
 
       auto = AutoContact.where(contact_id: contacts.map(&:id)).order(:contact_id).first
+      return retract(auto) if auto && retract?(auto)
+
       if auto
         auto.record_call!(
           status: @status, ref: @ref, summary: @summary, declared_name: @declared_name,
@@ -84,7 +95,25 @@ module Contacts
       Result.new(action: :known, contact: best)
     end
 
+    # The operator marked the call spam after it had been captured: the number
+    # and the name the caller gave must not stay in the book. A contact the
+    # user has edited since is theirs and stays.
+    def retract?(auto)
+      @status == "spam" && auto.caller? && !auto.user_modified?
+    end
+
+    def retract(auto)
+      auto.discard!
+      Result.new(action: :removed, reason: "spam")
+    end
+
+    def family_limit_reached?
+      AutoContact.family.for_user(@user).where(created_at: 24.hours.ago..).count >= FAMILY_COPIES_PER_DAY
+    end
+
     def share(match, e164)
+      return skipped("family_limit") if family_limit_reached?
+
       auto = Families::ContactSharer.share!(
         source: match.contact, to: @user, phone: e164,
         status: @status, ref: @ref, occurred_at: @occurred_at
@@ -111,7 +140,7 @@ module Contacts
 
     def create_caller(book, e164)
       vcard = Vcard::Parser.generate(
-        full_name: @declared_name || e164,
+        full_name: AutoContact.unverified_name(@declared_name) || e164,
         organization: @declared_organization,
         phones: [ e164 ],
         note: "Added automatically after a call on #{@occurred_at.to_date.iso8601}. Unverified.",

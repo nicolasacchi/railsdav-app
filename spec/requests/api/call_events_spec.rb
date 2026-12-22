@@ -132,6 +132,23 @@ RSpec.describe "Api::CallEvents", type: :request do
         expect(json).to include("match" => true, "policy" => "screen", "origin" => "caller")
       end
 
+      it "marks the claimed name as unverified in the book but reports it plain to callscreen" do
+        report(call_id: "v3:call-1", caller_name: "Mario Rossi")
+        expect(Contact.find(json["contact_id"]).cached_display_name).to eq("? Mario Rossi")
+
+        get "/api/contact_lookup", params: { phone: phone }, headers: auth_header
+
+        expect(json).to include("name" => "Mario Rossi", "origin" => "caller")
+      end
+
+      it "takes the captured caller out again when the call is later reported as spam" do
+        report(call_id: "v3:call-1", caller_name: "Mario Rossi")
+
+        expect { report(call_id: "v3:call-1", status: "spam") }.to change(Contact, :count).by(-1)
+
+        expect(json).to eq("ok" => true, "action" => "removed", "contact_id" => nil, "reason" => "spam")
+      end
+
       it "accepts a national-format number and stores it as E.164" do
         report(phone: "333 123 4567")
 

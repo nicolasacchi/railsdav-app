@@ -3,8 +3,10 @@ module Families
   # contact called +to+. The copy is an auto contact of kind "family".
   class ContactSharer
     # Properties the copy must not carry over: identity (UID), the owner's
-    # private note and groups, and group-membership bookkeeping.
-    DROPPED = /\A(?:[A-Za-z0-9-]+\.)?(?:UID|NOTE|CATEGORIES|MEMBER|X-ADDRESSBOOKSERVER-[^;:]*)[;:]/i
+    # private note and groups, and group-membership bookkeeping. KIND goes too:
+    # a copy is always one person, never a group that could take over one of
+    # the recipient's own groups.
+    DROPPED = /\A(?:[A-Za-z0-9-]+\.)?(?:UID|NOTE|CATEGORIES|KIND|MEMBER|X-ADDRESSBOOKSERVER-[^;:]*)[;:]/i
     QUOTED_PRINTABLE = /\A[^:]*;(?:ENCODING=)?QUOTED-PRINTABLE[;:]/i
 
     def self.share!(source:, to:, phone:, status: nil, ref: nil, occurred_at: Time.current)
@@ -17,7 +19,12 @@ module Families
       book.with_lock do
         next nil if holds_any?(to, numbers)
 
-        contact = book.contacts.create!(uri: "#{SecureRandom.uuid}.vcf", vcard_data: copy_vcard(source))
+        # Explicit "screen": until the recipient keeps the copy, a number that
+        # is only in a relative's book must not ring through on the strength of
+        # the recipient's own addressbook default.
+        contact = book.contacts.create!(
+          uri: "#{SecureRandom.uuid}.vcf", vcard_data: copy_vcard(source), call_screening_policy: "screen"
+        )
         auto = AutoContact.create!(
           contact: contact,
           kind: "family",

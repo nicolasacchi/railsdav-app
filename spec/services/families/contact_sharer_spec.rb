@@ -98,12 +98,25 @@ RSpec.describe Families::ContactSharer do
     expect(copy.vcard_data.gsub("\r\n", "")).not_to match(/[\r\n]/)
   end
 
-  it "does not carry over the owner's screening policy" do
-    target_book.update!(call_screening_policy: "screen")
+  it "is screened until the recipient keeps it, whatever the owner or the recipient's book allow" do
+    target_book.update!(call_screening_policy: "allow")
     copy = share.contact
 
-    expect(copy.call_screening_policy).to be_nil
+    expect(copy.call_screening_policy).to eq("screen")
     expect(copy.effective_screening_policy).to eq("screen")
+  end
+
+  it "always copies a person, even from a card that smuggles in a group marker" do
+    group = create(:contact_group, addressbook: target_book, name: "Dottor Bianchi")
+    friend = create(:contact, addressbook: target_book)
+    group.contacts << friend
+    source.update_columns(vcard_data: source.vcard_data.sub("END:VCARD", "item1.KIND:group\r\nEND:VCARD"))
+
+    copy = share.contact
+
+    expect(copy.kind).to eq("individual")
+    expect(copy.vcard_data).not_to match(/KIND/i)
+    expect(group.reload.contacts).to eq([ friend ])
   end
 
   it "does not leak a quoted-printable note that continues on the next line" do

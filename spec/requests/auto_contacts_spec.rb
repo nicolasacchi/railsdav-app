@@ -232,6 +232,23 @@ RSpec.describe "Auto contacts review queue", type: :request do
         expect(response.body).to include("Lookup queued.")
       end
 
+      it "stops queueing lookups for a user who keeps asking, since each one is paid for" do
+        # The test cache keeps nothing, so the limiter's counter is backed here.
+        counters = ActiveSupport::Cache::MemoryStore.new
+        allow(Rails.cache).to receive(:increment) { |key, amount = 1, **options| counters.increment(key, amount, **options) }
+        auto_contact = auto_contact_for(user, enrichment_status: "failed")
+        allow(EnrichCallerContactJob).to receive(:perform_later)
+
+        6.times do
+          auto_contact.update!(enrichment_status: "failed")
+          post retry_enrichment_auto_contact_path(auto_contact)
+        end
+
+        expect(EnrichCallerContactJob).to have_received(:perform_later).exactly(5).times
+        follow_redirect!
+        expect(response.body).to include("Too many lookups.")
+      end
+
       it "does not queue a second lookup while one is in flight" do
         auto_contact = auto_contact_for(user, enrichment_status: "pending")
         expect(EnrichCallerContactJob).not_to receive(:perform_later)

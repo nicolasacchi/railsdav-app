@@ -38,7 +38,9 @@ module Api
       contact = result.contact
       {
         match: true,
-        name: contact.cached_display_name.presence,
+        # The "? " that marks an unverified name on synced devices is dropped
+        # here: `origin` already tells callscreen the same thing.
+        name: AutoContact.verified_name(contact.cached_display_name).presence,
         policy: result.policy,
         addressbook: contact.addressbook&.displayname,
         contact_id: contact.id,

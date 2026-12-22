@@ -1,5 +1,4 @@
 class ContactsController < ApplicationController
-  before_action :force_html_format, except: [:export]
   before_action :set_addressbook, except: [:index]
   before_action :set_contact, only: [:show, :edit, :update, :destroy, :export]
   before_action :require_writable_addressbook, only: [:new, :create, :edit, :update, :destroy]
@@ -295,7 +294,4 @@ class ContactsController < ApplicationController
     Addressbook::CALL_SCREENING_POLICIES.include?(raw) ? raw : nil
   end
 
-  def force_html_format
-    request.format = :html
-  end
 end

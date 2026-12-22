@@ -47,14 +47,14 @@
   <%# Each repeatable field always ends with one empty input, so a second
       e-mail, phone or website can be added without touching the raw vCard. %>
   <div class="form-group">
-    <span class="form-label" id="emails-label">Email</span>
+    <label for="email_1">Email</label>
     <% ((display&.emails || []).map { |e| e[:value] } + [nil]).each_with_index do |value, i| %>
       <%= text_field_tag "emails[]", value, id: "email_#{i + 1}", inputmode: "email", autocomplete: "off",
                          "aria-label": "Email #{i + 1}" %>
     <% end %>
   </div>
   <div class="form-group">
-    <span class="form-label" id="phones-label">Phone</span>
+    <label for="phone_1">Phone</label>
     <% ((display&.phones || []).map { |p| p[:value] } + [nil]).each_with_index do |value, i| %>
       <%= text_field_tag "phones[]", value, id: "phone_#{i + 1}", type: "tel", autocomplete: "off",
                          "aria-label": "Phone #{i + 1}" %>
@@ -87,7 +87,7 @@
   </div>
 
   <div class="form-group">
-    <span class="form-label" id="urls-label">Website</span>
+    <label for="url_1">Website</label>
     <% ((display&.urls || []).map { |u| u[:value] } + [nil]).each_with_index do |value, i| %>
       <%= text_field_tag "urls[]", value, id: "url_#{i + 1}", placeholder: "https://...",
                          "aria-label": "Website #{i + 1}" %>

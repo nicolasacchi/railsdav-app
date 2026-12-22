@@ -12,7 +12,9 @@ class ContactGroupsController < ApplicationController
   def update
     old_name = @group.name
     new_name = params[:name]
-    return redirect_back(fallback_location: addressbook_path(@addressbook.uri)) if new_name.blank?
+    if new_name.blank?
+      return redirect_back(fallback_location: addressbook_path(@addressbook.uri), alert: "Group name can't be blank.")
+    end
 
     ActiveRecord::Base.transaction do
       @group.update!(name: new_name)

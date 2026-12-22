@@ -1,13 +1,15 @@
+<% content_for :title, "Edit #{@addressbook.displayname_was}" %>
 <div class="container">
 <div class="page-header">
-  <h1>Edit: <%= @addressbook.displayname %></h1>
+  <h1>Edit: <%= @addressbook.displayname_was %></h1>
 </div>
 
 <div class="card">
   <%= form_with model: @addressbook, url: addressbook_path(@addressbook.uri), method: :patch, local: true do |f| %>
+    <%= render "shared/form_errors", record: @addressbook %>
     <div class="form-group">
       <%= f.label :displayname, "Display Name" %>
-      <%= f.text_field :displayname %>
+      <%= f.text_field :displayname, required: true %>
     </div>
     <div class="form-group">
       <%= f.label :description %>
@@ -20,7 +22,7 @@
             ["Auto-allow (skip spam check, treat as legit)", "allow"],
             ["Auto-block (reject as spam)", "block"]
           ] %>
-      <small style="display:block; color: var(--text-muted, #666); margin-top: 0.25rem;">
+      <small class="text-muted" style="display: block; margin-top: 0.25rem;">
         Used by external services (e.g. callscreen) to decide how to handle incoming calls from contacts in this addressbook. Individual contacts can override this.
       </small>
     </div>
@@ -29,7 +31,7 @@
         <%= f.check_box :family_sharing, @addressbook.encryption_enabled? ? { checked: false, disabled: true } : {} %>
         Share with my family
       </label>
-      <small style="display:block; color: var(--text-muted, #666); margin-top: 0.25rem;">
+      <small class="text-muted" style="display: block; margin-top: 0.25rem;">
         When a contact in this address book calls another member of your family, they automatically get a copy.
         <% if @addressbook.encryption_enabled? %>
           <strong>Encrypted address books are never shared.</strong>

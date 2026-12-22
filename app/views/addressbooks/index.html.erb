@@ -1,3 +1,4 @@
+<% content_for :title, "Address books" %>
 <div class="container">
 <div class="page-header">
   <h1>Address Books</h1>
@@ -24,15 +25,10 @@
       </button>
     </div>
     <div class="dav-url">
-      <span>Password: <code>••••••••••••</code> — generate from each addressbook's page</span>
+      <span>Password: one per address book — open the book and generate it there</span>
     </div>
-    <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.85rem;">Use these credentials in your CardDAV client (e.g. DAVx5) to sync all your address books.</p>
+    <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.85rem;">Each address book has its own password, and that password only opens that book. In your CardDAV client (e.g. DAVx5) add one account per book.</p>
   </div>
-  <% if current_user.respond_to?(:subscribed?) && !current_user.subscribed? %>
-    <div class="flash flash-alert" style="margin-top: 1rem;">
-      CardDAV sync is disabled. <a href="/subscription">Subscribe</a> to enable syncing with your devices.
-    </div>
-  <% end %>
 <% end %>
 
 <% @addressbooks.each do |ab| %>
@@ -42,7 +38,7 @@
       <% if ab.encryption_enabled? %><span class="status-badge" title="This address book contains end-to-end encrypted contacts">🔒 Encrypted</span><% end %>
     </h2>
     <p><%= ab.description %></p>
-    <p><%= ab.contacts.count %> contacts</p>
+    <p><%= pluralize(@contact_counts[ab.id].to_i, "contact") %></p>
   </div>
 <% end %>
 
@@ -56,9 +52,9 @@
     <% ab = share.addressbook %>
     <% owner = ab.user %>
     <div class="card">
-      <h2><%= ab.displayname %></h2>
+      <h2><%= link_to ab.displayname, all_contacts_path(addressbook_id: ab.id) %></h2>
       <p>Shared by <strong><%= owner.username %></strong> &mdash; <span class="status-badge <%= share.writable? ? 'status-active' : '' %>"><%= share.permission %></span></p>
-      <p><%= ab.contacts.count %> contacts</p>
+      <p><%= pluralize(@contact_counts[ab.id].to_i, "contact") %></p>
     </div>
   <% end %>
 <% end %>

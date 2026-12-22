@@ -16,6 +16,12 @@ module Railsdav
       ENV.fetch("MAILER_FROM", "noreply@example.com")
     end
 
+    # Address printed on the legal pages; the sender address is often a
+    # no-reply mailbox nobody reads.
+    def contact_email
+      ENV["CONTACT_EMAIL"].presence || mailer_from
+    end
+
     # Group (vCard CATEGORIES) that auto-captured unknown callers are filed under.
     def caller_group_name
       ENV.fetch("AUTO_CALLER_GROUP_NAME", "Unknown callers")

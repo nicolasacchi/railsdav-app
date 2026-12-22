@@ -73,6 +73,29 @@ RSpec.describe "Admin::Users", type: :request do
     end
   end
 
+  describe "an admin's own account" do
+    it "cannot be deleted from the admin pages" do
+      expect { delete admin_user_path(admin) }.not_to change(User, :count)
+
+      expect(response).to redirect_to(admin_user_path(admin))
+      follow_redirect!
+      expect(response.body).to include("You cannot delete your own account here.")
+    end
+
+    it "cannot have its own admin rights removed" do
+      patch admin_user_path(admin), params: { user: { admin: false } }
+
+      expect(admin.reload.admin?).to be true
+    end
+
+    it "stays logged in after setting itself a new password" do
+      patch admin_user_path(admin), params: { user: { password: "another-password", password_confirmation: "another-password" } }
+
+      get admin_users_path
+      expect(response).to have_http_status(:ok)
+    end
+  end
+
   describe "DELETE /admin/users/:id" do
     it "deletes user" do
       user_to_delete = create(:user)

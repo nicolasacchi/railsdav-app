@@ -32,6 +32,10 @@ module RailsdavAuthentication
 
   def require_login
     unless current_user
+      # Come back to the page that was asked for. Only a plain local path:
+      # "//host/…" would be read as another site.
+      path = request.fullpath
+      session[:return_to] = path if request.get? && path.start_with?("/") && !path.start_with?("//")
       redirect_to login_path, alert: "Please log in."
     end
   end

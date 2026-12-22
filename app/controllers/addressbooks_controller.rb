@@ -3,17 +3,20 @@ class AddressbooksController < ApplicationController
 
   def index
     @addressbooks = current_user.addressbooks
+    # People only, as on the Contacts page — and one query for every card.
+    book_ids = @addressbooks.map(&:id) + current_user.shared_addressbooks.pluck(:id)
+    @contact_counts = Contact.individuals.non_bootstrap.where(addressbook_id: book_ids).group(:addressbook_id).count
   end
 
   def show
-    scope = @addressbook.contacts.non_bootstrap.display_order
+    # People only: group vCards and the encryption marker are not contacts to
+    # list, and the Contacts page already counts the same way.
+    scope = @addressbook.contacts.individuals.non_bootstrap.display_order
     @pagy, contacts = pagy(scope)
     @parsed_contacts = contacts.map do |c|
       display = c.encrypted? ? nil : Vcard::Parser.parse(c.vcard_data)
       { contact: c, display: display }
     end
-    @encryption_enabled = @addressbook.encryption_enabled?
-    @encrypted_count = @addressbook.contacts.encrypted.count
     @groups = @addressbook.contact_groups.ordered.to_a
     @group_counts = ContactGroupMembership.joins(:contact)
       .where(contact_group_id: @groups.map(&:id), contacts: { kind: "individual" })

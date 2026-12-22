@@ -1,3 +1,4 @@
+<% content_for :title, "Spam numbers" %>
 <%= render "admin/nav" %>
 
 <div class="container">
@@ -42,7 +43,7 @@
           </tr>
         <% end %>
         <% if @spam_numbers.empty? %>
-          <tr><td colspan="6" style="text-align: center; color: var(--text-muted);">No spam numbers yet.</td></tr>
+          <tr><td colspan="6" class="text-muted" style="text-align: center;">No spam numbers yet.</td></tr>
         <% end %>
       </tbody>
     </table>

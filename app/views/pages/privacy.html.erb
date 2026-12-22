@@ -1,3 +1,4 @@
+<% content_for :title, "Privacy Policy" %>
 <section class="page-hero">
   <div class="container">
     <h1>Privacy Policy</h1>
@@ -12,7 +13,7 @@
   <h2>1. Data We Collect</h2>
   <p>We collect only what is necessary to provide the service:</p>
   <ul>
-    <li><strong>Account information:</strong> username, email address (optional), and a securely hashed password.</li>
+    <li><strong>Account information:</strong> username, email address, and a securely hashed password.</li>
     <li><strong>Contact data:</strong> vCard records you create, import, or sync to the service.</li>
     <li><strong>Call information:</strong> if a call screening service is connected to your account, it tells us about calls you receive: the caller's phone number, the time and outcome of the call, a short summary, and the name or organization the caller stated. We use this to add callers to your contacts automatically (see section 5).</li>
     <li><strong>Server logs:</strong> IP address, request timestamps, and user agent strings. Logs are retained for a limited period for security and debugging purposes.</li>
@@ -82,7 +83,7 @@
     <li>Your data is retained as long as your account is active.</li>
     <li>You can delete individual contacts, entire addressbooks, or export all your data at any time.</li>
     <li>Automatically added contacts stay until you delete them. The call details and lookup result kept alongside one are removed when you keep or delete it.</li>
-    <li>If you wish to have your account and all associated data deleted, contact us.</li>
+    <li>You can delete your account and all associated data yourself, at any time, from your profile page.</li>
   </ul>
 
   <h2>10. Your Rights</h2>
@@ -98,5 +99,5 @@
   <p>We may update this policy from time to time. Changes will be posted on this page with an updated date.</p>
 
   <h2>12. Contact</h2>
-  <p>For privacy-related questions, contact us at <strong><%= Railsdav.mailer_from %></strong>.</p>
+  <p>For privacy-related questions, contact us at <strong><%= Railsdav.contact_email %></strong>.</p>
 </div>

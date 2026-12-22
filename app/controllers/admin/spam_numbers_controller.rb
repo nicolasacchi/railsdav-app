@@ -28,6 +28,9 @@ module Admin
         result = bulk_upsert(params[:bulk_phones])
         redirect_to admin_spam_numbers_path,
                     notice: "Bulk import: added #{result[:added]}, updated #{result[:updated]}, skipped #{result[:invalid]} invalid."
+      elsif params.key?(:bulk_phones)
+        # The bulk form submitted empty: say so, instead of a bare 400.
+        redirect_to new_admin_spam_number_path, alert: "Paste at least one phone number."
       else
         @spam_number = SpamNumber.new(create_params.merge(source: "manual"))
         if @spam_number.save

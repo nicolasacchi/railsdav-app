@@ -1,3 +1,4 @@
+<% content_for :title, "Users" %>
 <%= render "admin/nav" %>
 
 <div class="container">
@@ -8,7 +9,7 @@
 
   <div class="card" style="margin-bottom: 1.5rem;">
     <%= form_tag admin_users_path, method: :get, local: true, style: "display: flex; gap: 0.5rem;" do %>
-      <input type="text" name="q" value="<%= params[:q] %>" placeholder="Search by username or email..." class="search-input" style="flex: 1;">
+      <input type="text" name="q" value="<%= params[:q] %>" placeholder="Search by username or email..." aria-label="Search users" class="search-input" style="flex: 1;">
       <button type="submit" class="btn btn-primary btn-sm">Search</button>
       <% if params[:q].present? %>
         <%= link_to "Clear", admin_users_path, class: "btn btn-sm" %>

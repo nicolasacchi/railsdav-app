@@ -12,9 +12,14 @@ RSpec.describe "Admin::Users API token", type: :request do
     }.to change { target.reload.api_token_digest }.from(nil)
 
     follow_redirect!
-    # The plaintext appears once (via flash), never persisted in cleartext.
-    expect(flash[:notice] || response.body).to be_present
-    expect(target.api_token_digest).to be_present
+    # The plaintext appears once, in its own copyable field, never persisted in
+    # cleartext and not buried in the notice sentence.
+    shown = Nokogiri::HTML(response.body).at_css("code#api-token")&.text
+    expect(User.authenticate_api_token(shown)).to eq(target)
+    expect(Nokogiri::HTML(response.body).at_css(".flash-notice").text).not_to include(shown)
+
+    get admin_user_path(target)
+    expect(response.body).not_to include(shown)
   end
 
   it "rotates an existing token to a new digest" do

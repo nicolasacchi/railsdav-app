@@ -1310,6 +1310,41 @@ pre.raw-vcard {
 .form-label { display: block; font-weight: 600; margin-bottom: 0.3rem; font-size: 0.9rem; }
 .form-group > input + input { margin-top: 0.35rem; }
 .form-group input[type="checkbox"] { width: auto; }
+
+/* Form errors: keep Rails' wrapper out of the layout, mark the field. */
+.field_with_errors { display: contents; }
+.field_with_errors input, .field_with_errors select, .field_with_errors textarea { border-color: var(--danger); }
+
+/* Card section titles are h2 or h3 depending on the page. */
+.card > h3 { font-size: 1.1rem; margin-bottom: 0.5rem; }
+
+/* Multi-line notes keep their line breaks. */
+.detail-note { white-space: pre-line; }
+
+/* Long values (URLs, emails, group names) wrap instead of widening the page. */
+.detail-value a, .detail-value span, .contact-name, .contact-meta, .share-username { overflow-wrap: anywhere; min-width: 0; }
+
+/* Wide tables scroll inside their card instead of scrolling the page. */
+.card:has(> .admin-table) { overflow-x: auto; }
+
+/* Button rows wrap on narrow screens. */
+.page-header, .share-row, .group-row { flex-wrap: wrap; gap: 0.5rem; }
+.group-rename-form input { min-width: 0; }
+
+.search-result-tools { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem 1.25rem; border-bottom: 1px solid var(--border); }
+.search-hint { color: var(--muted); font-size: 0.85rem; }
+
+@media (max-width: 768px) {
+  /* Menu order: brand, user, log out, then the menu button at the far right. */
+  .nav-user, .navbar-inner .button_to { order: 1; }
+  .nav-user { margin-left: auto; }
+  .nav-toggle { order: 2; margin-left: 0; min-width: 44px; min-height: 44px; justify-content: center; align-items: center; }
+  .cookie-table { display: block; overflow-x: auto; }
+  /* The list scrolls with the page here, so a sticky letter would hide under the navbar. */
+  .letter-heading { position: static; scroll-margin-top: 4.5rem; }
+  .copy-btn, .action-link { min-width: 44px; min-height: 44px; justify-content: center; }
+  .alphabet-bar a { width: 32px; height: 32px; }
+}
 .form-fieldset { border: 1px solid var(--border); padding: 0.75rem; margin-bottom: 0.5rem; border-radius: 6px; }
 .form-fieldset legend { font-size: 0.8rem; color: var(--muted); padding: 0 0.35rem; }
 .form-fieldset-plain { border: 0; padding: 0; min-width: 0; }

@@ -48,6 +48,10 @@ module Admin
     end
 
     def destroy
+      if @user == current_user
+        return redirect_to admin_user_path(@user), alert: "You cannot delete your own account here."
+      end
+
       Rails.logger.info("[ADMIN] #{current_user.username} deleted user #{@user.username} (id=#{@user.id})")
       @user.destroy
       redirect_to admin_users_path, notice: "User deleted."
@@ -58,8 +62,10 @@ module Admin
     def regenerate_api_token
       token = @user.regenerate_api_token!
       Rails.logger.info("[ADMIN] #{current_user.username} issued API token for #{@user.username} (id=#{@user.id})")
-      redirect_to admin_user_path(@user),
-                  notice: "API token for #{@user.username} (copy now — it won't be shown again): #{token}"
+      # Shown once on the user page, in its own copyable field — not buried in
+      # the sentence of a flash message.
+      flash[:api_token] = token
+      redirect_to admin_user_path(@user), notice: "API token for #{@user.username} issued."
     end
 
     def revoke_api_token
@@ -82,6 +88,8 @@ module Admin
       permitted = params.require(:user).permit(:username, :email, :admin, :password, :password_confirmation)
       permitted.delete(:password) if permitted[:password].blank?
       permitted.delete(:password_confirmation) if permitted[:password].blank?
+      # An admin un-ticking their own box could lock the last admin out.
+      permitted.delete(:admin) if @user == current_user
       permitted
     end
   end

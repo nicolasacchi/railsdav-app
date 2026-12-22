@@ -11,6 +11,10 @@ class ContactGroup < ApplicationRecord
   # The name is written into every member's CATEGORIES line.
   validates :name, format: { without: /[\x00-\x1F\x7F]/, message: "cannot contain control characters" }
 
+  # Categories of one card that become groups. The card keeps all of them; each
+  # new group is a write inside the save, which blocks every other writer.
+  MAX_PER_CARD = 100
+
   scope :ordered, -> { order(:name) }
 
   # A group name as a client's card spells it. It is written back into every
@@ -20,8 +24,51 @@ class ContactGroup < ApplicationRecord
     raw.to_s.gsub(/[\x00-\x1F\x7F]/, " ").squish
   end
 
-  def self.labels_in(vcard_data)
-    Vcard::Parser.categories(vcard_data).map { |name| label(name) }.reject(&:empty?).uniq
+  def self.labels(categories)
+    categories.map { |name| label(name) }.reject(&:empty?).uniq
+  end
+
+  # The group cards that stand for this group: every one of its name, and its
+  # owner when that card has no group under its own name (the group was renamed
+  # without it).
+  def cards
+    named = addressbook.contacts.group_cards_named([name]).order(:id).select { |card| card.stored_group_name == name }
+    owner = addressbook.contacts.group_vcards.unencrypted.find_by(id: group_contact_id) if group_contact_id
+    return named if owner.nil? || named.include?(owner)
+
+    addressbook.contact_groups.exists?(name: owner.stored_group_name) ? named : [*named, owner]
+  end
+
+  # The contacts these cards list.
+  def listed_member_ids(cards)
+    uids = cards.flat_map { |card| Vcard::Parser.member_uids(card.vcard_data) }.uniq
+    addressbook.contacts.unencrypted.where(uid: uids.flat_map { |uid| [uid, "urn:uuid:#{uid}"] })
+               .where.not(id: cards.map(&:id)).ids
+  end
+
+  # Brings owner and members in line with the cards. +leaving+ is a card that no
+  # longer stands for the group; with no other card left, only members that name
+  # the group in their own CATEGORIES keep it alive.
+  def settle!(leaving: nil)
+    remaining = cards.reject { |card| card.id == leaving&.id }
+    named_by = category_member_ids
+    return destroy! if leaving && remaining.empty? && named_by.empty?
+
+    owner = remaining.find { |card| card.id == group_contact_id } || remaining.first
+    update_column(:group_contact_id, owner&.id) if owner&.id != group_contact_id
+    self.contact_ids = listed_member_ids(remaining) | named_by
+    # Members saved later join without going through this instance.
+    contacts.reset
+  end
+
+  # Takes a contact off the lists of the group's cards.
+  def unlist!(contact)
+    cards.each do |card|
+      next unless Vcard::Parser.lists_member?(card.vcard_data, contact.member_uid)
+
+      card.rewrite_vcard!(Vcard::Parser.remove_member(card.vcard_data, contact.member_uid))
+      addressbook.record_sync_change!(uri: card.uri, change_type: "modified")
+    end
   end
 
   # Renames the group for its members too: the ones that carry the old name in
@@ -54,13 +101,14 @@ class ContactGroup < ApplicationRecord
   # group card lists.
   def category_member_ids
     people.select(:id, :vcard_data, :encrypted).find_each.filter_map do |contact|
-      contact.id if self.class.labels_in(contact.vcard_data).include?(name)
+      labels = self.class.labels(Vcard::Parser.categories(contact.vcard_data))
+      contact.id if labels.first(MAX_PER_CARD).include?(name)
     end
   end
 
   def update_member_vcards
     people.preload(:auto_contact).find_each do |contact|
-      categories = self.class.labels_in(contact.vcard_data)
+      categories = self.class.labels(Vcard::Parser.categories(contact.vcard_data))
       new_categories = yield(categories)
       next if new_categories == categories
 
@@ -79,9 +127,8 @@ class ContactGroup < ApplicationRecord
 
   private
 
-  # Everyone whose CATEGORIES count: not only "individual" but also the other
-  # non-group kinds a vCard can have ("org", "location").
+  # Everyone whose CATEGORIES count.
   def people
-    contacts.unencrypted.where.not(kind: "group")
+    contacts.unencrypted.individuals
   end
 end

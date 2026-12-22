@@ -6,8 +6,8 @@ class SessionsController < ApplicationController
   end
 
   def create
-    user = User.find_by(email: params[:email]&.strip&.downcase)
-    if user&.authenticate(params[:password])
+    user = User.find_by(email: params[:email].to_s.strip.downcase)
+    if user&.authenticate(params[:password].to_s)
       return_to = session[:return_to]
       start_session_for(user)
       redirect_to return_to || all_contacts_path, notice: "Logged in successfully."

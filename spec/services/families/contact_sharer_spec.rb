@@ -129,6 +129,31 @@ RSpec.describe Families::ContactSharer do
     expect(copy.contact_phone_numbers.pluck(:e164)).to match_array([ phone, other_phone ])
   end
 
+  it "does not leak the rest of a note that has unescaped line breaks" do
+    source_lines[9, 2] = [ "NOTE:Bravo", "ma owes me 500 euro: cash only", "PIN: 1234", "gate;left:tulip", "just text" ]
+    copy = share.contact
+
+    expect(copy.vcard_data).not_to match(/Bravo|euro|PIN|tulip|just text/)
+    parsed = Vcard::Parser.parse(copy.vcard_data)
+    expect(parsed.note).to eq("Shared automatically from anna's contacts.")
+    expect([ parsed.organization, parsed.photo_data ]).to eq([ "Studio Bianchi", photo ])
+  end
+
+  it "keeps every other property a phone writes" do
+    properties = [
+      "item1.TEL;TYPE=pref:+390212345678", "item1.X-ABLabel:Studio", "X-SOCIALPROFILE;TYPE=twitter:https://example.com/x",
+      "SOCIALPROFILE;SERVICE-TYPE=Mastodon:https://example.com/@x", "IMPP;X-SERVICE-TYPE=Skype:skype:carlo", "NICKNAME:Carletto",
+      "BDAY;VALUE=date:1970-01-01", "ANNIVERSARY:20000101", "GENDER:M", "RELATED;TYPE=spouse:urn:uuid:1", "LANG:it",
+      "CALURI:https://example.com/cal", "FBURL:https://example.com/fb", "KEY:https://example.com/key", "GEO:geo:1,2",
+      "TZ:+01:00", "LOGO:https://example.com/logo", "SOUND:https://example.com/sound", "SORT-STRING:Bianchi",
+      "ADR;TYPE=HOME;LABEL=\"Via Roma: 1\":;;Via Roma 1;Roma;;00100;IT", "LABEL:Via Roma 1", "TITLE:Dottore", "ROLE:Medico",
+      "url:https://example.com", "X-PHONETIC-LAST-NAME:Bianchi", "X-Custom_Field:1", "REV:20260101T000000Z", "PRODID:-//Phone//EN"
+    ]
+    source_lines.insert(-2, *properties)
+
+    expect(share.contact.vcard_data.split("\r\n")).to include(*properties)
+  end
+
   it "adds the note and the family group when the source has neither" do
     source_lines.reject! { |line| line.start_with?("NOTE", " ", "CATEGORIES") }
     parsed = Vcard::Parser.parse(share.contact.vcard_data)

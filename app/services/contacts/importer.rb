@@ -59,7 +59,7 @@ module Contacts
     private
 
     def import_batch(batch, counts, errors)
-      rows = batch.map { |vcard_data, number| [ vcard_data, number, extract_uid(vcard_data) ] }
+      rows = batch.map { |vcard_data, number| [ vcard_data, number, Vcard::Parser.uid(vcard_data) ] }
       stored = @addressbook.contacts.where(uid: rows.filter_map(&:last).uniq).index_by(&:uid)
       seen = Set.new
       changes = []
@@ -67,7 +67,7 @@ module Contacts
       rows.each do |vcard_data, number, uid|
         # The preloaded record answers for the first card with a UID only; an
         # earlier card of this batch may have created, changed or failed on it.
-        existing = seen.add?(uid) ? stored.delete(uid) : @addressbook.contacts.find_by(uid: uid) if uid.present?
+        existing = seen.add?(uid) ? stored.delete(uid) : @addressbook.contacts.find_by(uid: uid) if uid
 
         # A savepoint per card: one that fails halfway through its callbacks
         # must not leave a contact that no sync row tells clients about.
@@ -125,12 +125,19 @@ module Contacts
       cards.map { |card| ensure_uid(Vcard::TextDecoder.call(card)) }
     end
 
-    # A card without a UID gets one derived from its content, so importing the
-    # same file twice updates the contacts instead of duplicating every one.
+    # A UID property with its folded continuation lines.
+    UID_PROPERTY = /^(?:[A-Za-z0-9-]+\.)?UID(?:;[^:\r\n]*)?:[^\r\n]*(?:\r?\n[ \t][^\r\n]*)*\r?\n/i
+    private_constant :UID_PROPERTY
+
+    # A card without a UID, or with an empty one, gets one derived from its
+    # content, so importing the same file twice updates the contacts instead of
+    # duplicating every one.
     def ensure_uid(vcard_data)
-      return vcard_data if vcard_data.match?(/^UID(?:;[^:]*)?:/mi)
-      uid = Digest::UUID.uuid_v5(Digest::UUID::OID_NAMESPACE, vcard_data.gsub(/\r\n?/, "\n").strip)
-      vcard_data.sub(/^(END:VCARD)/mi, "UID:#{uid}\r\n\\1")
+      return vcard_data if Vcard::Parser.uid(vcard_data)
+
+      card = vcard_data.gsub(UID_PROPERTY, "")
+      uid = Digest::UUID.uuid_v5(Digest::UUID::OID_NAMESPACE, card.gsub(/\r\n?/, "\n").strip)
+      card.sub(/^(END:VCARD)/i, "UID:#{uid}\r\n\\1")
     end
 
     def parse_csv
@@ -271,12 +278,6 @@ module Contacts
         next nil if h.nil?
         normalized = h.strip.downcase.gsub(/\s+/, "_")
         HEADER_ALIASES[normalized] || normalized
-      end
-    end
-
-    def extract_uid(vcard_data)
-      if (match = vcard_data.match(/^UID(?:;[^:]*)?:(.+)$/i))
-        match[1].strip
       end
     end
   end

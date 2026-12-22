@@ -23,6 +23,12 @@ RSpec.describe "Authentication & Authorization", type: :request do
   end
 
   describe "invalid credentials" do
+    it "refuses parameters that are not text like a wrong password" do
+      post "/login", params: { email: ["a@example.test"], password: { a: "b" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      post "/password/forgot", params: { email: { a: "b" } }
+      expect(response).to have_http_status(:found)
+    end
     it "returns 401 for wrong password" do
       dav_propfind "/dav/", user: user, password: "wrongpassword", depth: 0
       expect(response).to have_http_status(401)

@@ -65,12 +65,12 @@ module Contacts
       member_ids = user.family_member_ids
       return nil if member_ids.empty?
 
-      contact = Contact
+      contact = Contact.individuals
         .eager_load(addressbook: :user)
         .joins(:contact_phone_numbers)
         .where(contact_phone_numbers: { e164: e164 })
         .where(addressbooks: { user_id: member_ids, family_sharing: true, encryption_enabled: false })
-        .where(encrypted: false, kind: "individual")
+        .where(encrypted: false)
         .where.missing(:auto_contact)
         .order(:id)
         .detect { |c| c.effective_screening_policy != "block" }

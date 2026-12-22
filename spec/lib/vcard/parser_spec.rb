@@ -152,6 +152,81 @@ RSpec.describe Vcard::Parser do
     end
   end
 
+  describe ".uid" do
+    def uid_of(*lines)
+      described_class.uid(["BEGIN:VCARD", *lines, "FN:X", "END:VCARD"].join("\r\n"))
+    end
+
+    it "is one text however the line is written" do
+      expect(uid_of("UID:abc-1")).to eq("abc-1")
+      expect(uid_of("UID;VALUE=TEXT:040000008200E0", " 0074C5B7")).to eq("040000008200E00074C5B7")
+      expect(uid_of("item1.UID:a\\,b\\;c")).to eq("a,b;c")
+    end
+
+    it "is nil when missing or empty" do
+      expect(uid_of).to be_nil
+      expect(uid_of("UID: ")).to be_nil
+      expect(described_class.uid(nil)).to be_nil
+      expect(uid_of("UID:", "UID:abc")).to eq("abc")
+    end
+  end
+
+  describe ".remove_member" do
+    it "takes one member off the list, however its line is written, and nothing else" do
+      card = "BEGIN:VCARD\nKIND:group\nFN:T\nMEMBER:urn:uuid:a\nX-ADDRESSBOOKSERVER-MEMBER:urn:uuid:a\n" \
+             "MEMBER;X=1:urn:uu\n id:a\nMEMBER:urn:uuid:ab\nNOTE:urn:uuid:a\nEND:VCARD\n"
+      expect(described_class.remove_member(card, "a"))
+        .to eq("BEGIN:VCARD\nKIND:group\nFN:T\nMEMBER:urn:uuid:ab\nNOTE:urn:uuid:a\nEND:VCARD\n")
+    end
+  end
+
+  describe "text that ends in a backslash" do
+    it "round-trips through generate in names, addresses and categories" do
+      address = { type: "HOME", street: "Via \\", city: "Bari;\\", state: "", zip: "1", country: "" }
+      card = described_class.generate(last_name: "Rossi\\", first_name: "Mario", addresses: [address], categories: ["C:\\", "Amici, veri"])
+      parsed = described_class.parse(card)
+
+      expect(parsed).to have_attributes(last_name: "Rossi\\", first_name: "Mario", categories: ["C:\\", "Amici, veri"])
+      expect(parsed.addresses).to eq([address])
+    end
+
+    it "survives a lone backslash at the very end" do
+      parsed = described_class.parse("BEGIN:VCARD\r\nN:Rossi;Mario\\\r\nEND:VCARD\r\n")
+      expect(parsed.last_name).to eq("Rossi")
+    end
+  end
+
+  describe "quoted-printable text" do
+    def parsed(*lines)
+      described_class.parse(["BEGIN:VCARD", "VERSION:2.1", "UID:q", *lines, "END:VCARD"].join("\r\n"))
+    end
+
+    it "is read in the charset it declares, or as Windows-1252" do
+      expect(parsed("FN;CHARSET=ISO-8859-2;ENCODING=QUOTED-PRINTABLE:Miko=B3aj").full_name).to eq("Mikołaj")
+      expect(parsed("N;ENCODING=QUOTED-PRINTABLE:D'Amic=F2;Nicol=F2;;;")).to have_attributes(last_name: "D'Amicò", first_name: "Nicolò")
+      expect(parsed("FN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Nicol=F2").full_name).to eq("Nicolò")
+      expect(parsed("NOTE;CHARSET=ISO-8859-1;ENCODING=QUOTED-PRINTABLE:Citt=E0=0D=0A  Bari").note).to eq("Città\r\n  Bari")
+    end
+
+    it "is decoded in CATEGORIES before the names are separated" do
+      expect(parsed("CATEGORIES;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Universit=C3=A0,Amici").categories).to eq(["Università", "Amici"])
+    end
+
+    it "is recognised when the parameter itself is folded" do
+      card = "BEGIN:VCARD\r\nNOTE;ENCODING=QUOTED-\r\n PRINTABLE:uno=\r\ndue\r\nTITLE:T\r\nEND:VCARD\r\n"
+      expect(described_class.parse(card)).to have_attributes(note: "unodue", title: "T")
+      expect(described_class.physical_properties(card).size).to eq(4)
+    end
+
+    it "costs linear time in a property that never gets to its colon" do
+      card = "BEGIN:VCARD\r\nX;QUOTED-PRINTABLE=\r\n#{" a=\r\n" * 40_000}END:VCARD\r\n"
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      described_class.unfold(card)
+      described_class.physical_properties(card)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 2
+    end
+  end
+
   describe "property groups other than itemN" do
     let(:vcard) do
       "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:uid1\r\nFN:Test\r\nhome.TEL:+390591234567\r\n" \

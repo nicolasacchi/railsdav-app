@@ -86,7 +86,11 @@ module Contacts
       return skipped("in_shared_addressbook") if PhoneLookup.in_shared_addressbook?(e164, user: @user)
 
       match = PhoneLookup.family_match(e164, user: @user)
-      return share(match, e164) if match
+      if match
+        result = share(match, e164)
+        # A card that cannot be copied is no reason to lose the caller.
+        return result unless result.reason == "contact_too_large" && @user.auto_capture_callers?
+      end
 
       return skipped("capture_disabled") unless @user.auto_capture_callers?
 
@@ -171,23 +175,34 @@ module Contacts
     def share(match, e164)
       return skipped("family_limit") unless reserve_family_copy
 
-      auto = Families::ContactSharer.share!(
-        source: match.contact, to: @user, phone: e164,
-        status: @status, ref: @ref, summary: @summary, occurred_at: @occurred_at
-      )
+      auto = copy_contact(match.contact, e164)
       return Result.new(action: :shared, contact: auto.contact, auto_contact: auto) if auto
 
-      release_family_copy
       # A concurrent event for the same number may have won the lock.
       existing_result(e164) || not_shared(match.contact)
+    end
+
+    # Gives the reserved copy back when none was made, whether share! declined or
+    # raised.
+    def copy_contact(source, e164)
+      auto = Families::ContactSharer.share!(
+        source: source, to: @user, phone: e164,
+        status: @status, ref: @ref, summary: @summary, occurred_at: @occurred_at
+      )
+    ensure
+      release_family_copy if auto.nil?
     end
 
     def not_shared(source)
       unavailable = self.class.unavailable_reason(@user)
       return skipped(unavailable) if unavailable
 
-      # The user has the person under another of their numbers.
       held = PhoneLookup.own_contacts(source.contact_phone_numbers.pluck(:e164), user: @user)
+      if held.all? { |contact| contact.auto_contact&.replaceable? } && Families::ContactSharer.too_large?(source)
+        return skipped("contact_too_large")
+      end
+
+      # The user has the person under another of their numbers.
       skipped("already_have_contact", contact: PhoneLookup.strictest(held))
     end
 

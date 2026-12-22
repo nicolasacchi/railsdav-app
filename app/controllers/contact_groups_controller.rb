@@ -18,17 +18,18 @@ class ContactGroupsController < ApplicationController
     end
 
     ActiveRecord::Base.transaction do
-      @group.update!(name: new_name)
+      cards = @group.cards
+      # A card left out of these belongs to another group and must not pull
+      # this one along on its next save.
+      @group.update!(name: new_name, group_contact: cards.find { |card| card.id == @group.group_contact_id } || cards.first)
 
       @group.update_member_vcards do |categories|
-        categories.map { |c| c.casecmp(old_name) == 0 ? new_name : c }
+        categories.map { |c| c == old_name ? @group.name : c }.uniq
       end
 
-      # Update KIND:group vCard FN if exists
-      if @group.group_contact
-        gc = @group.group_contact
-        gc.rewrite_vcard!(Vcard::Parser.update_full_name(gc.vcard_data, new_name))
-        @addressbook.record_sync_change!(uri: gc.uri, change_type: "modified")
+      cards.each do |card|
+        card.rewrite_vcard!(Vcard::Parser.update_full_name(card.vcard_data, @group.name))
+        @addressbook.record_sync_change!(uri: card.uri, change_type: "modified")
       end
     end
 
@@ -39,15 +40,12 @@ class ContactGroupsController < ApplicationController
 
   def destroy
     ActiveRecord::Base.transaction do
-      @group.update_member_vcards do |categories|
-        categories.reject { |c| c.casecmp(@group.name) == 0 }
-      end
+      cards = @group.cards
+      @group.update_member_vcards { |categories| categories - [@group.name] }
 
-      # Destroy KIND:group vCard if exists
-      if @group.group_contact
-        gc_uri = @group.group_contact.uri
-        @group.group_contact.destroy!
-        @addressbook.record_sync_change!(uri: gc_uri, change_type: "deleted")
+      cards.each do |card|
+        card.destroy!
+        @addressbook.record_sync_change!(uri: card.uri, change_type: "deleted")
       end
 
       @group.destroy!

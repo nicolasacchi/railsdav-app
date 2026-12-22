@@ -457,7 +457,9 @@ RSpec.describe "Families", type: :request do
       text = doc.at_css(".family-explainer").text.squish
       expect(text).to include("Only calls that were understood count")
       expect(text).to include("Contacts you have blocked are never shared")
-      expect(text).to include("at most #{Contacts::CallerCapture::FAMILY_COPIES_PER_DAY} copies in 24 hours")
+      expect(text).to include("at most #{Contacts::CallerCapture::FAMILY_COPIES_PER_DAY} copies per day")
+      expect(text).to include("everything on the card except your notes and groups: also the address, birthday, photo and other numbers")
+      expect(text).to include("If they share that book later, others can see the copy too")
     end
 
     it "warns a user whose only address book is shared, and offers a way out" do

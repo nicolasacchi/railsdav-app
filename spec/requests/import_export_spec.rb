@@ -38,6 +38,19 @@ RSpec.describe "Import/Export", type: :request do
       expect(data.first["full_name"]).to eq("Test User")
     end
 
+    it "exports organizations and places in every format, but not group cards" do
+      { "org" => "Acme", "location" => "Office", "group" => "Team" }.each do |kind, name|
+        create(:contact, addressbook: addressbook, uid: kind, uri: "#{kind}.vcf",
+               vcard_data: "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:#{kind}\r\nKIND:#{kind}\r\nFN:#{name}\r\nEND:VCARD\r\n")
+      end
+
+      %w[vcf csv json].each do |format|
+        get export_addressbook_path(addressbook.uri, export_format: format)
+        expect(response.body).to include("Acme", "Office", "Test User")
+        expect(response.body).not_to include("Team")
+      end
+    end
+
     it "redirects for unknown format" do
       get export_addressbook_path(addressbook.uri, export_format: "xml")
       expect(response).to redirect_to(addressbook_path(addressbook.uri))

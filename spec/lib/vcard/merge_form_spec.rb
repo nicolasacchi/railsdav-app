@@ -252,14 +252,14 @@ RSpec.describe Vcard::Parser do
                               phones: ["+390212345678", "+393470000000", "+390800000000"], emails: [""])
         edits[:addresses][1] = edits[:addresses][1].merge(city: "Milano")
         expected = lines - ["davdroid1.TEL:+393331234567", "davdroid1.X-ABLABEL:Casa al mare",
-                            "EMAIL;TYPE=WORK:mario@exam\r\n ple.com", "ADR;TYPE=dom,home,postal:PO 5;;Via Po 2;Torino;;;"]
+                            "EMAIL;TYPE=WORK:mario@exam\r\n ple.com"]
         replaced = {
           "FN:Mario Rossi (idraulico)" => "FN:Marco Luigi,Maria Rossi".gsub(",", "\\,"),
           "N:Rossi;Mario;Luigi,Maria;;" => "N:Rossi;Marco;Luigi\\,Maria;;",
-          "NOTE:prima\\nriga" => "NOTE:nuova", "BDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12" => "BDAY:1980-04-12"
+          "NOTE:prima\\nriga" => "NOTE:nuova", "BDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12" => "BDAY:1980-04-12",
+          "ADR;TYPE=dom,home,postal:PO 5;;Via Po 2;Torino;;;" => "ADR;TYPE=dom,home,postal:PO 5;;Via Po 2;Milano;;;"
         }
-        expected = expected.map { |line| replaced.fetch(line, line) } +
-                   ["TEL:+390800000000", "ADR;TYPE=OTHER:;;Via Po 2;Milano;;;"]
+        expected = expected.map { |line| replaced.fetch(line, line) } + ["TEL:+390800000000"]
 
         result = described_class.merge_form(card, edits)
         expect(result).to start_with("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:part\r\n")
@@ -275,6 +275,78 @@ RSpec.describe Vcard::Parser do
       it "leaves a field alone that was not submitted" do
         expect(described_class.merge_form(card, nickname: "")).to eq(card)
       end
+    end
+
+    context "with one repeatable value edited" do
+      def card(*lines)
+        ["BEGIN:VCARD", "VERSION:3.0", "UID:one", "FN:Mario Rossi", "N:Rossi;Mario;;;", *lines, "END:VCARD"].join("\r\n") + "\r\n"
+      end
+
+      # The lines of the card after the edit.
+      def lines_after(lines, params)
+        described_class.merge_form(card(*lines), params).lines(chomp: true)[5..-2]
+      end
+
+      it "keeps label, parameters and position of a phone" do
+        lines = ["TEL;TYPE=CELL:+393331234567", "item2.TEL:+39 02 1234567", "item2.X-ABLabel:Ufficio", "TEL;TYPE=HOME:+390801234567"]
+        phones = ["+393331234567", "+39 02 1234568", "+390801234567", ""]
+
+        expect(lines_after(lines, phones: phones)).to eq([lines[0], "item2.TEL:+39 02 1234568", lines[2], lines[3]])
+        expect(lines_after(lines, phones: [phones[1], "+39 02 1234567", *phones[2..]]))
+          .to eq(["TEL;TYPE=CELL:+39 02 1234568", *lines[1..]])
+      end
+
+      it "still removes the emptied row with its label and adds a new one" do
+        lines = ["TEL;TYPE=CELL:+393331234567", "item2.TEL:+39 02 1234567", "item2.X-ABLabel:Ufficio"]
+        expect(lines_after(lines, phones: ["+393331234567", "", "+390800000000"])).to eq([lines[0], "TEL:+390800000000"])
+      end
+
+      it "tells two equal numbers apart by their row" do
+        lines = ["TEL;TYPE=CELL:+393331234567", "TEL;TYPE=HOME:+393331234567"]
+        expect(lines_after(lines, phones: ["+393330000000", "+393331234567", ""]))
+          .to eq(["TEL;TYPE=CELL:+393330000000", lines[1]])
+      end
+
+      it "changes only the edited part of an address" do
+        lines = ["item3.ADR;type=HOME;type=pref:Casella 7;int. 4;Via Roma 1\\nScala B;Bari;BA;70121;Italia", "item3.X-ABADR:it"]
+        address = { type: "HOME", street: "Via Roma 1Scala B", city: "Bari", state: "BA", zip: "70122", country: "Italia" }
+
+        expect(lines_after(lines, addresses: [address, { type: "HOME", street: "" }])).to eq([lines[0].sub("70121", "70122"), lines[1]])
+      end
+
+      it "replaces the label of an address that gets another type, not its PO box" do
+        lines = ["item3.ADR:Casella 7;;Via Roma 1;Bari;BA;70121;Italia", "item3.X-ABLabel:Casa al mare", "item3.X-ABADR:it"]
+        address = { type: "WORK", street: "Via Roma 1", city: "Bari", state: "BA", zip: "70121", country: "Italia" }
+
+        expect(lines_after(lines, addresses: [address])).to eq(["ADR;TYPE=WORK:Casella 7;;Via Roma 1;Bari;BA;70121;Italia"])
+      end
+
+      it "drops the ready-made text of an address that no longer says that" do
+        lines = ['ADR;LABEL="Via Roma 1, Bari";TYPE=home:;;Via Roma 1;Bari;;;']
+        address = { type: "HOME", street: "Via Roma 1", city: "Lecce" }
+
+        expect(lines_after(lines, addresses: [address])).to eq(["ADR;TYPE=home:;;Via Roma 1;Lecce;;;"])
+      end
+
+      it "keeps the service of a messaging account and a social profile" do
+        lines = ["IMPP;X-SERVICE-TYPE=Skype;type=HOME:skype:mario", "X-SOCIALPROFILE;x-user=m;type=twitter:http://twitter.com/m"]
+        edits = { impp: [{ type: "Skype", value: "skype:mario2" }], social_profiles: [{ type: "twitter", value: "http://twitter.com/m2" }] }
+
+        expect(lines_after(lines, edits))
+          .to eq(["IMPP;X-SERVICE-TYPE=Skype;type=HOME:skype:mario2", "X-SOCIALPROFILE;x-user=m;type=twitter:http://twitter.com/m2"])
+      end
+
+      it "writes an edited quoted-printable line as plain text and keeps what it did not show" do
+        lines = ["ADR;WORK;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Casella=20=C3=A0;;Via=0ARoma=\r\n 1;Bari;;;"]
+        address = { type: "HOME", street: "ViaRoma 1", city: "Forlì" }
+
+        expect(lines_after(lines, addresses: [address])).to eq(["ADR;WORK:Casella à;;Via\\nRoma 1;Forlì;;;"])
+      end
+    end
+
+    it "keeps a birthday in the year 0, which no date field can show" do
+      card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:b\r\nFN:B\r\nBDAY:0000-04-12\r\nEND:VCARD\r\n"
+      expect(described_class.merge_form(card, birthday: "", nickname: "")).to eq(card)
     end
 
     it "produces one well-formed card" do

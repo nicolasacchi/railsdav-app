@@ -169,6 +169,74 @@ RSpec.describe "Contact form", type: :request do
       end
     end
 
+    describe "groups" do
+      let!(:list) { store("list", "KIND:group", "FN:Tennis", "MEMBER:urn:uuid:edit-1", "MEMBER:urn:uuid:zoe") }
+
+      def groups_of(shown)
+        shown.contact_groups.reload.pluck(:name)
+      end
+
+      # Submits the page as it is shown, but with these boxes unticked.
+      def submit_with_unticked(*names)
+        page = form
+        kept = page.css("input[type=checkbox][checked]").reject { |box| names.include?(box.parent.text.strip) }
+        post page["action"], params: {
+          _method: "patch", card_etag: page.at_css("[name=card_etag]")["value"], raw_vcard: page.at_css("[name=raw_vcard]").text,
+          shown_group_ids: page.at_css("[name=shown_group_ids]")["value"], group_ids: ["", *kept.map { |box| box["value"] }]
+        }
+      end
+
+      it "leaves the card of a member alone that only the group's card names, so the phone can remove it" do
+        open_form
+        expect { submit_form }.not_to change { [contact.reload.vcard_data, book.reload.sync_token] }
+
+        list.reload.update!(vcard_data: list.vcard_data.sub("MEMBER:urn:uuid:edit-1\r\n", ""))
+        expect(groups_of(contact)).to be_empty
+      end
+
+      it "keeps the spelling and lines of categories nobody touched" do
+        spelled = store("spelled", "FN:Ann", "N:;Ann;;;", "CATEGORIES:Amici  di Bari", "item1.CATEGORIES;TYPE=x:Lavoro")
+        open_form(spelled)
+        expect { submit_form }.not_to change { spelled.reload.vcard_data }
+
+        open_form(spelled)
+        submit_with_unticked("Lavoro")
+        expect(Vcard::Parser.categories(spelled.reload.vcard_data)).to eq(["Amici  di Bari"])
+      end
+
+      it "takes an unticked member off the group's own card and tells the clients" do
+        open_form
+        token = book.reload.sync_token
+        submit_with_unticked("Tennis")
+
+        expect(groups_of(contact)).to be_empty
+        expect(Vcard::Parser.member_uids(list.reload.vcard_data)).to eq(["zoe"])
+        expect(contact.reload.vcard_data).to eq(stored)
+        expect(book.sync_changes.where("sync_token > ?", token).pluck(:uri, :change_type)).to eq([["list.vcf", "modified"]])
+      end
+
+      it "does not undo what a phone did to the list while the page was open" do
+        zoe = store("zoe", "FN:Zoe", "N:;Zoe;;;")
+        ann = store("ann", "FN:Ann", "N:;Ann;;;")
+        open_form(ann)
+        list.reload.update!(vcard_data: list.vcard_data.sub("MEMBER:urn:uuid:zoe", "MEMBER:urn:uuid:ann"))
+        submit_form("nickname" => "Annie")
+
+        expect(groups_of(ann)).to eq(["Tennis"])
+        expect(groups_of(zoe)).to be_empty
+        expect(list.reload.vcard_data).to include("MEMBER:urn:uuid:ann")
+      end
+    end
+
+    it "announces a save to the clients only when the card changed" do
+      open_form
+      expect { submit_form("call_screening_policy" => "allow") }.not_to change { book.reload.sync_token }
+      expect(contact.reload.call_screening_policy).to eq("allow")
+
+      open_form
+      expect { submit_form("nickname" => "Mimmo") }.to change { book.reload.sync_token }.by(1)
+    end
+
     describe "a contact that changes while the page is open" do
       let(:synced) { stored.sub("END:VCARD", "TEL;TYPE=WORK:+390212345678\r\nEND:VCARD") }
 
@@ -297,6 +365,23 @@ RSpec.describe "Contact form", type: :request do
       }.to change(book.contacts, :count).by(1)
 
       expect(book.contacts.order(:id).last.uid).to be_present
+    end
+
+    it "gives a pasted card with an empty UID a real one" do
+      post addressbook_contacts_path(book.uri),
+           params: { raw_vcard: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:\r\nFN:Empty Uid\r\nEND:VCARD\r\n" }
+
+      created = book.contacts.order(:id).last
+      expect(created.cached_display_name).to eq("Empty Uid")
+      expect(created.vcard_data.scan(/^UID:.*$/).map(&:strip)).to eq(["UID:#{created.uid}"])
+    end
+
+    it "lists a pasted company card (KIND:org) like any contact" do
+      post addressbook_contacts_path(book.uri),
+           params: { raw_vcard: "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:org\r\nKIND:org\r\nFN:Acme Spa\r\nEND:VCARD\r\n" }
+
+      get all_contacts_path, params: { q: "acme" }
+      expect(response.parsed_body.css(".contact-item").text).to include("Acme Spa")
     end
 
     it "rejects an empty form and says why" do

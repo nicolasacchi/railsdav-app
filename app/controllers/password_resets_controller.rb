@@ -6,7 +6,7 @@ class PasswordResetsController < ApplicationController
   end
 
   def create
-    user = User.find_by(email: params[:email]&.strip&.downcase)
+    user = User.find_by(email: params[:email].to_s.strip.downcase)
     if user
       PasswordResetMailer.reset_email(user).deliver_later
     end

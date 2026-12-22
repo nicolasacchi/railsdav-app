@@ -72,9 +72,9 @@ class AutoContact < ApplicationRecord
   end
 
   # The user gave the caller a name of their own, on a phone or in the web form,
-  # without having pressed Keep yet.
+  # without having pressed Keep yet. Any other edit says nothing about who it is.
   def edited_by_user?
-    caller? && user_modified? && !contact.cached_display_name.to_s.start_with?(UNVERIFIED_PREFIX)
+    caller? && user_modified? && !named_after_number? && !contact.cached_display_name.to_s.start_with?(UNVERIFIED_PREFIX)
   end
 
   # A capture the user has neither edited nor decided on: a family member's
@@ -98,18 +98,20 @@ class AutoContact < ApplicationRecord
   end
 
   # Callscreen reports one call several times (one event per status change), so
-  # the check against last_call_ref runs under the row lock.
+  # the check against last_call_ref runs under the row lock. A repeat brings the
+  # last call up to date but is not another call.
   def record_call!(status:, ref: nil, summary: nil, declared_name: nil, declared_organization: nil, at: Time.current)
     with_lock do
-      next if ref.present? && ref.to_s == last_call_ref
-      # An older call reported again (its status was corrected after a newer
-      # call came in) was already counted, and must not rewind the last call.
-      next if last_call_at && at < last_call_at
+      unless ref.present? && ref.to_s == last_call_ref
+        # An older call reported again (its status was corrected after a newer
+        # call came in) was already counted, and must not rewind the last call.
+        next if last_call_at && at < last_call_at
 
-      self.call_count += 1
-      self.last_call_at = at
+        self.call_count += 1
+        self.last_call_at = at
+        self.last_call_ref = ref if ref.present?
+      end
       self.last_call_status = status
-      self.last_call_ref = ref if ref.present?
       self.call_summary = summary if summary.present?
       self.declared_name = declared_name if self.declared_name.blank? && declared_name.present?
       if self.declared_organization.blank? && declared_organization.present?

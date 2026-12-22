@@ -18,8 +18,8 @@ class AddressbooksController < ApplicationController
       { contact: c, display: display }
     end
     @groups = @addressbook.contact_groups.ordered.to_a
-    @group_counts = ContactGroupMembership.joins(:contact)
-      .where(contact_group_id: @groups.map(&:id), contacts: { kind: "individual" })
+    @group_counts = ContactGroupMembership.joins(:contact).merge(Contact.individuals)
+      .where(contact_group_id: @groups.map(&:id))
       .group(:contact_group_id).count
   end
 

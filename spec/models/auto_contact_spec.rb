@@ -38,19 +38,28 @@ RSpec.describe AutoContact, type: :model do
 
       auto_contact.reload
       expect(auto_contact.call_count).to eq(2)
-      expect(auto_contact.last_call_status).to eq("voicemail")
       expect(auto_contact.last_call_at).to eq(later)
       expect(auto_contact.last_call_ref).to eq("call-2")
     end
 
-    it "ignores a repeated report of the call that created it" do
-      auto_contact.record_call!(status: "completed", ref: "call-1", summary: "Repeated", declared_name: "Mario")
+    it "follows the status of the last call without counting it again or moving it" do
+      auto_contact.record_call!(status: "voicemail", ref: "call-1", summary: "Left a message", declared_name: "Mario",
+                                at: Time.utc(2026, 12, 1, 10))
+      auto_contact.record_call!(status: "completed", ref: "call-1", declared_name: "Luigi")
 
-      auto_contact.reload
-      expect(auto_contact.call_count).to eq(1)
-      expect(auto_contact.last_call_status).to eq("legit")
-      expect(auto_contact.call_summary).to be_nil
-      expect(auto_contact.declared_name).to be_nil
+      expect(auto_contact.reload).to have_attributes(
+        call_count: 1, last_call_at: Time.utc(2026, 12, 1, 9), last_call_ref: "call-1", last_call_status: "completed",
+        call_summary: "Left a message", declared_name: "Mario"
+      )
+    end
+
+    it "changes nothing when a call before the last one is reported again" do
+      auto_contact.record_call!(status: "legit", ref: "call-2", summary: "Second", at: Time.utc(2026, 12, 2, 9))
+
+      expect {
+        auto_contact.record_call!(status: "spam", ref: "call-1", summary: "First", declared_name: "Mario",
+                                  at: Time.utc(2026, 12, 1, 9))
+      }.not_to change { auto_contact.reload.attributes }
     end
 
     it "ignores a repeat reported through a stale copy of the record" do
@@ -378,6 +387,15 @@ RSpec.describe AutoContact, type: :model do
       expect(auto_contact).not_to be_edited_by_user
       rename("Mario Rossi")
       expect(auto_contact).to be_edited_by_user
+    end
+
+    it "is false when a caller without a name was edited but not named" do
+      auto_contact = create_auto(create_contact(vcard_data: vcard(full_name: phone)))
+      card = auto_contact.contact.vcard_data
+      auto_contact.contact.update!(vcard_data: card.sub("END:VCARD", "EMAIL:m@example.com\r\nEND:VCARD"))
+
+      expect(auto_contact).to be_user_modified
+      expect(auto_contact).not_to be_edited_by_user
     end
 
     it "is false for a family copy" do

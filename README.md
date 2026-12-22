@@ -23,7 +23,7 @@ cp .env.example .env
 Edit `.env`:
 
 - `SECRET_KEY_BASE` — generate with `bin/rails secret`
-- `ADMIN_PASSWORD` — required to seed an admin (minimum 8 characters)
+- `ADMIN_PASSWORD` — required to seed the first admin (minimum 8 characters)
 - `ADMIN_EMAIL` — defaults to `admin@example.com`
 
 Then:
@@ -35,7 +35,15 @@ bin/rails server
 
 The web UI is at [http://localhost:3000](http://localhost:3000).
 
-`bin/setup` installs gems and runs `db:prepare`. Seeding creates an admin user when both `ADMIN_EMAIL` and `ADMIN_PASSWORD` (min 8 characters) are set.
+`bin/setup` installs gems and runs `db:prepare`. Seeding creates the first admin when both `ADMIN_EMAIL` and `ADMIN_PASSWORD` (min 8 characters) are set; an ordinary account that already has that email becomes the admin and gets that password. The Docker image seeds at every start, but once any admin exists the seed does nothing: a password or email changed in the app stays, and changing the variables has no effect.
+
+To reset a lost admin password, set a new one from the console. It asks for the password twice and does not show it:
+
+```sh
+bin/rails runner 'require "io/console"; User.find_by!(email: "admin@example.com").update!(password: $stdin.getpass("New password: "), password_confirmation: $stdin.getpass("Again: "))'
+```
+
+With Docker, put `docker compose exec app` in front.
 
 Public registration is **off** by default (`ALLOW_REGISTRATION=false`). Set it to `true` only if you want anyone to create an account.
 
@@ -131,8 +139,9 @@ Users can form a **family**. A user belongs to at most one family, a family has 
 
 A copy is made when a number calls a user who does not have it, and another member of the same family does. The matching contact is copied into the called user's address book, in the **Shared by family** group, with a note saying whose contacts it came from. It is a one-time copy and it also waits in the review queue. Turning off auto-capture does not stop family copies; leaving the family does.
 
-- Like a captured caller, a copy is made only for a call that ended `legit`, `completed` or `voicemail`, and it is created with screening policy `screen`: the number keeps being screened until the user keeps the copy, whatever either address book allows.
-- A copy never goes into an address book that is shared or has a public link, and at most 20 copies are made for one user in 24 hours.
+- Like a captured caller, a copy is made only for a call that ended `legit`, `completed` or `voicemail`, and it is created with screening policy `screen`: the number keeps being screened until the user keeps the copy or sets another policy on it, whatever either address book allows.
+- The copy contains everything on the card except the note and groups, so also the address, birthday, photo and other numbers.
+- A copy never goes into an address book that is shared or has a public link at that moment; if the user shares that book later, the copy is visible there too. At most 20 copies per day are made for one user.
 - No copy is made when the called user already has one of the contact's other numbers.
 
 What is never shared:
@@ -144,7 +153,7 @@ What is never shared:
 - contact groups, and contacts that are themselves auto contacts (nothing is shared onward)
 - anything, when the call was classified `spam`
 
-A family match only identifies the caller. The first time, the call is screened like any unknown caller — the family member's `allow` is not inherited. The copy itself keeps being screened until the receiving user keeps it; from then on it follows that user's own address book policy.
+A family match only identifies the caller. The first time, the call is screened like any unknown caller — the family member's `allow` is not inherited. The copy itself keeps being screened until the receiving user keeps it, and from then on follows that user's own address book policy; an `allow` or `block` that user sets on the copy applies at once and stays.
 
 ### Where users control it
 
@@ -192,7 +201,8 @@ It answers `200` with `{ "ok": true, "action": …, "contact_id": …, "reason":
 | `already_have_contact` | A family member has the contact, but this user already holds it under another number |
 | `encrypted_addressbook` | The user has an encrypted address book |
 | `no_target_addressbook` | Every address book of the user is shared or public |
-| `family_limit` | The user already received 20 family copies in the last 24 hours |
+| `family_limit` | The user already received 20 family copies that day |
+| `contact_too_large` | A family member has the contact, but the card is too large to copy, and the user switched auto-capture off (with it on, the caller is captured as unknown instead) |
 
 A number that cannot be normalized or a malformed status answers `422` with `{ "ok": false, "error": "invalid_phone" }` or `"invalid_status"`.
 
@@ -213,7 +223,7 @@ See [`.env.example`](.env.example) for a starting point. Notable:
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ALLOW_REGISTRATION` | `false` | Public sign-up |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | Seeded admin on `db:seed` (password min 8) |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | First admin, created by `db:seed` when there is none (password min 8) |
 | `APP_HOST` | `localhost` | Production `Host` allow-list and mailer host |
 | `SITE_NAME` / `SITE_URL` | `Contacts` / example URL | Branding and DAV URLs shown in the UI |
 | `MAILER_FROM` + `SMTP_*` | — | Outbound mail (password reset, invitations) |

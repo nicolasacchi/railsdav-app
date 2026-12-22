@@ -193,6 +193,13 @@ RSpec.describe Contacts::PhoneLookup do
         expect(described_class.find_by_e164(phone, user: user)).to be_nil
       end
 
+      it "finds a member's company card" do
+        vcard = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:org-uid\r\nKIND:org\r\nFN:Officina Verdi\r\nTEL:#{phone}\r\nEND:VCARD\r\n"
+        company = member_book.contacts.create!(uri: "org.vcf", vcard_data: vcard)
+
+        expect(described_class.find_by_e164(phone, user: user)).to have_attributes(contact: company, via: :family)
+      end
+
       it "ignores group vCards" do
         vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:group-uid\r\nKIND:group\r\nFN:Team\r\nN:Team;;;;\r\nTEL:#{phone}\r\nEND:VCARD\r\n"
         create(:contact, addressbook: member_book, uri: "group.vcf", vcard_data: vcard)

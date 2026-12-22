@@ -1,14 +1,13 @@
 if ENV["ADMIN_EMAIL"].present? && ENV["ADMIN_PASSWORD"].present? && ENV["ADMIN_PASSWORD"].length >= 8
-  admin = User.find_or_initialize_by(email: ENV["ADMIN_EMAIL"])
-  # Seeds run at every container start, and a new digest of the same password
-  # would sign the admin out each time.
-  unless admin.authenticate(ENV["ADMIN_PASSWORD"])
-    admin.assign_attributes(
+  # Seeds run at every container start: once there is an admin, a password or
+  # email changed in the app must not be put back.
+  unless User.exists?(admin: true)
+    admin = User.find_or_initialize_by(email: ENV["ADMIN_EMAIL"])
+    admin.update!(
       password: ENV["ADMIN_PASSWORD"],
-      password_confirmation: ENV["ADMIN_PASSWORD"]
+      password_confirmation: ENV["ADMIN_PASSWORD"],
+      admin: true
     )
+    puts "Admin user created: #{admin.email} (#{admin.username})"
   end
-  admin.save!
-  admin.update!(admin: true)
-  puts "Admin user created: #{admin.email} (#{admin.username})"
 end

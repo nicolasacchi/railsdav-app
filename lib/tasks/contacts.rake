@@ -25,15 +25,19 @@ namespace :contacts do
     end
     counts = -> { [ContactPhoneNumber.count, ContactGroup.count, ContactGroupMembership.count] }
     before = counts.call
+    uid_taken = []
 
-    # Groups come second: they depend on the kind of every contact. Encrypted
+    # Groups come second: they depend on the kind and UID of every contact.
+    # A card gives up its stale groups once its own has its members. Encrypted
     # rows come last, so a group that loses its card already has the members
     # that name it themselves.
     each_contact.call(Contact.all) do |contact|
+      uid_taken << contact.id unless contact.rebuild_uid!
       contact.rebuild_cached_columns!
       contact.rebuild_phone_numbers!
     end
     each_contact.call(Contact.all) { |contact| contact.add_group_memberships! }
+    each_contact.call(Contact.group_vcards) { |contact| contact.release_stale_groups! }
     each_contact.call(Contact.encrypted) { |contact| contact.clear_leftover_plaintext! }
 
     puts "Checked #{Contact.count} contacts (#{Contact.encrypted.count} encrypted)."
@@ -46,6 +50,9 @@ namespace :contacts do
       "length(CAST(vcard_data AS BLOB)) * (CASE WHEN encrypted THEN 0.75 ELSE 1 END) > ?", Contact::MAX_VCARD_BYTES
     ).ids
     puts "Cards over #{Contact::MAX_VCARD_BYTES / 1.megabyte} MB: #{oversized.empty? ? "none" : "ids #{oversized.join(", ")}"}."
+    if uid_taken.any?
+      puts "UID cut short by an older version, but its full UID belongs to another contact of the book: ids #{uid_taken.join(", ")}."
+    end
     failed.each { |id, messages| puts "Error processing contact #{id}: #{messages.uniq.join("; ")}" }
   end
 end

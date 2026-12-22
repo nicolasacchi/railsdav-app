@@ -8,9 +8,20 @@ module Families
     # private note and groups, and group-membership bookkeeping. KIND goes too:
     # a copy is always one person, never a group that could take over one of
     # the recipient's own groups.
+    # The rest is a list of what may stay: after an unescaped line break in a
+    # note, the tail stands in the card as lines of its own.
+    KNOWN_PROPERTIES = %w[
+      BEGIN END VERSION PRODID REV SOURCE NAME PROFILE CLASS CREATED LANGUAGE
+      FN N NICKNAME SORT-STRING PHOTO LOGO SOUND BDAY BIRTHPLACE ANNIVERSARY DEATHDATE DEATHPLACE
+      GENDER GRAMGENDER PRONOUNS TEL EMAIL IMPP SOCIALPROFILE CONTACT-URI LANG MAILER ADR LABEL TZ GEO
+      TITLE ROLE ORG ORG-DIRECTORY AGENT RELATED EXPERTISE HOBBY INTEREST
+      URL KEY CALURI CALADRURI CAPURI FBURL CLIENTPIDMAP XML JSPROP
+    ].freeze
+    KEPT = /\A\uFEFF?(?:[A-Za-z0-9-]+\.)?(?:#{KNOWN_PROPERTIES.join("|")}|X-[A-Za-z0-9_-]+)[;:]/i
     DROPPED = /\A(?:[A-Za-z0-9-]+\.)?(?:UID|NOTE|CATEGORIES|KIND|MEMBER|X-ADDRESSBOOKSERVER-[^;:]*)[;:]/i
 
-    # nil when +to+ has no book to file into, or already has the person.
+    # nil when +to+ has no book to file into, already has the person, or the
+    # copy would be too large to save.
     def self.share!(source:, to:, phone:, status: nil, ref: nil, summary: nil, occurred_at: Time.current)
       return nil if source.encrypted?
 
@@ -20,19 +31,25 @@ module Families
       numbers = source.contact_phone_numbers.pluck(:e164) | [ phone ]
       book.with_lock do
         holders = Contacts::PhoneLookup.own_contacts(numbers, user: to)
-        if holders.any?
-          next nil unless replaceable?(holders, to)
+        next nil unless replaceable?(holders, to)
 
-          capture = merge_captures!(holders, phone)
+        # The source's card says that these captures, one per number, are one
+        # person. The one for the number that is calling stays, else the oldest.
+        capture, *others = holders.map(&:auto_contact).sort_by { |auto| [ auto.phone == phone ? 0 : 1, auto.contact_id ] }
+        card = copy_vcard(source, uid: capture&.contact&.uid || SecureRandom.uuid)
+        next nil if card.bytesize > Contact::MAX_VCARD_BYTES
+
+        if capture
+          merge_captures!(capture, others)
           capture.record_call!(status: status, ref: ref, summary: summary, at: occurred_at)
-          next turn_into_copy!(capture, source, phone)
+          next turn_into_copy!(capture, card, source, phone)
         end
 
         # Explicit "screen": until the recipient keeps the copy, a number that
         # is only in a relative's book must not ring through on the strength of
         # the recipient's own addressbook default.
         contact = book.contacts.create!(
-          uri: "#{SecureRandom.uuid}.vcf", vcard_data: copy_vcard(source), call_screening_policy: "screen"
+          uri: "#{SecureRandom.uuid}.vcf", vcard_data: card, call_screening_policy: "screen"
         )
         auto = AutoContact.create!(
           contact: contact,
@@ -52,28 +69,31 @@ module Families
       end
     end
 
+    # A card stored before the size limit existed.
+    def self.too_large?(source)
+      copy_vcard(source).bytesize > Contact::MAX_VCARD_BYTES
+    end
+
     # Only in private books: a capture in a book that has since been shared
     # would show the relative's contact to people outside the family.
     def self.replaceable?(contacts, user)
+      return true if contacts.empty?
+
       contacts.all? { |contact| contact.auto_contact&.replaceable? } &&
         (contacts.map(&:addressbook_id) - Contacts::CallerCapture.private_addressbooks(user).ids).empty?
     end
 
-    # The relative's card says that these captures, one per number, are one
-    # person. The one for the number that is calling stays, else the oldest.
-    def self.merge_captures!(contacts, phone)
-      kept, *others = contacts.map(&:auto_contact).sort_by { |auto| [ auto.phone == phone ? 0 : 1, auto.contact_id ] }
-      if others.any?
-        kept.update!(call_count: kept.call_count + others.sum(&:call_count))
-        others.each(&:discard!)
-      end
-      kept
+    def self.merge_captures!(kept, others)
+      return if others.empty?
+
+      kept.update!(call_count: kept.call_count + others.sum(&:call_count))
+      others.each(&:discard!)
     end
 
     # The contact keeps its uri and UID, so phones see an edit and not a new
     # contact.
-    def self.turn_into_copy!(auto, source, phone)
-      auto.write_card!(copy_vcard(source, uid: auto.contact.uid))
+    def self.turn_into_copy!(auto, card, source, phone)
+      auto.write_card!(card)
       auto.update!(
         kind: "family",
         phone: phone,
@@ -89,7 +109,7 @@ module Families
     end
 
     def self.copy_vcard(source, uid: SecureRandom.uuid)
-      lines = Vcard::Parser.logical_lines(source.vcard_data).reject { |line| line.blank? || line.match?(DROPPED) }
+      lines = Vcard::Parser.logical_lines(source.vcard_data).select { |line| line.match?(KEPT) && !line.match?(DROPPED) }
       note = "Shared automatically from #{source.addressbook.user.username}'s contacts."
       closing = lines.rindex { |line| line.match?(/\AEND:VCARD\s*\z/i) } || lines.length
       lines.insert(

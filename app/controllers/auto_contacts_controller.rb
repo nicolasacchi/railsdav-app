@@ -1,5 +1,8 @@
 class AutoContactsController < ApplicationController
-  before_action :set_auto_contact, only: [:confirm, :destroy, :retry_enrichment]
+  # Same answer for an entry that is gone and for another user's.
+  NOT_WAITING = "This caller is no longer waiting for review.".freeze
+
+  before_action :set_auto_contact, only: :retry_enrichment
 
   helper_method :http_url?, :lookup_enabled?, :parse_time
 
@@ -9,7 +12,7 @@ class AutoContactsController < ApplicationController
              with: -> { redirect_to auto_contacts_path, alert: "Too many lookups. Please try again later." }
 
   def index
-    owned = AutoContact.for_user(current_user)
+    owned = own_auto_contacts
     # contacts has a kind column too, and for_user joins it.
     @counts = owned.group("auto_contacts.kind").count
     @total = @counts.values.sum
@@ -22,13 +25,20 @@ class AutoContactsController < ApplicationController
   end
 
   def confirm
-    @auto_contact.confirm!
+    own_auto_contacts.find(params[:id]).confirm!
     redirect_to queue_path, notice: "Contact kept. It is now an ordinary contact."
+  rescue ActiveRecord::RecordNotFound
+    redirect_to queue_path, alert: NOT_WAITING
   end
 
   def destroy
-    @auto_contact.discard!
+    auto_contact = own_auto_contacts.find(params[:id])
+    # The lock fails when the entry was kept since it was loaded: the contact
+    # is then an ordinary one and must stay.
+    auto_contact.with_lock { auto_contact.discard! }
     redirect_to queue_path, notice: "Contact removed."
+  rescue ActiveRecord::RecordNotFound
+    redirect_to queue_path, alert: NOT_WAITING
   end
 
   def retry_enrichment
@@ -57,7 +67,11 @@ class AutoContactsController < ApplicationController
   private
 
   def set_auto_contact
-    @auto_contact = AutoContact.for_user(current_user).find(params[:id])
+    @auto_contact = own_auto_contacts.find(params[:id])
+  end
+
+  def own_auto_contacts
+    AutoContact.for_user(current_user)
   end
 
   def lookup_enabled?

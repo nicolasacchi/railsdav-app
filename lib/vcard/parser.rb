@@ -43,7 +43,7 @@ module Vcard
       title = extract_value(lines, "TITLE")
       role = extract_value(lines, "ROLE")
       note = extract_value(lines, "NOTE")
-      uid = extract_value(lines, "UID")
+      uid = extract_uid(lines)
       version = extract_value(lines, "VERSION")
       nickname = extract_value(lines, "NICKNAME")
       gender = extract_value(lines, "GENDER")
@@ -134,6 +134,12 @@ module Vcard
       end
     end
 
+    # The card's UID as one text, however it is folded or escaped; nil when it
+    # has none or an empty one.
+    def self.uid(vcard)
+      extract_uid(logical_lines(vcard))
+    end
+
     # The names in CATEGORIES, without a full #parse.
     def self.categories(vcard)
       extract_categories(logical_lines(vcard))
@@ -142,6 +148,18 @@ module Vcard
     # The UIDs a group card lists, without a full #parse.
     def self.member_uids(vcard)
       extract_member_uids(logical_lines(vcard))
+    end
+
+    # Whether a group card lists +uid+. Runs for each member of a large list, so
+    # only lines that can hold the UID are read as properties.
+    def self.lists_member?(vcard, uid)
+      part = unescaped_part(uid)
+      logical_lines(vcard).any? { |line| line.include?(part) && extract_member_uids([line]).include?(uid) }
+    end
+
+    # The longest part of a value that is written the same in every card.
+    def self.unescaped_part(value)
+      value.split(/[,;\\\s]/).max_by(&:length).to_s
     end
 
     def self.generate(params)
@@ -286,6 +304,13 @@ module Vcard
       properties.join
     end
 
+    # Takes one member off a group card's list; every other line stays as it is.
+    def self.remove_member(vcard_data, uid)
+      physical_properties(vcard_data.to_s.scrub("")).reject do |property|
+        extract_member_uids([unfold(property)]).include?(uid)
+      end.join
+    end
+
     # Takes +prefix+ off the front of FN and of every N component, and empties a
     # component that is nothing but the prefix. A phone copies the shown name
     # into N, where the prefix may start any component. Every other line, and a
@@ -302,7 +327,7 @@ module Vcard
         stripped = if name[1].casecmp?("FN")
           drop_prefix(value, marker, encoded)
         else
-          value.split(/(?<!\\);/n, -1).map do |part|
+          split_unescaped(value, ";").map do |part|
             only_marker = !part.strip.empty? && drop_prefix(part.strip, marker.strip, encoded).empty?
             only_marker ? "" : drop_prefix(part, marker, encoded)
           end.join(";")
@@ -357,20 +382,7 @@ module Vcard
       FORM_MULTI.each do |name, field|
         next if before[name] == after[name]
 
-        added = after[name].dup
-        lines = properties.select { |property| property_name(property) == name }
-        lines.zip(shown[field]).each do |property, value|
-          # nil: the form had nothing to show for this line.
-          line = form_lines(field => [value])[name].first
-          next if line.nil?
-
-          index = added.index(line)
-          next added.delete_at(index) if index
-
-          properties.delete_at(properties.index { |candidate| candidate.equal?(property) })
-          removed << property
-        end
-        append_properties(properties, added)
+        removed.concat(merge_values(properties, name, shown[field], submitted[field]))
       end
 
       if params[:photo_url].present?
@@ -380,6 +392,79 @@ module Vcard
 
       drop_orphaned_labels(properties, removed.compact)
       properties.join
+    end
+
+    # One repeatable field. A value that is still there keeps its line. An edited
+    # one is written into the line that showed it: the page lists the stored
+    # values in order and one empty row, so a value left over pairs with the
+    # stored line at the same index. Returns the properties that went away.
+    def self.merge_values(properties, name, shown, submitted)
+      write = ->(value) { form_lines(FORM_MULTI.fetch(name) => [value])[name].first }
+      lines = properties.select { |property| property_name(property) == name }
+      # nil: a row with nothing in it.
+      was = lines.each_index.map { |index| write.(shown[index]) }
+      now = submitted.map(&write)
+
+      kept = was.each_index.select { |index| was[index] && was[index] == now[index] }
+      kept.each { |index| now[index] = nil }
+      was.each_index do |index|
+        next if was[index].nil? || kept.include?(index) || (found = now.index(was[index])).nil?
+
+        now[found] = nil
+        kept << index
+      end
+
+      removed = []
+      lines.each_with_index do |property, index|
+        next if kept.include?(index) || (was[index].nil? && now[index].nil?)
+
+        position = properties.index { |candidate| candidate.equal?(property) }
+        if now[index]
+          properties[position] = edited_property(name, property, shown[index], submitted[index], now[index])
+          removed << property unless property_group(property) == property_group(properties[position])
+          now[index] = nil
+        else
+          properties.delete_at(position)
+          removed << property
+        end
+      end
+      append_properties(properties, now.compact)
+      removed
+    end
+
+    # +property+ with the edited value in it: its group, parameters and the
+    # address parts the form does not show stay. A new type replaces group and
+    # parameters, which said what the old type was. +written+ is the line
+    # #generate makes of the submitted value.
+    def self.edited_property(name, property, was, now, written)
+      line = unfold(property)
+      head = PROPERTY_NAME.match(line)
+      fresh = PROPERTY_NAME.match(written)
+      typed = now.is_a?(Hash)
+
+      value = fresh.post_match
+      if name == "ADR"
+        # Decoded quoted-printable text can hold real line breaks.
+        stored = decode_value(line, head.post_match, unescape: false).gsub(/\r\n?|\n/, "\\n")
+        parts = split_unescaped(stored, ";")
+        %i[street city state zip country].each.with_index(2) do |part, index|
+          parts[index] = escape_text(now[part]) if was[part].to_s != now[part].to_s
+        end
+        value = parts.join(";")
+      end
+
+      start = if typed && was[:type].to_s != now[:type].to_s
+        fresh[0]
+      else
+        # The value is plain text now, and LABEL spells out the old address.
+        head[0].gsub(/;(?:ENCODING=)?QUOTED-PRINTABLE(?=[;:])|;CHARSET=[^;:]*|;LABEL=(?:"[^"]*"|[^;:]*)/i, "")
+      end
+      "#{start}#{value}#{property[/\r?\n\z/]}"
+    end
+
+    # "item1" of "item1.TEL:…", in lower case.
+    def self.property_group(property)
+      property[/\A([A-Za-z0-9-]+)\.[^:;]*[:;]/, 1]&.downcase
     end
 
     # What the contact form submits for a card nobody edited. The full name is
@@ -409,7 +494,10 @@ module Vcard
 
     # <input type="date"> holds a real YYYY-MM-DD date or nothing.
     def self.date_input?(value)
-      value.to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/) && Date.valid_date?(*value.split("-").map(&:to_i))
+      return false unless value.to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+
+      year, month, day = value.split("-").map(&:to_i)
+      year.positive? && Date.valid_date?(year, month, day)
     end
 
     # The values as a browser submits them: one-line inputs drop line breaks,
@@ -459,7 +547,7 @@ module Vcard
 
     # A label line (item1.X-ABLabel) is meaningless once its property is gone.
     def self.drop_orphaned_labels(properties, removed)
-      removed.filter_map { |property| property[/\A([A-Za-z0-9-]+)\.[^:;]*[:;]/, 1]&.downcase }.uniq.each do |group|
+      removed.filter_map { |property| property_group(property) }.uniq.each do |group|
         members = properties.select { |property| property.downcase.start_with?("#{group}.") }
         next unless members.all? { |property| property.match?(/\A[^.]+\.X-AB/i) }
 
@@ -482,24 +570,10 @@ module Vcard
     QUOTED_PRINTABLE_LINE = /\A[^:]*;(?:ENCODING=)?QUOTED-PRINTABLE/i
 
     # Joins folded lines (RFC 6350 §3.2) and quoted-printable soft line breaks.
-    # A trailing "=" is a soft break ONLY on a quoted-printable line: base64
-    # PHOTO data ends in "=" padding, and treating that as a continuation glued
-    # the next property onto the photo and lost it.
-    # On such a line the next one is its continuation as it stands: a leading
-    # space there is text, not a fold.
     def self.unfold(text)
       logical = []
-      soft_break = false
-      text.each_line do |raw|
-        line = raw.chomp
-        if soft_break
-          logical.last << line
-        elsif logical.any? && line.start_with?(" ", "\t")
-          logical.last << line[1..]
-        else
-          logical << line.dup
-        end
-        soft_break = line.end_with?("=") && logical.last.match?(QUOTED_PRINTABLE_LINE)
+      each_physical_line(text) do |_raw, line, starts, soft_break|
+        starts ? logical << line.dup : logical.last << line
         logical.last.chomp!("=") if soft_break
       end
       logical.join("\n")
@@ -509,16 +583,42 @@ module Vcard
     # continuation lines still in place.
     def self.physical_properties(text)
       properties = []
-      soft_break = false
-      text.each_line do |line|
-        if properties.any? && (soft_break || line.start_with?(" ", "\t"))
-          properties.last << line
-        else
-          properties << line.dup
-        end
-        soft_break = line.match?(/=\r?\n\z/n) && properties.last.match?(QUOTED_PRINTABLE_LINE)
-      end
+      each_physical_line(text) { |raw, _line, starts| starts ? properties << raw.dup : properties.last << raw }
       properties
+    end
+
+    QUOTED_PRINTABLE_PARAM = /;(?:ENCODING=)?QUOTED-PRINTABLE/i
+    # Enough of the text before the colon to find that parameter across lines.
+    PARAM_OVERLAP = 40
+
+    # Yields each line raw, then its text (without line end and fold), whether a
+    # property starts with it and whether it ends in a soft break.
+    # A trailing "=" is a soft break ONLY on a quoted-printable property: base64
+    # PHOTO data ends in "=" padding, and treating that as a continuation glued
+    # the next property onto the photo and lost it. After a soft break the next
+    # line continues the text as it stands: a leading space there is no fold.
+    # The encoding is looked for once in each part before the colon, never again
+    # in the growing property: that made a small hostile card take minutes.
+    def self.each_physical_line(text)
+      started = soft_break = quoted = false
+      head = nil
+      text.each_line do |raw|
+        line = raw.chomp
+        folded = started && !soft_break && line.start_with?(" ", "\t")
+        starts = !soft_break && !folded
+        line = line[1..] if folded
+        head, quoted = "", false if starts
+
+        if head
+          params, colon = "#{head}#{line}".partition(":")
+          quoted ||= params.match?(QUOTED_PRINTABLE_PARAM)
+          head = colon.empty? ? (params[-PARAM_OVERLAP..] || params) : nil
+        end
+        soft_break = quoted && line.end_with?("=")
+        head = head.chomp("=") if head && soft_break
+        started = true
+        yield raw, line, starts, soft_break
+      end
     end
 
     # +text+ unchanged when it does not start with +prefix+. In quoted-printable
@@ -546,7 +646,14 @@ module Vcard
     # +raw+ is what follows the colon of +line+.
     def self.decode_value(line, raw, unescape: true)
       value = raw.strip
-      value = decode_qp(value) if line.match?(QUOTED_PRINTABLE_LINE)
+      if line.match?(QUOTED_PRINTABLE_LINE)
+        value = decode_qp(value)
+        unless value.valid_encoding?
+          charset = line[/\A[^:]*;CHARSET=([^;:]+)/i, 1]
+          # Line by line: the decoder unfolds, and these breaks are text.
+          value = value.b.each_line.map { |text| TextDecoder.call(text, charset: charset) }.join
+        end
+      end
       value = value.scrub("") unless value.valid_encoding?
       unescape ? unescape_text(value) : value
     end
@@ -601,7 +708,19 @@ module Vcard
     # Split a structured value (N, ADR) on unescaped semicolons, then unescape
     # each component so escaped \; survives as a literal within a component.
     def self.split_structured(value)
-      value.split(/(?<!\\);/, -1).map { |part| unescape_text(part) }
+      split_unescaped(value, ";").map { |part| unescape_text(part) }
+    end
+
+    # Walks escape by escape: a separator after an escaped backslash
+    # is still a separator.
+    SEPARATED = { ";" => /\\.|[^\\;]+|;|\\/m, "," => /\\.|[^\\,]+|,|\\/m }.freeze
+
+    def self.split_unescaped(value, separator)
+      parts = [value[0, 0].dup]
+      value.scan(SEPARATED.fetch(separator)) do |token|
+        token == separator ? parts << value[0, 0].dup : parts.last << token
+      end
+      parts
     end
 
     def self.resolve_type(line, group, group_labels)
@@ -629,10 +748,9 @@ module Vcard
       re = PROP_RE["CATEGORIES"]
       all_categories = []
       lines.each do |line|
-        next unless line.match?(re)
-        value = line.sub(re, "").strip
-        cats = value.split(/(?<!\\),/).map { |c| unescape_text(c).strip }
-        all_categories.concat(cats)
+        next unless (m = line.match(re))
+        value = decode_value(line, m.post_match, unescape: false)
+        all_categories.concat(split_unescaped(value, ",").map { |c| unescape_text(c).strip })
       end
       all_categories.reject(&:blank?).uniq
     end
@@ -651,24 +769,22 @@ module Vcard
       "individual"
     end
 
-    def self.extract_member_uids(lines)
-      re_member = PROP_RE["MEMBER"]
-      re_apple = PROP_RE["X-ADDRESSBOOKSERVER-MEMBER"]
-      uids = []
+    def self.extract_uid(lines)
+      re = PROP_RE["UID"]
       lines.each do |line|
-        if line.match?(re_member)
-          value = line.sub(re_member, "").strip
-          if (m = value.match(/urn:uuid:(.+)/i))
-            uids << m[1].strip
-          end
-        elsif line.match?(re_apple)
-          value = line.sub(re_apple, "").strip
-          if (m = value.match(/urn:uuid:(.+)/i))
-            uids << m[1].strip
-          end
-        end
+        m = line.match(re)
+        uid = decode_value(line, m.post_match).strip if m
+        return uid if uid.present?
       end
-      uids
+      nil
+    end
+
+    def self.extract_member_uids(lines)
+      res = [PROP_RE["MEMBER"], PROP_RE["X-ADDRESSBOOKSERVER-MEMBER"]]
+      lines.filter_map do |line|
+        m = res.lazy.filter_map { |re| line.match(re) }.first
+        decode_value(line, m.post_match)[/urn:uuid:(.+)/i, 1]&.strip if m
+      end
     end
   end
 end

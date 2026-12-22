@@ -2,7 +2,7 @@ class AddressbookSharesController < ApplicationController
   before_action :set_addressbook
 
   def create
-    email = params[:email]&.strip&.downcase
+    email = params[:email].to_s.strip.downcase
 
     unless email.present? && email.match?(URI::MailTo::EMAIL_REGEXP)
       return redirect_to addressbook_path(@addressbook.uri), alert: "Please enter a valid email address."

@@ -75,6 +75,22 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(doc.text.squish).to include("A name starting with “?” is unverified")
     end
 
+    it "shows the entry's own policy when its calls are not simply screened" do
+      { "screen" => "Screened One", "allow" => "Allowed One", "block" => "Blocked One", nil => "Inheriting One" }
+        .each_with_index do |(policy, name), index|
+          auto_contact_for(user, name: name, phone: "+39021234560#{index}").contact.update!(call_screening_policy: policy)
+        end
+
+      get auto_contacts_path
+
+      card = ->(name) { doc.css(".auto-card").find { |node| node.text.include?(name) }.text.squish }
+      expect(card.call("Allowed One")).to include("Set to allow: its calls come through without screening")
+      expect(card.call("Blocked One")).to include("Set to block: its calls are rejected")
+      expect(card.call("Inheriting One")).to include("follow your address book's call screening setting")
+      expect(card.call("Screened One")).not_to match(/Set to|its calls/i)
+      expect(doc.at_css(".auto-help").text.squish).to include("still screened, unless its entry says otherwise")
+    end
+
     it "links each entry to its contact page" do
       auto_contact = auto_contact_for(user)
       contact = auto_contact.contact
@@ -288,12 +304,28 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(response.body).not_to include("Mario Rossi")
     end
 
-    it "is a 404 for another user's auto contact and leaves it alone" do
+    it "says so when the entry is already gone, as on a second click" do
+      auto_contact = auto_contact_for(user)
+      contact = auto_contact.contact
+      post confirm_auto_contact_path(auto_contact)
+
+      post confirm_auto_contact_path(auto_contact, kind: "caller")
+
+      expect(response).to redirect_to(auto_contacts_path(kind: "caller"))
+      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
+      expect(Contact.exists?(contact.id)).to be(true)
+    end
+
+    it "answers another user's auto contact like an unknown one and leaves it alone" do
       theirs = auto_contact_for(other)
 
+      get auto_contacts_path # shows, and so clears, the login message
+      post confirm_auto_contact_path(AutoContact.maximum(:id) + 1000)
+      unknown = [response.status, response.location, flash.to_h]
       post confirm_auto_contact_path(theirs)
 
-      expect(response).to have_http_status(:not_found)
+      expect([response.status, response.location, flash.to_h]).to eq(unknown)
+      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
       expect(AutoContact.exists?(theirs.id)).to be(true)
       expect(categories_of(theirs.contact)).to include(Railsdav.caller_group_name)
       expect(theirs.contact.reload.call_screening_policy).to eq("screen")
@@ -318,12 +350,31 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(response.body).to include("Contact removed.")
     end
 
-    it "is a 404 for another user's auto contact and deletes nothing" do
+    it "leaves a contact alone that was kept in the meantime" do
+      auto_contact = auto_contact_for(user)
+      contact = auto_contact.contact
+      allow_any_instance_of(AutoContact).to receive(:with_lock).and_wrap_original do |lock, *args, &block|
+        AutoContact.where(id: auto_contact.id).delete_all
+        lock.call(*args, &block)
+      end
+
+      delete auto_contact_path(auto_contact)
+
+      expect(response).to redirect_to(auto_contacts_path)
+      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
+      expect(Contact.exists?(contact.id)).to be(true)
+    end
+
+    it "answers another user's auto contact like an unknown one and deletes nothing" do
       theirs = auto_contact_for(other)
 
+      get auto_contacts_path # shows, and so clears, the login message
+      delete auto_contact_path(AutoContact.maximum(:id) + 1000)
+      unknown = [response.status, response.location, flash.to_h]
       delete auto_contact_path(theirs)
 
-      expect(response).to have_http_status(:not_found)
+      expect([response.status, response.location, flash.to_h]).to eq(unknown)
+      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
       expect(Contact.exists?(theirs.contact_id)).to be(true)
       expect(AutoContact.exists?(theirs.id)).to be(true)
       expect(default_book(other).sync_changes.where(change_type: "deleted")).not_to exist

@@ -4,6 +4,13 @@
 # throttle each other; rate-limit specs install their own store.
 Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new unless Rails.env.test?
 
+# Rack prefers the standard "Forwarded" header, which reverse proxies commonly
+# pass through as the client wrote it: anyone could pick the address they are
+# counted under, or get another one banned. X-Forwarded-For is the header the
+# proxy maintains. The setting is global, so it also decides Rails' remote_ip
+# and what CardDav::Middleware counts.
+Rack::Request.forwarded_priority = [ :x_forwarded ]
+
 # "/login/", "//login" and "/login.json" all reach the same action. Compare the
 # path the router will see, so a trailing slash or a format suffix cannot dodge
 # a throttle.
@@ -13,6 +20,30 @@ end
 
 Rack::Attack.throttle("login attempts per ip", limit: 20, period: 1.hour) do |req|
   req.ip if req.post? && normalized_path.call(req) == "/login"
+end
+
+# The e-mail a sign-in is for, as SessionsController will look it up; nil when
+# there is none to count. Read through ActionDispatch because Rails accepts a
+# JSON body too, which Rack's own params would miss. A body that cannot be parsed
+# is left for Rails to refuse.
+login_email = lambda do |req|
+  request = ActionDispatch::Request.new(req.env)
+  email = request.POST.fetch("email") { request.GET["email"] }
+  email.strip.downcase.presence if email.is_a?(String)
+rescue ActionController::BadRequest, ActionDispatch::Http::Parameters::ParseError, Rack::BadRequest
+  nil
+end
+
+# Slows down guessing one account's password from many addresses. Anyone can use
+# up this allowance for someone else's account, so it is far above what one
+# address may try: it takes at least five addresses, hour after hour, to keep a
+# person from signing in. Must stay below the per-address rule, so that refused
+# attempts do not count here. The key is a digest: the text is as long as the
+# sender likes.
+Rack::Attack.throttle("login attempts per email", limit: 100, period: 1.hour) do |req|
+  if req.post? && normalized_path.call(req) == "/login" && (email = login_email.call(req))
+    Digest::SHA256.hexdigest(email)
+  end
 end
 
 Rack::Attack.throttle("password resets per ip", limit: 5, period: 1.hour) do |req|

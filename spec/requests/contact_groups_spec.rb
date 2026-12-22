@@ -130,6 +130,77 @@ RSpec.describe "Contact Groups", type: :request do
     end
   end
 
+  describe "two groups that differ in upper case only" do
+    let!(:contact) do
+      create(:contact, addressbook: addressbook,
+                       vcard_data: Vcard::Parser.generate(full_name: "Ann", categories: ["Famiglia", "famiglia"]))
+    end
+    let(:group) { addressbook.contact_groups.find_by!(name: "famiglia") }
+
+    it "are renamed and deleted one at a time" do
+      patch addressbook_group_path(addressbook.uri, group), params: { name: "Parenti" }
+      expect(Vcard::Parser.categories(contact.reload.vcard_data)).to eq(["Famiglia", "Parenti"])
+
+      delete addressbook_group_path(addressbook.uri, group)
+      expect(Vcard::Parser.categories(contact.reload.vcard_data)).to eq(["Famiglia"])
+      expect(addressbook.contact_groups.pluck(:name)).to eq(["Famiglia"])
+    end
+  end
+
+  # Left behind by versions that made a new group when a phone renamed its list.
+  describe "an old group that still points at the card of another one" do
+    let!(:card) do
+      vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:g\r\nKIND:group\r\nFN:Tennis\r\nMEMBER:urn:uuid:a\r\nEND:VCARD\r\n"
+      create(:contact, addressbook: addressbook, uri: "a.vcf", vcard_data: "BEGIN:VCARD\r\nUID:a\r\nFN:Ann\r\nEND:VCARD\r\n")
+      create(:contact, addressbook: addressbook, uri: "g.vcf", vcard_data: vcard)
+    end
+    let!(:stale) { create(:contact_group, addressbook: addressbook, name: "Tenis", group_contact: card, contacts: card.owned_groups.first.contacts) }
+
+    def expect_card_untouched
+      expect(card.reload.vcard_data).to include("FN:Tennis")
+      expect(addressbook.contact_groups.find_by!(name: "Tennis").contacts.pluck(:uid)).to eq(["a"])
+      expect(addressbook.sync_changes).to be_empty
+    end
+
+    it "is deleted without the card" do
+      delete addressbook_group_path(addressbook.uri, stale)
+      expect(ContactGroup.where(id: stale.id)).to be_empty
+      expect_card_untouched
+    end
+
+    it "is renamed without the card" do
+      patch addressbook_group_path(addressbook.uri, stale), params: { name: "Archivio" }
+      expect(stale.reload.name).to eq("Archivio")
+      expect_card_untouched
+    end
+
+    it "does not stop the address book from being deleted" do
+      expect { delete addressbook_path(addressbook.uri) }.to change(Addressbook, :count).by(-1)
+    end
+  end
+
+  describe "a group with two cards" do
+    before do
+      %w[a b].each do |uid|
+        create(:contact, addressbook: addressbook, uri: "#{uid}.vcf", vcard_data: "BEGIN:VCARD\r\nUID:#{uid}\r\nFN:#{uid}\r\nEND:VCARD\r\n")
+        create(:contact, addressbook: addressbook, uri: "list-#{uid}.vcf",
+                         vcard_data: "BEGIN:VCARD\r\nUID:list-#{uid}\r\nKIND:group\r\nFN:Team\r\nMEMBER:urn:uuid:#{uid}\r\nEND:VCARD\r\n")
+      end
+    end
+    let(:group) { addressbook.contact_groups.find_by!(name: "Team") }
+
+    it "is renamed with both and deleted with both" do
+      patch addressbook_group_path(addressbook.uri, group), params: { name: "Crew" }
+      expect(addressbook.contact_groups.reload.map { |g| [g.name, g.contacts.pluck(:uid).sort] }).to eq([["Crew", %w[a b]]])
+      expect(addressbook.contacts.group_vcards.pluck(:cached_display_name)).to eq(%w[Crew Crew])
+
+      delete addressbook_group_path(addressbook.uri, group)
+      expect(addressbook.contact_groups.reload).to be_empty
+      expect(addressbook.contacts.pluck(:uri)).to contain_exactly("a.vcf", "b.vcf")
+      expect(addressbook.sync_changes.where(change_type: "deleted").pluck(:uri)).to contain_exactly("list-a.vcf", "list-b.vcf")
+    end
+  end
+
   describe "a group with a card over the size limit" do
     let(:contact) do
       vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:big\r\nFN:Big\r\nCATEGORIES:Work\r\nEND:VCARD\r\n"

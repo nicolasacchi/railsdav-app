@@ -36,7 +36,7 @@ class ContactsController < ApplicationController
     # Group filtering
     @groups = ContactGroup.where(addressbook_id: addressbook_ids).ordered.to_a
     @group_counts = ContactGroupMembership.joins(:contact)
-      .where(contact_group_id: @groups.map(&:id), contacts: { kind: "individual" })
+      .where(contact_group_id: @groups.map(&:id)).merge(Contact.individuals)
       .group(:contact_group_id).count
     @selected_group_id = params[:group_id]&.to_i
     if @selected_group_id && @selected_group_id > 0
@@ -127,12 +127,10 @@ class ContactsController < ApplicationController
     # policy) must leave the card as it is rather than blank its name.
     vcard_data = raw || (form.empty? ? @contact.vcard_data : Vcard::Parser.merge_form(@contact.vcard_data, form))
 
-    if raw.nil? && params[:group_ids].present?
-      group_names = @addressbook.contact_groups.where(id: params[:group_ids]).pluck(:name)
-      vcard_data = Vcard::Parser.update_categories(vcard_data, group_names)
-    elsif raw.nil? && params.key?(:group_ids)
-      # group_ids present but empty — clear categories
-      vcard_data = Vcard::Parser.update_categories(vcard_data, [])
+    ticked, unticked = raw.nil? ? group_changes : [[], []]
+    if ticked.any? || unticked.any?
+      kept = Vcard::Parser.categories(vcard_data).reject { |name| unticked.map(&:name).include?(ContactGroup.label(name)) }
+      vcard_data = Vcard::Parser.update_categories(vcard_data, kept | ticked.map(&:name))
     end
 
     @contact.assign_attributes(vcard_data: vcard_data)
@@ -140,8 +138,7 @@ class ContactsController < ApplicationController
 
     if (problem = unusable_card_reason(raw, require_identity: false))
       @contact.errors.add(:base, problem)
-    elsif save_contact(@contact)
-      @addressbook.record_sync_change!(uri: @contact.uri, change_type: "modified")
+    elsif save_contact(@contact) { announce_update(unticked) }
       return redirect_to contact_page(@contact), notice: "Contact updated."
     end
 
@@ -335,9 +332,10 @@ class ContactsController < ApplicationController
 
   # A pasted card without a UID is valid input from most exporters.
   def with_uid(raw)
-    return raw if raw.match?(/^UID(?:;[^:]*)?:\S/i)
+    return raw if Vcard::Parser.uid(raw)
 
-    raw.sub(/^(VERSION:[^\r\n]*\r?\n)/i) { "#{$1}UID:#{SecureRandom.uuid}\r\n" }
+    without_uid = Vcard::Parser.physical_properties(raw).reject { |line| Vcard::Parser.property_name(line) == "UID" }.join
+    without_uid.sub(/^(VERSION:[^\r\n]*\r?\n)/i) { "#{$1}UID:#{SecureRandom.uuid}\r\n" }
   end
 
   def unusable_card_reason(raw, require_identity:)
@@ -350,9 +348,30 @@ class ContactsController < ApplicationController
     end
   end
 
+  # The groups the user ticked and unticked, against the boxes the page showed:
+  # a list changed by a phone meanwhile is not the user's doing.
+  def group_changes
+    return [[], []] unless params.key?(:group_ids)
+
+    chosen = Array(params[:group_ids]).map(&:to_i)
+    shown = params.key?(:shown_group_ids) ? params[:shown_group_ids].to_s.split(",").map(&:to_i) : @contact.contact_group_ids
+    groups = @addressbook.contact_groups.where(id: chosen | shown).to_a
+    [groups.select { |group| (chosen - shown).include?(group.id) }, groups.select { |group| (shown - chosen).include?(group.id) }]
+  end
+
+  # Clients are told only when the card is another one than before. A group's
+  # own card can list the contact too; it would bring an unticked group back.
+  def announce_update(unticked)
+    @addressbook.record_sync_change!(uri: @contact.uri, change_type: "modified") if @contact.saved_change_to_etag?
+    unticked.each { |group| ContactGroup.find_by(id: group.id)&.unlist!(@contact) }
+  end
+
+  # The block runs in the transaction of a successful save.
   # A raw card can carry a UID another contact in this book already uses.
   def save_contact(contact)
-    contact.save
+    contact.transaction do
+      contact.save.tap { |saved| yield if saved && block_given? }
+    end
   rescue ActiveRecord::RecordNotUnique
     contact.errors.add(:base, "Another contact in this address book already uses this UID")
     false

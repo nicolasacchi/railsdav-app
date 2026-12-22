@@ -132,6 +132,28 @@ RSpec.describe "Api::CallEvents", type: :request do
         expect(json).to include("match" => true, "policy" => "screen", "origin" => "caller")
       end
 
+      it "follows the status of one call up to a spam verdict, which removes the contact" do
+        at = 1.hour.ago.iso8601
+        report(call_id: "v3:call-1", status: "legit", occurred_at: at)
+        report(call_id: "v3:call-1", status: "voicemail", occurred_at: at, summary: "Asks for a quote")
+        expect(AutoContact.sole).to have_attributes(call_count: 1, last_call_status: "voicemail", call_summary: "Asks for a quote")
+
+        report(call_id: "v3:call-1", status: "spam", occurred_at: at)
+        expect(json).to include("action" => "removed", "reason" => "spam")
+        expect(contacts_of(user)).to be_empty
+      end
+
+      it "records the spam verdict on a contact the user has edited" do
+        report(call_id: "v3:call-1", caller_name: "Mario")
+        contact = Contact.find(json["contact_id"])
+        contact.update!(vcard_data: contact.vcard_data.gsub("? Mario", "Mario Rossi"))
+
+        report(call_id: "v3:call-1", status: "spam")
+
+        expect(json).to include("action" => "touched", "contact_id" => contact.id)
+        expect(AutoContact.sole).to have_attributes(call_count: 1, last_call_status: "spam")
+      end
+
       it "marks the claimed name as unverified in the book but reports it plain to callscreen" do
         report(call_id: "v3:call-1", caller_name: "Mario Rossi")
         expect(Contact.find(json["contact_id"]).cached_display_name).to eq("? Mario Rossi")

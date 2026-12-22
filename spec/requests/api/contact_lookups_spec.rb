@@ -292,6 +292,16 @@ RSpec.describe "Api::ContactLookups", type: :request do
         expect(AutoContact.exists?(auto.id)).to be true
       end
 
+      it "still flags a captured caller whose contact was edited without giving a name" do
+        contact = make_contact(phone: "+393331234567", name: "+393331234567", policy: "screen")
+        AutoContact.create!(contact: contact, kind: "caller", phone: "+393331234567", written_etag: contact.etag)
+        contact.update!(vcard_data: contact.vcard_data.sub("END:VCARD", "EMAIL:m@example.com\r\nEND:VCARD"))
+
+        get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+
+        expect(JSON.parse(response.body)).to include("origin" => "caller", "policy" => "screen")
+      end
+
       it "answers with the contact the user saved for a captured number, and sets policies on it" do
         captured = make_contact(phone: "+393331234567", name: "? Mario", policy: "screen")
         AutoContact.create!(contact: captured, kind: "caller", phone: "+393331234567", written_etag: captured.etag)

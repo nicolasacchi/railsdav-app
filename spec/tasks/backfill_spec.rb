@@ -117,6 +117,50 @@ RSpec.describe "upgrade tasks" do
       expect(SyncChange.count).to eq(0)
     end
 
+    it "leaves a card that owns two groups the one it is named after" do
+      run_task("contacts:after_upgrade")
+      stale = create(:contact_group, addressbook: book, name: "Teem", group_contact: team)
+      named = create(:contact_group, addressbook: book, name: "Taem", group_contact: team)
+      [stale, named].each { |group| group.contacts << ann }
+      ann.reload.update_columns(vcard_data: card("ann", "FN:Ann", "CATEGORIES:Taem"))
+      cards = Contact.order(:id).pluck(:vcard_data, :etag)
+
+      run_task("contacts:after_upgrade")
+
+      expect(groups).to eq("Team" => ["ann"], "Taem" => ["ann"], "Friends" => [])
+      expect(team.owned_groups.reload.pluck(:name)).to eq(["Team"])
+      expect(Contact.order(:id).pluck(:vcard_data, :etag)).to eq(cards)
+      after_first = rows
+      run_task("contacts:after_upgrade")
+      expect(rows).to eq(after_first)
+    end
+
+    it "gives both cards of one name their members" do
+      bob = save_card("bob", "FN:Bob")
+      save_card("team-2", "KIND:group", "FN:Team", "MEMBER:urn:uuid:bob")
+      ContactGroupMembership.where(contact: bob).delete_all
+
+      run_task("contacts:after_upgrade")
+
+      expect(groups["Team"]).to eq(%w[ann bob])
+    end
+
+    it "restores UIDs cut at a fold, except one that another contact has" do
+      long = "0400000082" * 9
+      cut, taken = %w[AA BB].map do |tail|
+        body = card("#{long[0, 70]}\r\n #{long[70..]}#{tail}", "FN:#{tail}")
+        create(:contact, addressbook: book, vcard_data: body).tap { |contact| contact.update_columns(uid: "#{long[0, 60]}#{tail}") }
+      end
+      holder = create(:contact, addressbook: book, uid: "holder", vcard_data: card("holder", "FN:H"))
+      holder.update_columns(uid: "#{long}BB")
+
+      output = run_task("contacts:after_upgrade")
+
+      expect(cut.reload.uid).to eq("#{long}AA")
+      expect(taken.reload.uid).to eq("#{long[0, 60]}BB")
+      expect(output).to match(/belongs to another contact of the book: ids #{taken.id}\./)
+    end
+
     it "prints counts and the cards over the size limit" do
       ann.update_columns(vcard_data: card("ann", "FN:Ann", "NOTE:#{"x" * Contact::MAX_VCARD_BYTES}"))
 

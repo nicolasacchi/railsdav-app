@@ -37,11 +37,11 @@ module CardDav
           Vcard::TextDecoder.call(vcard_data, charset: charset)
         end
 
-        # UID resolution: header → URI-derived → regex extraction (plaintext only)
+        # UID resolution: header → URI-derived → the card itself (plaintext only)
         uid = if is_encrypted
           context.e2ee_uid || context.contact_uri&.sub(/\.vcf\z/i, "")
         else
-          extract_uid(vcard_data)
+          Vcard::Parser.uid(vcard_data)
         end
         return bad_request("vCard must contain a UID property") unless uid
 
@@ -73,14 +73,6 @@ module CardDav
       # card back, and gets the text as it was repaired here (RFC 6352 §6.3.2.3).
       def etag_header(context, contact)
         contact.vcard_data.b == context.body.b ? { "ETag" => contact.etag } : {}
-      end
-
-      def extract_uid(vcard_data)
-        vcard_data.each_line do |line|
-          match = line.strip.match(/\AUID(?:;[^:]*)?:(.+)/i)
-          return match[1].strip if match
-        end
-        nil
       end
 
       def update_contact(context, addressbook, contact, vcard_data, encrypted: false)

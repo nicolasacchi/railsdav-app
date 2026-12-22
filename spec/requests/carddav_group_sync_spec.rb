@@ -89,6 +89,26 @@ RSpec.describe "CardDAV group sync tokens", type: :request do
       expect(groups).to eq("NewName" => %w[listed.vcf m1.vcf])
     end
 
+    it "keeps the members of another card with the same name, also when one is deleted" do
+      put_card("other.vcf", person("other", "Other"))
+      put_card("second.vcf", group_card("OldName", "other").sub("UID:card-1", "UID:card-2"))
+      expect(groups).to eq("OldName" => %w[listed.vcf m1.vcf other.vcf])
+
+      dav_delete "/dav/#{owner.username}/contacts/#{book.uri}/card.vcf", user: owner
+      put_card("other.vcf", person("other", "Other again"))
+      expect(groups).to eq("OldName" => %w[m1.vcf other.vcf])
+    end
+
+    it "lists a member whose UID is folded" do
+      uid = "#{"0400000082" * 9}AABB"
+      folded = "#{uid[0, 66]}\r\n #{uid[66..]}"
+      put_card("card.vcf", group_card("OldName", folded))
+      put_card("long.vcf", person(folded, "Long"))
+
+      expect(book.contacts.find_by!(uri: "long.vcf").uid).to eq(uid)
+      expect(groups).to eq("OldName" => %w[long.vcf m1.vcf])
+    end
+
     it "keeps a web rename when a card with a folded or parametrised FN is saved again" do
       ["FN:Old\r\n Name", "FN;LANGUAGE=en:OldName"].each_with_index do |fn_line, index|
         put_card("card.vcf", group_card("OldName", "listed").sub("FN:OldName", fn_line))

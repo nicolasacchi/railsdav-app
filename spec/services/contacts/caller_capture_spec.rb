@@ -284,6 +284,51 @@ RSpec.describe Contacts::CallerCapture do
       expect(capture(phone: "+393330000001").action).to eq(:shared)
     end
 
+    it "does not spend the daily limit on copies that fail" do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      stub_const("Contacts::CallerCapture::FAMILY_COPIES_PER_DAY", 1)
+      family_member_with(phone)
+      calls = 0
+      allow(Families::ContactSharer).to receive(:share!).and_wrap_original do |original, **args|
+        raise ActiveRecord::StatementTimeout, "database is locked" if (calls += 1) < 3
+
+        original.call(**args)
+      end
+
+      2.times { expect { capture }.to raise_error(ActiveRecord::StatementTimeout) }
+
+      expect(capture.action).to eq(:shared)
+    end
+
+    context "when the relative's card is too large to copy" do
+      let!(:source) do
+        family_member_with(phone).tap do |contact|
+          card = contact.vcard_data.sub("END:VCARD", "PHOTO:#{"A" * Contact::MAX_VCARD_BYTES}\r\nEND:VCARD")
+          contact.update_columns(vcard_data: card)
+        end
+      end
+
+      it "is captured instead, without spending the daily limit" do
+        allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+        stub_const("Contacts::CallerCapture::FAMILY_COPIES_PER_DAY", 1)
+        make_contact(addressbook: source.addressbook, phone: "+393330000001")
+
+        expect(capture(ref: "call-1", declared_name: "Carlo").action).to eq(:captured)
+        expect(capture(ref: "call-2").action).to eq(:touched)
+        expect(book.contacts.sole.cached_display_name).to eq("? Carlo")
+        expect(AutoContact.sole).to have_attributes(kind: "caller", call_count: 2)
+        expect(capture(phone: "+393330000001").action).to eq(:shared)
+      end
+
+      it "is skipped with its own reason when the user turned auto capture off" do
+        user.update!(auto_capture_callers: false)
+
+        result = nil
+        expect { result = capture }.not_to change { records }
+        expect([ result.action, result.reason ]).to eq([ :skipped, "contact_too_large" ])
+      end
+    end
+
     it "names the contact the user already has when the person calls from another number" do
       source = family_member_with(phone)
       source.update!(vcard_data: source.vcard_data.sub("END:VCARD", "TEL:+390212345678\r\nEND:VCARD"))

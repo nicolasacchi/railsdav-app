@@ -17,7 +17,7 @@ module Contacts
     def self.to_vcf(contacts)
       # Joined as bytes: an encrypted card is binary, and joining it with UTF-8
       # text raises as soon as a name has an accent.
-      contacts.select { |c| (c.kind == "individual" || c.encrypted?) && !c.bootstrap_vcard? }
+      contacts.select { |c| (c.kind != "group" || c.encrypted?) && !c.bootstrap_vcard? }
               .map { |c| c.vcard_data.b }.join("\r\n".b)
     end
 
@@ -37,7 +37,7 @@ module Contacts
       bom + CSV.generate do |csv|
         csv << CSV_HEADERS
         contacts.each do |contact|
-          next unless contact.kind == "individual"
+          next if contact.kind == "group"
           next if contact.encrypted?
           d = Vcard::Parser.parse(contact.vcard_data)
           next unless d
@@ -77,7 +77,7 @@ module Contacts
 
     def self.to_json(contacts)
       data = contacts.filter_map do |contact|
-        next unless contact.kind == "individual"
+        next if contact.kind == "group"
         next if contact.encrypted?
         d = Vcard::Parser.parse(contact.vcard_data)
         next unless d

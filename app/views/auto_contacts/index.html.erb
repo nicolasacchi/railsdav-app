@@ -32,6 +32,11 @@
     "legit" => "looked genuine",
     "voicemail" => "left a voicemail"
   }
+  policy_notes = {
+    "allow" => "Set to allow: its calls come through without screening, also after you keep it.",
+    "block" => "Set to block: its calls are rejected, also after you keep it.",
+    nil => "Its calls already follow your address book's call screening setting."
+  }
   unverified_mark = AutoContact::UNVERIFIED_PREFIX.strip
   unavailable_reason = Contacts::CallerCapture.unavailable_reason(current_user)
 %>
@@ -49,11 +54,11 @@
     <details class="card auto-help">
       <summary>What Keep and Remove do, and what the “<%= unverified_mark %>” means</summary>
       <ul class="family-explainer">
-        <li><strong>Keep</strong> makes it an ordinary contact. It leaves this page and its “<%= Railsdav.caller_group_name %>” or “<%= Railsdav.family_group_name %>” group, and its calls follow your address book's call screening setting.</li>
+        <li><strong>Keep</strong> makes it an ordinary contact. It leaves this page and its “<%= Railsdav.caller_group_name %>” or “<%= Railsdav.family_group_name %>” group, and its calls follow your address book's call screening setting. If you set the contact itself to allow or block, that stays.</li>
         <li><strong>Remove</strong> deletes it from your address book and from every synced device. If the number calls again, it can be added again.</li>
-        <li>Until you choose, the contact stays on your devices and its calls are still screened.</li>
+        <li>Until you choose, the contact stays on your devices and its calls are still screened, unless its entry says otherwise.</li>
         <li>A name starting with “<%= unverified_mark %>” is unverified: it is what the caller said or what an online lookup found. The “<%= unverified_mark %>” goes away when you keep the contact.</li>
-        <li><strong>Edited by you</strong> means you corrected the contact yourself. Calls from it are still screened until you keep it.</li>
+        <li><strong>Edited by you</strong> means you corrected the contact yourself. It still waits here until you keep it.</li>
       </ul>
     </details>
   <% end %>
@@ -107,6 +112,10 @@
         </div>
         <a href="tel:<%= auto_contact.phone %>" class="contact-meta"><%= auto_contact.phone %></a>
       </div>
+
+      <% if (policy_note = policy_notes[contact.call_screening_policy.presence]) %>
+        <p class="contact-meta"><strong><%= policy_note %></strong></p>
+      <% end %>
 
       <% if auto_contact.family? %>
         <p class="contact-meta">Shared from <%= auto_contact.source_user&.username || "a former member" %></p>

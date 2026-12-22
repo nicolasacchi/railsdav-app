@@ -10,9 +10,11 @@
       <li>It works the same way between all members: your contacts can be copied to them, and theirs to you. The owner only manages who is in the family.</li>
       <li>Nothing is copied until that contact actually calls a member whose calls are screened by a service connected to this server. Members cannot browse each other's address books.</li>
       <li>Only calls that were understood count. Spam, and calls that ended before the caller made clear what they wanted, copy nothing.</li>
-      <li>The copy goes into the “<%= Railsdav.family_group_name %>” group of the member who was called, in an address book they share with nobody. It waits on their Callers page, and its calls are screened, until they keep or remove it.</li>
-      <li>Contacts you have blocked are never shared. Your notes and groups are not copied, and neither are callers added automatically that you have not kept yet.</li>
-      <li>Each member receives at most <%= Contacts::CallerCapture::FAMILY_COPIES_PER_DAY %> copies in 24 hours.</li>
+      <li>The copy goes into the “<%= Railsdav.family_group_name %>” group of the member who was called. It waits on their Callers page until they keep or remove it, and until then its calls are screened unless they set it to allow or block.</li>
+      <li>The copy contains everything on the card except your notes and groups: also the address, birthday, photo and other numbers.</li>
+      <li>It goes into an address book that member shares with nobody. If they share that book later, others can see the copy too.</li>
+      <li>Contacts you have blocked are never shared, and neither are callers added automatically that you have not kept yet.</li>
+      <li>Each member receives at most <%= Contacts::CallerCapture::FAMILY_COPIES_PER_DAY %> copies per day.</li>
       <li>Encrypted address books are never shared.</li>
       <li>A copy belongs to the person who received it: it stays with them even after someone leaves or the family is deleted.</li>
     </ul>

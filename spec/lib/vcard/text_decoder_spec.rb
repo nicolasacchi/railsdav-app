@@ -23,6 +23,15 @@ RSpec.describe Vcard::TextDecoder do
     expect(decode("FN:Nicol\xC3\r\n \xB2 Citt\xC3\n\t\xA0\r\nEND:VCARD".b)).to eq("FN:Nicolò Città\r\nEND:VCARD")
   end
 
+  it "leaves the space after a quoted-printable soft break in the text" do
+    card = "FN:Jos\xE9 Mu\xF1\r\n oz\r\nNOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Citt=C3=A0 di=\r\n Bari\r\n".b
+
+    expect(decode(card)).to eq(
+      "FN:José Muñoz\r\nNOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Citt=C3=A0 di=\r\n Bari\r\n"
+    )
+    expect(decode("NOTE;QUOTED-PRINTABLE:di=\n Bari \xE9".b)).to eq("NOTE;QUOTED-PRINTABLE:di=\n Bari é")
+  end
+
   it "reads other bytes as Windows-1252" do
     expect(decode("FN:Jos\xE9 \x80".b)).to eq("FN:José €")
   end

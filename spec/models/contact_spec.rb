@@ -241,6 +241,60 @@ RSpec.describe Contact, type: :model do
       expect(addressbook.contact_groups.find_by!(name: "Crew").group_contact).to eq(card)
     end
 
+    describe "with two cards of one name" do
+      before do
+        %w[ann bob eve].each { |uid| save_card("#{uid}.vcf", person(uid, categories: ("Team" if uid == "eve"))) }
+        save_card("one.vcf", group_card("Team", "ann", uid: "card-1"))
+        save_card("two.vcf", group_card("Team", "bob", uid: "card-2"))
+      end
+
+      it "has the members of both, also after one of those is saved" do
+        expect(groups).to eq("Team" => %w[ann bob eve])
+        %w[ann bob].each { |uid| save_card("#{uid}.vcf", person(uid, note: "edited")) }
+        expect(groups).to eq("Team" => %w[ann bob eve])
+      end
+
+      it "keeps the group for the other card when one is deleted, in either order" do
+        addressbook.contacts.find_by!(uri: "one.vcf").destroy!
+        expect(groups).to eq("Team" => %w[bob eve])
+        save_card("bob.vcf", person("bob", note: "edited"))
+        expect(groups).to eq("Team" => %w[bob eve])
+
+        save_card("three.vcf", group_card("Team", "ann", uid: "card-3"))
+        addressbook.contacts.find_by!(uri: "three.vcf").destroy!
+        expect(groups).to eq("Team" => %w[bob eve])
+        expect(addressbook.contact_groups.first.group_contact.uri).to eq("two.vcf")
+      end
+
+      it "splits when one of them is renamed, whichever owns the group" do
+        save_card("two.vcf", group_card("Crew", "bob", uid: "card-2"))
+        expect(groups).to eq("Team" => %w[ann eve], "Crew" => ["bob"])
+
+        save_card("two.vcf", group_card("Team", "bob", uid: "card-2"))
+        expect(groups).to eq("Team" => %w[ann bob eve])
+
+        save_card("one.vcf", group_card("Crew", "ann", uid: "card-1"))
+        expect(groups).to eq("Team" => %w[bob eve], "Crew" => ["ann"])
+      end
+    end
+
+    it "finds a member whose UID is folded or escaped" do
+      long = "#{"0400000082" * 9}AABB"
+      save_card("team.vcf", group_card("Team", "a\\,#{"b" * 30}", long))
+      save_card("a.vcf", person("a\\,#{"b" * 30}"))
+      save_card("long.vcf", person("#{long[0, 70]}\r\n #{long[70..]}"))
+
+      expect(groups["Team"]).to contain_exactly("a,#{"b" * 30}", long)
+    end
+
+    it "makes groups of the first 100 categories only and stores the card as sent" do
+      names = Array.new(150) { |i| "G#{i}" }
+      ann = save_card("ann.vcf", person("ann", categories: names.join(",")))
+
+      expect(groups.keys).to match_array(names.first(100))
+      expect(Vcard::Parser.categories(ann.reload.vcard_data)).to eq(names)
+    end
+
     it "deletes the group with its card" do
       ann = save_card("ann.vcf", person("ann"))
       save_card("team.vcf", group_card("Team", "ann")).destroy!

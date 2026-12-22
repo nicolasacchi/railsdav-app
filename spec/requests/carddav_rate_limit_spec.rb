@@ -58,6 +58,27 @@ RSpec.describe "Rate limiting", type: :request do
       expect(response).to have_http_status(207)
     end
 
+    describe "behind a proxy that passes the client's own Forwarded header on" do
+      def propfind_from(address, password:, forwarded: nil)
+        headers = { "HTTP_X_FORWARDED_FOR" => address, "HTTP_FORWARDED" => forwarded, "HTTP_DEPTH" => "0" }.compact
+        process(:propfind, base, params: propfind_xml("getetag"),
+                headers: headers.merge(basic_auth_header(user.username, password)))
+        response.status
+      end
+
+      it "bans the real address, whatever Forwarded says each time" do
+        statuses = Array.new(21) { |i| propfind_from("198.51.100.7", password: "wrong-#{i}", forwarded: "for=192.0.2.#{i}") }
+
+        expect(statuses).to eq([ 401 ] * 20 + [ 429 ])
+      end
+
+      it "does not ban the address a forged Forwarded names" do
+        20.times { |i| propfind_from("198.51.100.7", password: "wrong-#{i}", forwarded: "for=192.0.2.77") }
+
+        expect(propfind_from("192.0.2.77", password: DAV_TEST_PASSWORD)).to eq(207)
+      end
+    end
+
     it "applies to the DAV root with and without its trailing slash" do
       guess_passwords(20, path: "/dav")
 
@@ -82,6 +103,61 @@ RSpec.describe "Rate limiting", type: :request do
 
       post "/login", params: { email: "nobody@example.com", password: "x" }
       expect(response).to have_http_status(429)
+    end
+
+    def login_status(address:, email: "victim@example.com", password: "x", forwarded: nil, **options)
+      post "/login", params: { email: email, password: password },
+           headers: { "HTTP_X_FORWARDED_FOR" => address, "HTTP_FORWARDED" => forwarded }.compact, **options
+      response.status
+    end
+
+    it "counts the address the proxy reports, not the one in a forged Forwarded header" do
+      statuses = Array.new(21) { |i| login_status(address: "198.51.100.7", email: "a#{i}@example.com", forwarded: "for=192.0.2.#{i}") }
+
+      expect(statuses).to eq([ 422 ] * 20 + [ 429 ])
+      expect(login_status(address: "192.0.2.1")).to eq(422)
+      expect(request.remote_ip).to eq("192.0.2.1")
+    end
+
+    describe "per e-mail" do
+      # Every attempt from an address of its own, as a distributed guess would be.
+      def guess(count, **options)
+        Array.new(count) { |i| login_status(address: "198.51.100.#{i}", **options) }
+      end
+
+      it "stops guessing one account from many addresses, however the e-mail is written or sent" do
+        expect(guess(50)).to all(eq(422))
+        expect(guess(50, email: " Victim@Example.COM ", as: :json)).to all(eq(422))
+
+        expect(login_status(address: "203.0.113.1")).to eq(429)
+        expect(login_status(address: "203.0.113.1", as: :json)).to eq(429)
+        expect(login_status(address: "203.0.113.1", email: "other@example.com")).to eq(422)
+      end
+
+      it "does not let one address use up another person's attempts" do
+        create(:user, email: "victim@example.com", password: "password123")
+        150.times { login_status(address: "198.51.100.7") }
+
+        expect(login_status(address: "203.0.113.1", password: "password123")).to eq(302)
+      end
+
+      it "neither counts nor breaks on a sign-in without a usable e-mail" do
+        post "/login", params: { password: "x" }
+        expect(response).to have_http_status(422)
+
+        throttle = Rack::Attack.throttles.fetch("login attempts per email")
+        [
+          { params: { email: [ "a@example.com" ] } },
+          { params: { email: { x: "a@example.com" } } },
+          { params: "email=a&email[x]=b" },
+          { input: "{", "CONTENT_TYPE" => "application/json" },
+          { input: "x", "CONTENT_TYPE" => "multipart/form-data; boundary=#{"a" * 100}" }
+        ].each do |body|
+          env = Rack::MockRequest.env_for("/login", method: "POST", "action_dispatch.logger" => Rails.logger, **body)
+          expect(throttle.matched_by?(Rack::Attack::Request.new(env))).to be(false)
+          expect(env).not_to have_key("rack.attack.throttle_data")
+        end
+      end
     end
   end
 end

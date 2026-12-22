@@ -63,6 +63,30 @@ RSpec.describe Contacts::Importer do
       expect(addressbook.contacts.count).to eq(2)
     end
 
+    it "keeps two contacts apart whose long UIDs differ only behind the line fold" do
+      uid = "x" * 70
+      file = [ "Anna", "Bruno" ].map { |name| "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:#{uid}\r\n -#{name}\r\nFN:#{name}\r\nEND:VCARD\r\n" }.join
+
+      expect(import(file).to_h).to include(imported: 2, updated: 0)
+      expect(addressbook.contacts.pluck(:uid, :cached_display_name)).to contain_exactly(
+        [ "#{uid}-Anna", "Anna" ], [ "#{uid}-Bruno", "Bruno" ]
+      )
+      expect(import(file).to_h).to include(imported: 0, unchanged: 2)
+    end
+
+    [ "UID:\r\n", "UID: \r\n", "UID;VALUE=text:\r\n \r\n" ].each do |empty_uid|
+      it "gives a card with the empty UID line #{empty_uid.inspect} a stable one" do
+        file = "BEGIN:VCARD\r\nVERSION:3.0\r\n#{empty_uid}FN:Empty Uid\r\nEND:VCARD\r\n"
+
+        expect(import(file).to_h).to include(imported: 1, failed: 0)
+        expect(import(file).to_h).to include(imported: 0, unchanged: 1)
+
+        contact = addressbook.contacts.sole
+        expect(contact.vcard_data.scan(/^UID.*$/).map(&:chomp)).to eq([ "UID:#{contact.uid}" ])
+        expect(contact.cached_display_name).to eq("Empty Uid")
+      end
+    end
+
     it "reads a Windows-1252 export instead of failing" do
       latin1 = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:latin-1\r\nFN:Jos\xE9 Mu\xF1oz\r\nEND:VCARD\r\n".b
 
@@ -212,7 +236,8 @@ RSpec.describe Contacts::Importer do
     it "numbers a failed card by its place in the file, not in its batch" do
       stub_const("Contacts::Importer::BATCH_SIZE", 2)
 
-      result = import(card("n-1", "One") + card("n-2", "Two") + card("n-3", "Three") + card(" ", "No id"))
+      result = import(card("n-1", "One") + card("n-2", "Two") + card("n-3", "Three") +
+                      card("n-4", "Four", "NOTE:#{'x' * (Contact::MAX_VCARD_BYTES + 1)}\r\n"))
 
       expect(result.imported).to eq(3)
       expect(result.errors).to contain_exactly(a_string_starting_with("Contact 4: "))

@@ -57,7 +57,7 @@
 
   <h2>6. Family Sharing</h2>
   <p>You can join a family with other users of this service. You become a member only by creating a family or by accepting an invitation, and you can belong to one family at a time.</p>
-  <p>When someone in your contacts calls another member of your family who does not have that number, that member receives a copy of the contact in the &ldquo;<%= Railsdav.family_group_name %>&rdquo; group, with a note saying it came from your contacts. In the same way, you may receive copies of their contacts when those people call you. A copy is made only after such a call, never in bulk (at most <%= Contacts::CallerCapture::FAMILY_COPIES_PER_DAY %> per member in 24 hours), and never for a call classified as spam.</p>
+  <p>When someone in your contacts calls another member of your family who does not have that number, that member receives a copy of the contact in the &ldquo;<%= Railsdav.family_group_name %>&rdquo; group, with a note saying it came from your contacts. In the same way, you may receive copies of their contacts when those people call you. A copy is made only after such a call, never in bulk (at most <%= Contacts::CallerCapture::FAMILY_COPIES_PER_DAY %> per member per day), and never for a call classified as spam.</p>
   <p>The following are never shared with your family:</p>
   <ul>
     <li>Contacts in encrypted address books.</li>

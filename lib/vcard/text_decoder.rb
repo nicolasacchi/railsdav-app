@@ -2,7 +2,9 @@ module Vcard
   # Turns the bytes of ONE card or line into valid UTF-8. Never hand it a whole
   # file: a single stray byte would then decide the encoding of every card.
   module TextDecoder
-    FOLD = /\r?\n[ \t]/n
+    # Not after "=": that is a quoted-printable soft break, and the space that
+    # starts the next line belongs to the text.
+    FOLD = /(?<!=|=\r)\r?\n[ \t]/n
 
     def self.call(bytes, charset: nil)
       text = bytes.encoding == Encoding::UTF_8 ? bytes : bytes.dup.force_encoding(Encoding::UTF_8)

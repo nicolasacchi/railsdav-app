@@ -68,7 +68,7 @@ RSpec.describe Contacts::CallerEnrichment do
 
       contact.reload
       card = Vcard::Parser.parse(contact.vcard_data)
-      expect(card.full_name).to eq("Studio Rossi")
+      expect(card.full_name).to eq("? Studio Rossi")
       expect(card.organization).to eq("Studio Legale Rossi")
       expect(card.urls.map { |url| url[:value] }).to eq(["https://studiorossi.example/"])
       expect(card.phones.map { |tel| tel[:value] }).to eq([phone])

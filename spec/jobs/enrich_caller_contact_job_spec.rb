@@ -56,7 +56,7 @@ RSpec.describe EnrichCallerContactJob, type: :job do
     described_class.perform_now(auto.id)
 
     expect(auto.reload.enrichment_status).to eq("found")
-    expect(full_name_of(auto.contact_id)).to eq("Studio Rossi")
+    expect(full_name_of(auto.contact_id)).to eq("? Studio Rossi")
   end
 
   it "schedules a retry after a failed lookup instead of giving up" do

@@ -129,7 +129,8 @@ RSpec.describe Contacts::CallerCapture do
       expect(result.auto_contact.declared_name.length).to eq(120)
       expect(result.auto_contact.declared_organization.length).to eq(120)
       expect(result.auto_contact.call_summary.length).to eq(500)
-      expect(Vcard::Parser.parse(result.contact.vcard_data).full_name.length).to eq(120)
+      stored = Vcard::Parser.parse(result.contact.vcard_data).full_name
+      expect(AutoContact.verified_name(stored).length).to eq(120)
     end
   end
 

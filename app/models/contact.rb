@@ -179,6 +179,9 @@ class Contact < ApplicationRecord
 
     contact_phone_numbers.delete_all
     ContactPhoneNumber.insert_all(rows.map { |row| row.merge(contact_id: id) }) if rows.any?
+    # delete_all leaves the association loaded and empty; the rows just
+    # inserted went around it.
+    contact_phone_numbers.reset
   end
 
   def sync_group_vcard(parsed)

@@ -240,7 +240,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
         allow(EnrichCallerContactJob).to receive(:perform_later)
 
         6.times do
-          auto_contact.update!(enrichment_status: "failed")
+          AutoContact.where(id: auto_contact.id).update_all(enrichment_status: "failed")
           post retry_enrichment_auto_contact_path(auto_contact)
         end
 

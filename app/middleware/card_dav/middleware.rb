@@ -70,6 +70,7 @@ module CardDav
       context = RequestContext.new(env)
 
       unless Auth.authenticate(env, context)
+        note_failed_auth(env)
         return Auth.challenge_response
       end
 
@@ -81,6 +82,16 @@ module CardDav
     rescue => e
       Rails.logger.error("CardDAV error: #{e.message}")
       [500, { "Content-Type" => "text/plain", "Content-Length" => "21" }, ["Internal Server Error"]]
+    end
+
+    # Only wrong credentials count towards the ban (see the blocklist in
+    # config/initializers/rack_attack.rb). Counting every authenticated request,
+    # as the old throttle did, locked a syncing phone out after 20 requests.
+    def note_failed_auth(env)
+      return if env["HTTP_AUTHORIZATION"].blank?
+
+      ip = Rack::Attack::Request.new(env).ip
+      Rack::Attack::Fail2Ban.filter("dav-auth:#{ip}", maxretry: 20, findtime: 15.minutes, bantime: 15.minutes) { true }
     end
 
     def payload_too_large

@@ -4,13 +4,14 @@
       <div class="all-contacts-header">
         <h1>Contacts <span class="contact-count">(<%= @contact_count %><%= " — page #{@pagy.page}/#{@pagy.pages}" if @pagy.pages > 1 %>)</span></h1>
         <% if @writable_addressbooks.size == 1 %>
-          <a href="<%= new_addressbook_contact_path(@writable_addressbooks.first.uri) %>" class="btn btn-primary btn-sm" data-panel-link>+ New</a>
+          <% only_book = @writable_addressbooks.first %>
+          <a href="<%= new_addressbook_contact_path(only_book.uri, **contact_route_params(only_book)) %>" class="btn btn-primary btn-sm" data-panel-link>+ New</a>
         <% elsif @writable_addressbooks.size > 1 %>
           <details class="new-contact-dropdown">
             <summary class="btn btn-primary btn-sm">+ New</summary>
             <ul class="dropdown-menu">
               <% @writable_addressbooks.each do |ab| %>
-                <li><a href="<%= new_addressbook_contact_path(ab.uri) %>" data-panel-link><%= ab.displayname %></a></li>
+                <li><a href="<%= new_addressbook_contact_path(ab.uri, **contact_route_params(ab)) %>" data-panel-link><%= ab.displayname %><% if ab.user_id != current_user.id %> (<%= ab.user.username %>)<% end %></a></li>
               <% end %>
             </ul>
           </details>
@@ -18,8 +19,8 @@
       </div>
 
       <div class="contacts-toolbar">
-        <form action="<%= all_contacts_path %>" method="get" class="search-wrapper" style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
-          <% if @selected_addressbook_id.present? %>
+        <form action="<%= all_contacts_path %>" method="get" id="contact-search-form" class="search-wrapper" style="display: flex; align-items: center; gap: 0.5rem; min-width: 0;">
+          <% if @addressbooks_for_filter.size <= 1 && @selected_addressbook_id.present? %>
             <input type="hidden" name="addressbook_id" value="<%= @selected_addressbook_id %>">
           <% end %>
           <% if @selected_group_id.present? %>
@@ -31,9 +32,10 @@
           <button type="submit" class="btn btn-sm" style="min-height: 44px; flex-shrink: 0;">Search</button>
         </form>
         <% if @addressbooks_for_filter.size > 1 %>
-          <select id="addressbook-filter" data-path="<%= all_contacts_path %>" data-query="<%= { q: @q.presence, group_id: @selected_group_id }.compact.to_query %>"
-                  onchange="var query = new URLSearchParams(this.dataset.query); if (this.value) query.set('addressbook_id', this.value); window.location.href = this.dataset.path + (query.toString() ? '?' + query.toString() : '');">
-            <option value="">All addressbooks</option>
+          <%# Part of the search form (form= attribute); submitted by the nonce'd
+              script below — an inline onchange= handler is blocked by the CSP. %>
+          <select id="addressbook-filter" name="addressbook_id" form="contact-search-form" aria-label="Filter by address book">
+            <option value="">All address books</option>
             <% @addressbooks_for_filter.each do |ab| %>
               <% label = ab.user_id == current_user.id ? ab.displayname : "#{ab.displayname} (#{ab.user.username})" %>
               <option value="<%= ab.id %>" <%= 'selected' if @selected_addressbook_id == ab.id %>>
@@ -49,7 +51,7 @@
           <a href="<%= all_contacts_path({ addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' unless @selected_group_id && @selected_group_id > 0 %>">All</a>
           <% @groups.each do |group| %>
             <a href="<%= all_contacts_path({ group_id: group.id, addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' if @selected_group_id == group.id %>">
-              <%= group.name %> <span class="group-count">(<%= group.contacts.individuals.count %>)</span>
+              <%= group.name %> <span class="group-count">(<%= @group_counts[group.id].to_i %>)</span>
             </a>
           <% end %>
         </div>
@@ -77,14 +79,15 @@
       <% else %>
         <% (@q.present? ? [[nil, @parsed_contacts]] : @grouped_contacts.sort).each do |letter, items| %>
           <% unless @q.present? %>
-            <div class="letter-heading" id="letter-<%= letter %>"><%= letter %></div>
+            <div class="letter-heading" id="letter-<%= letter == '#' ? 'other' : letter %>"><%= letter %></div>
           <% end %>
           <ul class="contact-list">
             <% items.each do |item| %>
-              <li class="contact-item" data-href="<%= addressbook_contact_path(item[:addressbook].uri, item[:contact].uri) %>">
+              <% contact_href = addressbook_contact_path(item[:addressbook].uri, item[:contact].uri, **contact_route_params(item[:addressbook])) %>
+              <li class="contact-item" data-href="<%= contact_href %>">
                 <div>
                   <div class="contact-name">
-                    <a href="<%= addressbook_contact_path(item[:addressbook].uri, item[:contact].uri) %>" data-panel-link>
+                    <a href="<%= contact_href %>" data-panel-link>
                       <%= item[:display]&.full_name || item[:contact].uri %>
                     </a>
                     <span class="contact-addressbook-badge"><%= item[:addressbook].displayname %><% if item[:addressbook].user_id != current_user.id %> (<%= item[:addressbook].user.username %>)<% end %></span>
@@ -130,7 +133,7 @@
           <% end %>
         <% end %>
         <% if @grouped_contacts.key?("#") %>
-          <a href="#letter-">#</a>
+          <a href="#letter-other">#</a>
         <% end %>
       </div>
     <% end %>
@@ -153,8 +156,28 @@
   var sidebar = document.querySelector(".contacts-sidebar");
   var currentHref = null;
 
-  function loadInPanel(href) {
-    if (window.innerWidth < 768) {
+  var filter = document.getElementById("addressbook-filter");
+  if (filter) {
+    filter.addEventListener("change", function() { filter.form.submit(); });
+  }
+
+  // The fragment is attacker-controllable (a crafted link), so only a
+  // same-origin contact page may be loaded into the panel or navigated to.
+  function contactUrl(href) {
+    try {
+      var url = new URL(href, window.location.origin);
+      if (url.origin !== window.location.origin) return null;
+      if (!/^\/addressbooks\/[^\/]+\/contacts(\/|$)/.test(url.pathname)) return null;
+      return url.pathname + url.search;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function loadInPanel(rawHref, push) {
+    var href = contactUrl(rawHref);
+    if (!href) return;
+    if (window.matchMedia("(max-width: 768px)").matches) {
       window.location.href = href;
       return;
     }
@@ -165,19 +188,28 @@
     loading.appendChild(document.createTextNode("Loading..."));
     panel.appendChild(loading);
 
-    fetch(href, { headers: { "X-Requested-With": "XMLHttpRequest" }, redirect: "follow" })
-      .then(function(r) { return r.text(); })
-      .then(function(html) {
-        var doc = new DOMParser().parseFromString(html, "text/html");
+    fetch(href, { headers: { "X-Requested-With": "XMLHttpRequest" }, redirect: "follow", credentials: "same-origin" })
+      .then(function(r) {
+        var type = r.headers.get("Content-Type") || "";
+        if (type.indexOf("text/html") === -1) throw new Error("Unexpected response type");
+        return r.text().then(function(html) { return { html: html, url: r.url }; });
+      })
+      .then(function(result) {
+        var doc = new DOMParser().parseFromString(result.html, "text/html");
         var frame = doc.querySelector("turbo-frame#contact-detail");
-        var source = frame || doc.querySelector(".container");
-        panel.textContent = "";
-        if (source) {
-          while (source.firstChild) {
-            panel.appendChild(source.firstChild);
-          }
+        if (!frame) {
+          // Redirected away (deleted contact, expired session, no permission):
+          // show that page properly instead of pasting its layout into the panel.
+          window.location.href = result.url;
+          return;
         }
-        history.pushState(null, "", window.location.pathname + window.location.search + "#" + href);
+        panel.textContent = "";
+        while (frame.firstChild) {
+          panel.appendChild(frame.firstChild);
+        }
+        if (push) {
+          history.pushState(null, "", window.location.pathname + window.location.search + "#" + href);
+        }
         highlightActive();
       })
       .catch(function(err) {
@@ -228,10 +260,18 @@
 
   // Event delegation: sidebar clicks (contact rows + panel links)
   sidebar.addEventListener("click", function(e) {
+    var letter = e.target.closest(".alphabet-bar a[href^='#letter-']");
+    if (letter) {
+      // Scroll without touching the history, so the open contact stays open.
+      e.preventDefault();
+      var heading = document.getElementById(letter.getAttribute("href").slice(1));
+      if (heading) heading.scrollIntoView({ block: "start" });
+      return;
+    }
     var link = e.target.closest("[data-panel-link]");
     if (link && link.href) {
       e.preventDefault();
-      loadInPanel(link.href);
+      loadInPanel(link.href, true);
       return;
     }
     var item = e.target.closest(".contact-item");
@@ -239,7 +279,7 @@
       var href = item.getAttribute("data-href");
       if (href) {
         e.preventDefault();
-        loadInPanel(href);
+        loadInPanel(href, true);
       }
     }
   });
@@ -249,14 +289,17 @@
     var link = e.target.closest("[data-panel-link]");
     if (link && link.href) {
       e.preventDefault();
-      loadInPanel(link.href);
+      loadInPanel(link.href, true);
     }
   });
 
+  // Back/forward must replay history, never add to it — pushing here made the
+  // Back button land on the same contact forever.
   window.addEventListener("popstate", function() {
     var hash = window.location.hash.replace(/^#/, "");
-    if (hash && hash.indexOf("/addressbooks/") !== -1) {
-      loadInPanel(hash);
+    if (hash.indexOf("letter-") === 0) return;
+    if (contactUrl(hash)) {
+      loadInPanel(hash, false);
     } else {
       showEmptyState();
       currentHref = null;
@@ -267,8 +310,8 @@
   // On page load, restore contact from hash fragment
   (function() {
     var hash = window.location.hash.replace(/^#/, "");
-    if (hash && hash.indexOf("/addressbooks/") !== -1) {
-      loadInPanel(hash);
+    if (contactUrl(hash)) {
+      loadInPanel(hash, false);
     }
   })();
 

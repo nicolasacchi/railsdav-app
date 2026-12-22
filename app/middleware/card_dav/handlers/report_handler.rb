@@ -40,9 +40,11 @@ module CardDav
       def handle_multiget(context, addressbook, parsed)
         ms = Xml::MultiStatus.new
 
+        uri_by_href = parsed[:hrefs].to_h { |href| [href, decode_uri_segment(href.split("/").last)] }
+        contacts = contacts_by_uri(addressbook, uri_by_href.values, parsed[:props])
+
         parsed[:hrefs].each do |href|
-          uri = decode_uri_segment(href.split("/").last)
-          contact = addressbook.contacts.find_by(uri: uri)
+          contact = contacts[uri_by_href[href]]
 
           if contact
             ms.add_response(href: href) do |resp|
@@ -62,7 +64,7 @@ module CardDav
 
         if parsed[:sync_token].nil? || parsed[:sync_token].strip.empty?
           # Initial sync: return all contacts
-          addressbook.contacts.each do |contact|
+          contacts_for_props(addressbook.contacts, parsed[:props]).each do |contact|
             href = "/dav/#{owner.username}/contacts/#{addressbook.uri}/#{encode_uri_segment(contact.uri)}"
             ms.add_response(href: href) do |resp|
               resolve_props(resp, parsed[:props], :contact, contact, context)
@@ -81,13 +83,16 @@ module CardDav
           latest_changes = {}
           changes.each { |c| latest_changes[c.uri] = c }
 
+          live_uris = latest_changes.reject { |_uri, change| change.change_type == "deleted" }.keys
+          contacts = contacts_by_uri(addressbook, live_uris, parsed[:props])
+
           latest_changes.each do |uri, change|
             href = "/dav/#{owner.username}/contacts/#{addressbook.uri}/#{encode_uri_segment(uri)}"
 
             if change.change_type == "deleted"
               ms.add_response(href: href, status: "404 Not Found")
             else
-              contact = addressbook.contacts.find_by(uri: uri)
+              contact = contacts[uri]
               if contact
                 ms.add_response(href: href) do |resp|
                   resolve_props(resp, parsed[:props], :contact, contact, context)
@@ -196,7 +201,7 @@ module CardDav
       def error_xml(error_type)
         builder = Nokogiri::XML::Builder.new(encoding: "UTF-8") do |xml|
           xml["d"].error("xmlns:d" => Xml::DAV_NS) do
-            xml["d"].send(error_type)
+            Xml::MultiStatus.element(xml, "d", error_type)
           end
         end
         builder.to_xml

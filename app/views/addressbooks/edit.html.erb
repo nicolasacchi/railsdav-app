@@ -47,6 +47,7 @@
   <h2>Delete Addressbook</h2>
   <p>This will permanently delete this addressbook and all its contacts.</p>
   <%= button_to "Delete Addressbook", addressbook_path(@addressbook.uri), method: :delete,
-      class: "btn btn-danger", data: { turbo_confirm: "Are you sure?" } %>
+      class: "btn btn-danger",
+      form: { data: { turbo_confirm: "Delete \"#{@addressbook.displayname}\" and all its contacts? This cannot be undone." } } %>
 </div>
 </div>

@@ -118,5 +118,23 @@ module CardDav
     def find_contact(addressbook, context)
       addressbook.contacts.find_by(uri: context.contact_uri)
     end
+
+    # Listing etags for a 10k-contact book must not load 10k vCards (inline
+    # photos included). Only these two properties read the card body.
+    BODY_PROPS = %w[address-data getcontentlength].freeze
+    BODY_COLUMNS = %w[vcard_data search_name_text search_content_text search_phone_digits].freeze
+
+    def contacts_for_props(scope, props)
+      return scope if Array(props).any? { |prop| BODY_PROPS.include?(prop[:name]) }
+
+      scope.select(*(Contact.column_names - BODY_COLUMNS))
+    end
+
+    # One query per 500 hrefs instead of one per href.
+    def contacts_by_uri(addressbook, uris, props)
+      uris.uniq.each_slice(500).each_with_object({}) do |slice, found|
+        contacts_for_props(addressbook.contacts.where(uri: slice), props).each { |c| found[c.uri] = c }
+      end
+    end
   end
 end

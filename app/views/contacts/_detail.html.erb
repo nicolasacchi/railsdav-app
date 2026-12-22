@@ -30,15 +30,24 @@
   <% if display&.phonetic_first_name.present? || display&.phonetic_last_name.present? %>
     <p class="contact-meta" style="font-style: italic;">Phonetic: <%= [display.phonetic_first_name, display.phonetic_last_name].compact.join(" ") %></p>
   <% end %>
-  <p class="contact-meta"><%= link_to addressbook.displayname, addressbook_path(addressbook.uri) %><% if addressbook.user_id != current_user.id %> (from <%= addressbook.user.username %>)<% end %></p>
+  <% owned = addressbook.user_id == current_user.id %>
+  <% route = contact_route_params(addressbook) %>
+  <% writable = writable_addressbook?(addressbook) %>
+  <p class="contact-meta"><%= link_to addressbook.displayname, (owned ? addressbook_path(addressbook.uri) : all_contacts_path(addressbook_id: addressbook.id)) %><% unless owned %> (from <%= addressbook.user.username %>)<% end %></p>
   <div class="actions">
-    <%= link_to edit_addressbook_contact_path(addressbook.uri, contact.uri), class: "btn btn-sm", data: { panel_link: true } do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> Edit<% end %>
-    <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "vcf"), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> vCard<% end %>
-    <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "csv"), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> CSV<% end %>
-    <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "json"), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> JSON<% end %>
-    <%= button_to addressbook_contact_path(addressbook.uri, contact.uri), method: :delete,
-        class: "btn btn-sm btn-danger", form: { data: { turbo: false } },
-        data: { confirm: "Delete this contact?" } do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Delete<% end %>
+    <% if writable && !contact.encrypted? && display&.kind != "group" %>
+      <%= link_to edit_addressbook_contact_path(addressbook.uri, contact.uri, **route), class: "btn btn-sm", data: { panel_link: true } do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> Edit<% end %>
+    <% end %>
+    <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "vcf", **route), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> vCard<% end %>
+    <% unless contact.encrypted? %>
+      <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "csv", **route), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> CSV<% end %>
+      <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "json", **route), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> JSON<% end %>
+    <% end %>
+    <% if writable %>
+      <%= button_to addressbook_contact_path(addressbook.uri, contact.uri, **route), method: :delete,
+          class: "btn btn-sm btn-danger",
+          form: { data: { turbo_confirm: "Delete this contact? This cannot be undone." } } do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Delete<% end %>
+    <% end %>
   </div>
 </div>
 

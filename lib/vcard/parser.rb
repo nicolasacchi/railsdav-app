@@ -144,7 +144,10 @@ module Vcard
         middle = params[:middle_name].presence || ""
         prefix = params[:name_prefix].presence || ""
         suffix = params[:name_suffix].presence || ""
-        fn ||= [prefix, first, middle, last, suffix].reject(&:empty?).join(" ")
+        fn ||= [prefix, first, middle, last, suffix].reject(&:empty?).join(" ").presence
+        fn ||= params[:organization].presence ||
+               Array(params[:emails]).find(&:present?) ||
+               Array(params[:phones]).find(&:present?) || ""
         lines << "FN:#{escape_text(fn)}"
         lines << "N:#{[last, first, middle, prefix, suffix].map { |p| escape_text(p) }.join(';')}"
 
@@ -243,18 +246,105 @@ module Vcard
       value.to_s.gsub(/[\r\n;:,]/, " ").strip
     end
 
+    # Works on unfolded lines so a folded CATEGORIES property is removed whole,
+    # and escapes each name as vCard TEXT so a group name cannot add a line.
     def self.update_categories(vcard_data, categories)
-      lines = vcard_data.lines.map(&:chomp)
-      lines.reject! { |l| l.match?(/^(?:item\d+\.)?CATEGORIES(?:;[^:]*)?:/i) }
+      lines = unfold(vcard_data.to_s).split("\n")
+      lines.reject! { |l| l.match?(/^(?:[A-Za-z0-9-]+\.)?CATEGORIES(?:;[^:]*)?:/i) }
 
       if categories.any?
-        escaped = categories.map { |c| c.gsub(",", "\\,") }
-        cat_line = "CATEGORIES:#{escaped.join(",")}"
+        cat_line = "CATEGORIES:#{categories.map { |c| escape_text(c) }.join(",")}"
         end_idx = lines.rindex { |l| l.match?(/^END:VCARD/i) }
         lines.insert(end_idx, cat_line) if end_idx
       end
 
       lines.join("\r\n") + "\r\n"
+    end
+
+    MERGE_SINGLE = %w[FN N NICKNAME PRONOUNS GENDER ORG TITLE ROLE NOTE BDAY ANNIVERSARY].freeze
+    MERGE_MULTI = %w[EMAIL TEL IMPP URL ADR X-SOCIALPROFILE].freeze
+    MERGE_TYPED = %w[ADR IMPP X-SOCIALPROFILE].freeze
+    FORM_DATES = %w[BDAY ANNIVERSARY].freeze
+    CONTENT_LINE = /\A(?:([A-Za-z0-9-]+)\.)?([A-Za-z0-9-]+)((?:;[^:]*)?):(.*)\z/m
+
+    # Applies the web form to an existing vCard without rebuilding it: every
+    # property the form does not manage (PHOTO data, X- extensions, RELATED,
+    # GEO, phonetic names, grouped labels, …) survives, and an e-mail, phone,
+    # URL or address whose value is unchanged keeps its original line, so
+    # TYPE parameters and Apple "itemN" groups written by a phone are not
+    # flattened by a web edit. +params+ is what #generate accepts.
+    def self.merge_form(existing_vcard, params)
+      params = params.to_h.symbolize_keys
+      existing = unfold(existing_vcard.to_s.scrub("")).split("\n").reject(&:empty?)
+      form = unfold(generate(params.merge(uid: "merge"))).split("\n")
+
+      single = {}
+      multi = Hash.new { |hash, name| hash[name] = [] }
+      photo = nil
+      form.each do |line|
+        name = line[CONTENT_LINE, 2]&.upcase
+        if MERGE_SINGLE.include?(name) then single[name] = line
+        elsif MERGE_MULTI.include?(name) then multi[name] << line
+        elsif name == "PHOTO" then photo = line
+        end
+      end
+
+      dropped_groups = []
+      kept = existing.select do |line|
+        match = line.match(CONTENT_LINE)
+        next true unless match
+
+        name = match[2].upcase
+        if MERGE_SINGLE.include?(name)
+          # The form's date field can only show YYYY-MM-DD; a birthday stored as
+          # "--0412" or "19850412" arrives blank and must not be erased by that.
+          FORM_DATES.include?(name) && single[name].nil? && !match[4].strip.match?(/\A\d{4}-\d{2}-\d{2}\z/)
+        elsif MERGE_MULTI.include?(name)
+          index = multi[name].index { |candidate| same_form_value?(name, candidate, line) }
+          multi[name].delete_at(index) if index
+          dropped_groups << match[1].downcase if index.nil? && match[1]
+          !index.nil?
+        elsif name == "PHOTO"
+          photo.nil?
+        else
+          true
+        end
+      end
+
+      # A label line (item1.X-ABLabel) is meaningless once its property is gone.
+      dropped_groups.uniq.each do |group|
+        members = kept.select { |line| line.downcase.start_with?("#{group}.") }
+        kept -= members if members.all? { |line| line.match?(/\A[^.]+\.X-AB/i) }
+      end
+
+      additions = single.values + multi.values.flatten
+      additions << photo if photo
+
+      end_index = kept.rindex { |line| line.match?(/\AEND:VCARD/i) } || kept.size
+      kept.insert(end_index, *additions)
+      kept.join("\r\n") + "\r\n"
+    end
+
+    def self.same_form_value?(name, form_line, existing_line)
+      form = form_line.match(CONTENT_LINE)
+      stored = existing_line.match(CONTENT_LINE)
+      return false unless form && stored
+      return false unless comparable_value(name, form) == comparable_value(name, stored)
+      return true unless MERGE_TYPED.include?(name)
+
+      stored_type = stored[3][/TYPE=([^;:,]+)/i, 1]
+      form_type = form[3][/TYPE=([^;:,]+)/i, 1]
+      stored_type.nil? || form_type.nil? || stored_type.casecmp?(form_type)
+    end
+
+    def self.comparable_value(name, match)
+      raw = match[4]
+      raw = decode_qp(raw) if match[3].match?(/QUOTED-PRINTABLE/i)
+      if name == "ADR"
+        split_structured(raw)[2..6].to_a.map { |part| part.to_s.strip }
+      else
+        unescape_text(raw).strip
+      end
     end
 
     def self.update_members(vcard_data, uids)
@@ -275,10 +365,28 @@ module Vcard
 
     private
 
-    PROP_RE = ->(prop) { /^(?:(item\d+)\.)?#{Regexp.escape(prop)}(?:;[^:]*)?:/i }
+    PROP_RE = Hash.new { |cache, prop| cache[prop] = /^(?:(item\d+)\.)?#{Regexp.escape(prop)}(?:;[^:]*)?:/i }
 
+    QUOTED_PRINTABLE_LINE = /\A[^:]*;(?:ENCODING=)?QUOTED-PRINTABLE/i
+
+    # Joins folded lines (RFC 6350 §3.2) and quoted-printable soft line breaks.
+    # A trailing "=" is a soft break ONLY on a quoted-printable line: base64
+    # PHOTO data ends in "=" padding, and treating that as a continuation glued
+    # the next property onto the photo and lost it.
     def self.unfold(text)
-      text.gsub(/=\r?\n/, "").gsub(/\r?\n[ \t]/, "")
+      logical = []
+      soft_break = false
+      text.gsub(/\r?\n[ \t]/, "").each_line do |raw|
+        line = raw.chomp
+        if soft_break
+          logical.last << line
+        else
+          logical << line.dup
+        end
+        soft_break = line.end_with?("=") && logical.last.match?(QUOTED_PRINTABLE_LINE)
+        logical.last.chomp!("=") if soft_break
+      end
+      logical.join("\n")
     end
 
     def self.decode_qp(value)
@@ -296,7 +404,7 @@ module Vcard
     end
 
     def self.extract_value(lines, property, unescape: true)
-      re = PROP_RE.call(property)
+      re = PROP_RE[property]
       lines.each do |line|
         if line.match?(re)
           value = line.sub(re, "").strip
@@ -310,7 +418,7 @@ module Vcard
     end
 
     def self.extract_typed_values(lines, property, group_labels = {}, unescape: true)
-      re = PROP_RE.call(property)
+      re = PROP_RE[property]
       results = []
       lines.each do |line|
         next unless (m = line.match(re))
@@ -353,7 +461,7 @@ module Vcard
     end
 
     def self.extract_photo(lines)
-      re = PROP_RE.call("PHOTO")
+      re = PROP_RE["PHOTO"]
       photo_line = lines.find { |l| l.match?(re) }
       return [nil, nil] unless photo_line
 
@@ -364,7 +472,7 @@ module Vcard
     end
 
     def self.extract_categories(lines)
-      re = PROP_RE.call("CATEGORIES")
+      re = PROP_RE["CATEGORIES"]
       all_categories = []
       lines.each do |line|
         next unless line.match?(re)
@@ -376,8 +484,8 @@ module Vcard
     end
 
     def self.extract_kind(lines)
-      re_kind = PROP_RE.call("KIND")
-      re_apple = PROP_RE.call("X-ADDRESSBOOKSERVER-KIND")
+      re_kind = PROP_RE["KIND"]
+      re_apple = PROP_RE["X-ADDRESSBOOKSERVER-KIND"]
       lines.each do |line|
         if line.match?(re_kind)
           return line.sub(re_kind, "").strip.downcase
@@ -390,8 +498,8 @@ module Vcard
     end
 
     def self.extract_member_uids(lines)
-      re_member = PROP_RE.call("MEMBER")
-      re_apple = PROP_RE.call("X-ADDRESSBOOKSERVER-MEMBER")
+      re_member = PROP_RE["MEMBER"]
+      re_apple = PROP_RE["X-ADDRESSBOOKSERVER-MEMBER"]
       uids = []
       lines.each do |line|
         if line.match?(re_member)

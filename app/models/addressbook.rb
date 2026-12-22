@@ -1,5 +1,8 @@
 class Addressbook < ApplicationRecord
   CALL_SCREENING_POLICIES = %w[screen allow block].freeze
+  # MKCOL lets a DAV client create books; cap them so one client cannot grow
+  # the per-request authentication work or the account without bound.
+  MAX_PER_USER = 20
 
   belongs_to :user
   has_many :contacts, dependent: :destroy
@@ -17,9 +20,22 @@ class Addressbook < ApplicationRecord
 
   before_create :set_initial_dav_password
 
+  # Books created over MKCOL inherit the digest of the book the client was
+  # signed in with. Rotating one of them must rotate all of them, or the old
+  # password keeps working through a sibling.
   def regenerate_dav_password!
     plaintext = SecureRandom.urlsafe_base64(18)
-    update!(dav_password_digest: BCrypt::Password.create(plaintext))
+    new_digest = BCrypt::Password.create(plaintext).to_s
+    old_digest = dav_password_digest
+
+    transaction do
+      if old_digest.present?
+        self.class.where(user_id: user_id, dav_password_digest: old_digest)
+            .where.not(id: id)
+            .update_all(dav_password_digest: new_digest, updated_at: Time.current)
+      end
+      update!(dav_password_digest: new_digest)
+    end
     plaintext
   end
 

@@ -3,6 +3,7 @@ class ContactsController < ApplicationController
   before_action :set_addressbook, except: [:index]
   before_action :set_contact, only: [:show, :edit, :update, :destroy, :export]
   before_action :require_writable_addressbook, only: [:new, :create, :edit, :update, :destroy]
+  helper_method :contact_route_params, :writable_addressbook?
 
   def index
     owned_addressbooks = current_user.addressbooks
@@ -26,7 +27,10 @@ class ContactsController < ApplicationController
     scope = Contact.individuals.non_bootstrap.where(addressbook_id: addressbook_ids).display_order.order(id: :asc)
 
     # Group filtering
-    @groups = ContactGroup.where(addressbook_id: addressbook_ids).ordered
+    @groups = ContactGroup.where(addressbook_id: addressbook_ids).ordered.to_a
+    @group_counts = ContactGroupMembership.joins(:contact)
+      .where(contact_group_id: @groups.map(&:id), contacts: { kind: "individual" })
+      .group(:contact_group_id).count
     @selected_group_id = params[:group_id]&.to_i
     if @selected_group_id && @selected_group_id > 0
       scope = scope.joins(:contact_group_memberships)
@@ -42,7 +46,7 @@ class ContactsController < ApplicationController
     end.uniq
 
     @contact_count = scope.count
-    @pagy, contacts = pagy(scope)
+    @pagy, contacts = pagy(scope, count: @contact_count)
 
     ab_lookup = addressbooks_to_show.index_by(&:id)
     @parsed_contacts = contacts.map do |c|
@@ -67,14 +71,10 @@ class ContactsController < ApplicationController
   end
 
   def create
-    vcard_data = if params[:raw_vcard].present?
-      params[:raw_vcard]
-    else
-      Vcard::Parser.generate(contact_form_params)
-    end
+    raw = raw_vcard_param
+    vcard_data = raw ? with_uid(raw) : Vcard::Parser.generate(contact_form_params)
 
-    # Inject CATEGORIES from group_ids if provided (and not raw vCard)
-    if params[:raw_vcard].blank? && params[:group_ids].present?
+    if raw.nil? && params[:group_ids].present?
       group_names = @addressbook.contact_groups.where(id: params[:group_ids]).pluck(:name)
       vcard_data = Vcard::Parser.update_categories(vcard_data, group_names) if group_names.any?
     end
@@ -83,18 +83,21 @@ class ContactsController < ApplicationController
     new_attrs[:call_screening_policy] = screening_policy_param if owner_of_addressbook?
     @contact = @addressbook.contacts.new(new_attrs)
 
-    if @contact.save
+    if (problem = unusable_card_reason(raw, require_identity: true))
+      @contact.errors.add(:base, problem)
+    elsif save_contact(@contact)
       @addressbook.record_sync_change!(uri: @contact.uri, change_type: "created")
-      redirect_to addressbook_contact_path(@addressbook.uri, @contact.uri), notice: "Contact created."
-    else
-      @groups = @addressbook.contact_groups.ordered
-      render :new, status: :unprocessable_entity
+      return redirect_to contact_page(@contact), notice: "Contact created."
     end
+
+    @display = Vcard::Parser.parse(vcard_data)
+    @groups = @addressbook.contact_groups.ordered
+    render :new, status: :unprocessable_entity
   end
 
   def edit
     if @contact.encrypted?
-      return redirect_to addressbook_contact_path(@addressbook.uri, @contact.uri),
+      return redirect_to contact_page(@contact),
                          alert: "Encrypted contacts can only be edited from the encrypting client."
     end
     @display = Vcard::Parser.parse(@contact.vcard_data)
@@ -102,32 +105,40 @@ class ContactsController < ApplicationController
   end
 
   def update
-    vcard_data = if params[:raw_vcard].present?
-      params[:raw_vcard]
-    else
-      Vcard::Parser.generate(contact_form_params.merge(uid: @contact.uid))
+    # A web save would replace the ciphertext with plaintext while the row
+    # stays flagged encrypted — the original would be lost for every device.
+    if @contact.encrypted?
+      return redirect_to contact_page(@contact),
+                         alert: "Encrypted contacts can only be edited from the encrypting client."
     end
 
-    # Inject CATEGORIES from group_ids if provided (and not raw vCard)
-    if params[:raw_vcard].blank? && params[:group_ids].present?
+    raw = raw_vcard_param
+    form = contact_form_params.to_h
+    # A request that carries no contact field at all (e.g. only the screening
+    # policy) must leave the card as it is rather than blank its name.
+    vcard_data = raw || (form.empty? ? @contact.vcard_data : Vcard::Parser.merge_form(@contact.vcard_data, form))
+
+    if raw.nil? && params[:group_ids].present?
       group_names = @addressbook.contact_groups.where(id: params[:group_ids]).pluck(:name)
-      vcard_data = Vcard::Parser.update_categories(vcard_data, group_names) if group_names.any?
-    elsif params[:raw_vcard].blank? && params.key?(:group_ids)
+      vcard_data = Vcard::Parser.update_categories(vcard_data, group_names)
+    elsif raw.nil? && params.key?(:group_ids)
       # group_ids present but empty — clear categories
       vcard_data = Vcard::Parser.update_categories(vcard_data, [])
     end
 
-    update_attrs = { vcard_data: vcard_data }
-    update_attrs[:call_screening_policy] = screening_policy_param if owner_of_addressbook?
+    @contact.assign_attributes(vcard_data: vcard_data)
+    @contact.call_screening_policy = screening_policy_param if owner_of_addressbook?
 
-    if @contact.update(update_attrs)
+    if (problem = unusable_card_reason(raw, require_identity: false))
+      @contact.errors.add(:base, problem)
+    elsif save_contact(@contact)
       @addressbook.record_sync_change!(uri: @contact.uri, change_type: "modified")
-      redirect_to addressbook_contact_path(@addressbook.uri, @contact.uri), notice: "Contact updated."
-    else
-      @display = Vcard::Parser.parse(@contact.vcard_data)
-      @groups = @addressbook.contact_groups.ordered
-      render :edit, status: :unprocessable_entity
+      return redirect_to contact_page(@contact), notice: "Contact updated."
     end
+
+    @display = Vcard::Parser.parse(vcard_data)
+    @groups = @addressbook.contact_groups.ordered
+    render :edit, status: :unprocessable_entity
   end
 
   def destroy
@@ -152,7 +163,7 @@ class ContactsController < ApplicationController
     when "json"
       send_data Contacts::Exporter.to_json([ @contact ]), filename: "#{@contact.uri.sub('.vcf', '')}.json", type: "application/json"
     else
-      redirect_to addressbook_contact_path(@addressbook.uri, @contact.uri), alert: "Unknown export format."
+      redirect_to contact_page(@contact), alert: "Unknown export format."
     end
   end
 
@@ -173,10 +184,73 @@ class ContactsController < ApplicationController
     match&.first
   end
 
+  # Every user owns a "default" book, so the uri alone cannot name a book that
+  # was shared with them. Links to a book the user does not own carry its id in
+  # ?ab=; it is honoured only for books the user owns or has an accepted share of.
   def set_addressbook
-    @addressbook = current_user.addressbooks.find_by(uri: params[:addressbook_uri])
-    @addressbook ||= current_user.shared_addressbooks.find_by(uri: params[:addressbook_uri])
+    uri = params[:addressbook_uri]
+    @addressbook = if params[:ab].present?
+      id = params[:ab].to_i
+      current_user.addressbooks.find_by(id: id, uri: uri) ||
+        current_user.shared_addressbooks.find_by(id: id, uri: uri)
+    else
+      current_user.addressbooks.find_by(uri: uri) || current_user.shared_addressbooks.find_by(uri: uri)
+    end
     raise ActiveRecord::RecordNotFound, "Addressbook not found" unless @addressbook
+  end
+
+  def contact_route_params(addressbook)
+    addressbook.user_id == current_user&.id ? {} : { ab: addressbook.id }
+  end
+
+  def contact_page(contact)
+    addressbook_contact_path(@addressbook.uri, contact.uri, **contact_route_params(@addressbook))
+  end
+
+  def writable_addressbook?(addressbook)
+    return true if addressbook.user_id == current_user&.id
+
+    current_user.accepted_addressbook_shares.find_by(addressbook_id: addressbook.id)&.writable? || false
+  end
+
+  # The edit form always posts the collapsed "raw vCard" textarea pre-filled
+  # with the stored card. Unless the user actually changed it, it must not win
+  # over the fields they edited.
+  def raw_vcard_param
+    raw = params[:raw_vcard].to_s
+    return nil if raw.strip.empty?
+    return nil if @contact&.persisted? && same_card_text?(raw, @contact.vcard_data)
+
+    raw
+  end
+
+  def same_card_text?(left, right)
+    left.to_s.gsub(/\r\n?/, "\n").strip == right.to_s.gsub(/\r\n?/, "\n").strip
+  end
+
+  # A pasted card without a UID is valid input from most exporters.
+  def with_uid(raw)
+    return raw if raw.match?(/^UID(?:;[^:]*)?:\S/i)
+
+    raw.sub(/^(VERSION:[^\r\n]*\r?\n)/i) { "#{$1}UID:#{SecureRandom.uuid}\r\n" }
+  end
+
+  def unusable_card_reason(raw, require_identity:)
+    if raw
+      "Raw vCard must start with BEGIN:VCARD" unless raw.strip.match?(/\ABEGIN:VCARD/i)
+    elsif require_identity &&
+          contact_form_params.to_h.slice("full_name", "first_name", "last_name", "organization").values.all?(&:blank?) &&
+          Array(params[:emails]).all?(&:blank?) && Array(params[:phones]).all?(&:blank?)
+      "Enter at least a name, an organization, an email or a phone number"
+    end
+  end
+
+  # A raw card can carry a UID another contact in this book already uses.
+  def save_contact(contact)
+    contact.save
+  rescue ActiveRecord::RecordNotUnique
+    contact.errors.add(:base, "Another contact in this address book already uses this UID")
+    false
   end
 
   def set_contact

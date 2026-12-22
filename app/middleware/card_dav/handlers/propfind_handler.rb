@@ -111,7 +111,7 @@ module CardDav
         when :addressbook
           addressbook = resource
           owner = addressbook.user
-          addressbook.contacts.each do |contact|
+          contacts_for_props(addressbook.contacts, props).each do |contact|
             href = "/dav/#{owner.username}/contacts/#{addressbook.uri}/#{encode_uri_segment(contact.uri)}"
             ms.add_response(href: href) do |resp|
               resolve_props(resp, props, :contact, contact, context)

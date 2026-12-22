@@ -1,9 +1,11 @@
+<% content_for :title, @addressbook.displayname %>
+<% content_for :head do %><meta name="robots" content="noindex,nofollow"><% end %>
 <div class="container">
   <div class="page-header">
     <h1><%= @addressbook.displayname %></h1>
   </div>
   <p style="color: var(--muted); margin-bottom: 1.5rem;">
-    Shared by <strong><%= @addressbook.user.username %></strong> &mdash; <%= @contacts.size %> contacts
+    Shared by <strong><%= @addressbook.user.username %></strong> &mdash; <%= pluralize(@total, "contact") %>
   </p>
 
   <div class="card">
@@ -30,6 +32,22 @@
           </li>
         <% end %>
       </ul>
+
+      <% if @pagy.pages > 1 %>
+        <div class="pagination">
+          <% if @pagy.previous %>
+            <a href="<%= public_share_path(params[:token], page: @pagy.previous) %>" class="btn btn-sm">&laquo; Prev</a>
+          <% else %>
+            <span class="btn btn-sm disabled">&laquo; Prev</span>
+          <% end %>
+          <span class="pagination-info">Page <%= @pagy.page %> of <%= @pagy.pages %></span>
+          <% if @pagy.next %>
+            <a href="<%= public_share_path(params[:token], page: @pagy.next) %>" class="btn btn-sm">Next &raquo;</a>
+          <% else %>
+            <span class="btn btn-sm disabled">Next &raquo;</span>
+          <% end %>
+        </div>
+      <% end %>
     <% end %>
   </div>
 </div>

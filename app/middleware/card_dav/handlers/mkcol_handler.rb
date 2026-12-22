@@ -19,6 +19,10 @@ module CardDav
           return text_response(409, "Addressbook already exists")
         end
 
+        if context.user.addressbooks.count >= Addressbook::MAX_PER_USER
+          return text_response(507, "Address book limit reached")
+        end
+
         displayname = uri.capitalize
         description = nil
 

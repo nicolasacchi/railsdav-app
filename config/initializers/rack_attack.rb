@@ -1,13 +1,39 @@
+# Counters live in process memory: the app runs a single Puma process, and the
+# default store (Rails.cache, i.e. Solid Cache) costs two SQLite write
+# transactions per request. The test env keeps its null store so examples do not
+# throttle each other; rate-limit specs install their own store.
+Rack::Attack.cache.store = ActiveSupport::Cache::MemoryStore.new unless Rails.env.test?
+
+# "/login/", "//login" and "/login.json" all reach the same action. Compare the
+# path the router will see, so a trailing slash or a format suffix cannot dodge
+# a throttle.
+normalized_path = lambda do |req|
+  ActionDispatch::Journey::Router::Utils.normalize_path(req.path).sub(%r{\.[^/.]+\z}, "")
+end
+
 Rack::Attack.throttle("login attempts per ip", limit: 20, period: 1.hour) do |req|
-  req.ip if req.path == "/login" && req.post?
+  req.ip if req.post? && normalized_path.call(req) == "/login"
 end
 
 Rack::Attack.throttle("password resets per ip", limit: 5, period: 1.hour) do |req|
-  req.ip if req.path == "/password/forgot" && req.post?
+  req.ip if req.post? && normalized_path.call(req) == "/password/forgot"
 end
 
-Rack::Attack.throttle("dav auth per ip", limit: 20, period: 15.minutes) do |req|
-  req.ip if req.path.start_with?("/dav/") && req.env["HTTP_AUTHORIZATION"].present?
+Rack::Attack.throttle("registrations per ip", limit: 10, period: 1.hour) do |req|
+  req.ip if req.post? && normalized_path.call(req) == "/register"
+end
+
+# CardDAV clients send Basic auth on every request, so authenticated traffic
+# cannot be throttled as if each request were a login attempt. Wrong credentials
+# are counted in CardDav::Middleware and ban the address here.
+Rack::Attack.blocklist("dav auth failures per ip") do |req|
+  req.path.start_with?("/dav/") && Rack::Attack::Fail2Ban.banned?("dav-auth:#{req.ip}")
+end
+
+# Ceiling for a syncing or bulk-uploading client; well above what one device
+# needs, low enough to stop a runaway loop.
+Rack::Attack.throttle("dav requests per ip", limit: 1200, period: 1.minute) do |req|
+  req.ip if req.path.start_with?("/dav/")
 end
 
 Rack::Attack.throttle("contact lookup api per ip", limit: 60, period: 1.minute) do |req|
@@ -23,7 +49,7 @@ Rack::Attack.throttle("call events api per ip", limit: 120, period: 1.minute) do
 end
 
 Rack::Attack.throttle("requests per ip", limit: 300, period: 1.minute) do |req|
-  req.ip
+  req.ip unless req.path.start_with?("/dav/")
 end
 
 Rack::Attack.throttled_responder = lambda do |request|
@@ -33,5 +59,14 @@ Rack::Attack.throttled_responder = lambda do |request|
     "Content-Type" => "text/plain",
     "Content-Length" => body.bytesize.to_s,
     "Retry-After" => retry_after.to_s
+  }, [body]]
+end
+
+Rack::Attack.blocklisted_responder = lambda do |_request|
+  body = "Too many failed sign-in attempts. Try again later.\n"
+  [429, {
+    "Content-Type" => "text/plain",
+    "Content-Length" => body.bytesize.to_s,
+    "Retry-After" => 15.minutes.to_i.to_s
   }, [body]]
 end

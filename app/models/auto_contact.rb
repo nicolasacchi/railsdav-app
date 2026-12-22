@@ -2,9 +2,6 @@ class AutoContact < ApplicationRecord
   KINDS = %w[caller family].freeze
   ENRICHMENT_STATUSES = %w[none pending found not_found failed skipped].freeze
 
-  # A CATEGORIES property together with its folded continuation lines.
-  FOLDED_CATEGORIES = /^((?:item\d+\.)?CATEGORIES(?:;[^:\r\n]*)?:[^\r\n]*)((?:\r?\n[ \t][^\r\n]*)+)/i
-
   belongs_to :contact
   belongs_to :source_user, class_name: "User", optional: true
 
@@ -74,15 +71,6 @@ class AutoContact < ApplicationRecord
     kept = categories.reject { |category| category.casecmp?(group_name) }
     return if kept.size == categories.size
 
-    # update_categories drops physical lines only; unfolding first keeps the
-    # continuation of a folded CATEGORIES line from gluing onto the property above it.
-    unfolded = record.vcard_data.gsub(FOLDED_CATEGORIES) { $1 + $2.gsub(/\r?\n[ \t]/, "") }
-    record.vcard_data = Vcard::Parser.update_categories(unfolded, kept.map { |category| escape_category(category) })
-  end
-
-  # update_categories escapes commas only; the parsed values still need the rest
-  # of the TEXT escaping (backslash, semicolon, newline) to survive the rewrite.
-  def escape_category(value)
-    Vcard::Parser.escape_text(value).gsub("\\,", ",")
+    record.vcard_data = Vcard::Parser.update_categories(record.vcard_data, kept)
   end
 end

@@ -1305,3 +1305,20 @@ pre.raw-vcard {
   .contacts-toolbar { flex-direction: column; }
   .contacts-toolbar select { min-width: auto; }
 }
+
+/* Contact form (shared by new and edit) */
+.form-label { display: block; font-weight: 600; margin-bottom: 0.3rem; font-size: 0.9rem; }
+.form-group > input + input { margin-top: 0.35rem; }
+.form-group input[type="checkbox"] { width: auto; }
+.form-fieldset { border: 1px solid var(--border); padding: 0.75rem; margin-bottom: 0.5rem; border-radius: 6px; }
+.form-fieldset legend { font-size: 0.8rem; color: var(--muted); padding: 0 0.35rem; }
+.form-fieldset-plain { border: 0; padding: 0; min-width: 0; }
+.form-pair { display: flex; gap: 0.5rem; margin-bottom: 0.25rem; }
+.form-pair input:first-child { flex: 0 0 30%; min-width: 0; }
+.form-pair input:last-child { flex: 1; min-width: 0; }
+.form-hint { display: block; margin-top: 0.25rem; }
+.raw-vcard { margin: 1rem 0; }
+.raw-vcard .form-group { margin-top: 0.5rem; }
+.back-link { margin: 0.75rem 0; font-size: 0.9rem; }
+.field_with_errors { display: contents; }
+.field_with_errors input { border-color: var(--danger); }

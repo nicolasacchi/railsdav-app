@@ -1,27 +1,27 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
-    <title><%= content_for(:title) || "Contacts" %></title>
+    <title><%= [content_for(:title), Railsdav.site_name].compact_blank.join(" · ") %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="application-name" content="Contacts">
+    <meta name="application-name" content="<%= Railsdav.site_name %>">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     <%= yield :head %>
     <link rel="icon" href="/icon.png" type="image/png">
-    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= stylesheet_link_tag :app %>
   </head>
 
-  <body class="<%= 'public-page' unless current_user %>">
+  <body>
     <nav class="navbar">
       <div class="container navbar-inner">
-        <a href="<%= root_path %>" class="brand"><img src="/icon.svg" alt="" width="24" height="24" class="brand-logo">Contacts</a>
-        <button class="nav-toggle" aria-label="Menu" data-nav-toggle>
-          <span></span><span></span><span></span>
-        </button>
+        <a href="<%= root_path %>" class="brand"><img src="/icon.svg" alt="" width="24" height="24" class="brand-logo"><%= Railsdav.site_name %></a>
         <% if current_user %>
+          <button class="nav-toggle" aria-label="Menu" aria-expanded="false" data-nav-toggle>
+            <span></span><span></span><span></span>
+          </button>
           <div class="nav-links">
             <%= link_to "Contacts", all_contacts_path, class: "nav-link" %>
-            <%= link_to "Addressbooks", addressbooks_path, class: "nav-link" %>
+            <%= link_to "Address books", addressbooks_path, class: "nav-link" %>
             <%= link_to "Callers", auto_contacts_path, class: "nav-link" %>
             <% pending_invitations = current_user.family_memberships.pending.count %>
             <%= link_to family_path, class: "nav-link" do %>Family<% if pending_invitations > 0 %> <span class="nav-count" title="<%= pluralize(pending_invitations, "pending invitation") %>"><%= pending_invitations %></span><% end %><% end %>
@@ -29,7 +29,7 @@
               <%= link_to "Admin", admin_root_path, class: "nav-link" %>
             <% end %>
           </div>
-          <span class="nav-user"><%= current_user.username %></span>
+          <%= link_to current_user.username, edit_profile_path, class: "nav-user nav-link", title: "Profile and settings" %>
           <%= button_to "Logout", logout_path, method: :delete, class: "btn btn-sm" %>
         <% else %>
           <div class="nav-actions">
@@ -43,12 +43,12 @@
     <main>
       <% if flash[:notice] %>
         <div class="container">
-          <div class="flash flash-notice"><%= flash[:notice] %></div>
+          <div class="flash flash-notice" role="status"><%= flash[:notice] %></div>
         </div>
       <% end %>
       <% if flash[:alert] %>
         <div class="container">
-          <div class="flash flash-alert"><%= flash[:alert] %></div>
+          <div class="flash flash-alert" role="alert"><%= flash[:alert] %></div>
         </div>
       <% end %>
 
@@ -68,9 +68,23 @@
       </footer>
     <% end %>
     <%= javascript_tag nonce: true do %>
+      // Turbo is not loaded in this app, so data-turbo-confirm / data-confirm
+      // need this handler to mean anything: without it every destructive
+      // button acted on a single click.
+      document.addEventListener("submit", function(e) {
+        var form = e.target;
+        var submitter = e.submitter;
+        var message = (submitter && (submitter.getAttribute("data-turbo-confirm") || submitter.getAttribute("data-confirm"))) ||
+                      form.getAttribute("data-turbo-confirm") || form.getAttribute("data-confirm");
+        if (message && !window.confirm(message)) e.preventDefault();
+      });
       document.addEventListener("click", function(e) {
         var toggle = e.target.closest("[data-nav-toggle]");
-        if (toggle) { toggle.closest(".navbar-inner").classList.toggle("nav-open"); return; }
+        if (toggle) {
+          var open = toggle.closest(".navbar-inner").classList.toggle("nav-open");
+          toggle.setAttribute("aria-expanded", open ? "true" : "false");
+          return;
+        }
         if (e.target.hasAttribute("data-select-on-click")) { e.target.select(); return; }
         var btn = e.target.closest(".copy-btn");
         if (!btn) return;

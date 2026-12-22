@@ -1,4 +1,6 @@
+<% content_for :title, @display&.full_name.presence || "Contact" %>
 <div class="container">
+<p class="back-link"><%= link_to "← All contacts", all_contacts_path %></p>
 <turbo-frame id="contact-detail">
   <%= render "contacts/detail", contact: @contact, display: @display, addressbook: @addressbook %>
 </turbo-frame>

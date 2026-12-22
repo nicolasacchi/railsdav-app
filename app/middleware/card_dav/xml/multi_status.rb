@@ -1,6 +1,14 @@
 module CardDav
   module Xml
     class MultiStatus
+      # Element names come straight from the client's <prop> request. They must
+      # never be dispatched as methods: `xml["d"].send("sleep")` runs
+      # Kernel#sleep, `send("exit")` ends the process. Calling the builder's
+      # element factory directly creates a tag and nothing else.
+      def self.element(xml, prefix, name, *args, &block)
+        xml[prefix].__send__(:method_missing, name, *args, &block)
+      end
+
       def initialize
         @responses = []
         @sync_token = nil
@@ -24,9 +32,7 @@ module CardDav
             "xmlns:cs" => CALSERVER_NS
           ) do
             @responses.each { |r| r.build(xml) }
-            if @sync_token
-              xml["d"].send("sync-token", @sync_token)
-            end
+            MultiStatus.element(xml, "d", "sync-token", @sync_token) if @sync_token
           end
         end
         builder.to_xml
@@ -81,19 +87,16 @@ module CardDav
         def render_prop(xml, prop)
           prefix = prefix_for(prop[:namespace])
           if prop[:block]
-            xml[prefix].send(prop[:name]) do
-              prop[:block].call(xml)
-            end
+            MultiStatus.element(xml, prefix, prop[:name]) { prop[:block].call(xml) }
           elsif prop[:value]
-            xml[prefix].send(prop[:name], prop[:value])
+            MultiStatus.element(xml, prefix, prop[:name], prop[:value])
           else
-            xml[prefix].send(prop[:name])
+            MultiStatus.element(xml, prefix, prop[:name])
           end
         end
 
         def render_prop_empty(xml, prop)
-          prefix = prefix_for(prop[:namespace])
-          xml[prefix].send(prop[:name])
+          MultiStatus.element(xml, prefix_for(prop[:namespace]), prop[:name])
         end
 
         def prefix_for(namespace)

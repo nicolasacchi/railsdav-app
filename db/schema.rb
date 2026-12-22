@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_17_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
   create_table "addressbook_shares", force: :cascade do |t|
     t.integer "addressbook_id", null: false
     t.datetime "created_at", null: false
@@ -40,12 +40,37 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_000001) do
     t.string "displayname", default: "Contacts", null: false
     t.boolean "encryption_enabled", default: false, null: false
     t.string "encryption_version"
+    t.boolean "family_sharing", default: true, null: false
     t.integer "sync_token", default: 0, null: false
     t.datetime "updated_at", null: false
     t.string "uri", null: false
     t.integer "user_id", null: false
     t.index ["user_id", "uri"], name: "index_addressbooks_on_user_id_and_uri", unique: true
     t.index ["user_id"], name: "index_addressbooks_on_user_id"
+  end
+
+  create_table "auto_contacts", force: :cascade do |t|
+    t.integer "call_count", default: 1, null: false
+    t.text "call_summary"
+    t.integer "contact_id", null: false
+    t.datetime "created_at", null: false
+    t.string "declared_name"
+    t.string "declared_organization"
+    t.datetime "enriched_at"
+    t.json "enrichment"
+    t.string "enrichment_status", default: "none", null: false
+    t.string "kind", null: false
+    t.datetime "last_call_at"
+    t.string "last_call_ref"
+    t.string "last_call_status"
+    t.string "phone", null: false
+    t.integer "source_contact_id"
+    t.integer "source_user_id"
+    t.datetime "updated_at", null: false
+    t.string "written_etag"
+    t.index ["contact_id"], name: "index_auto_contacts_on_contact_id", unique: true
+    t.index ["kind", "enrichment_status"], name: "index_auto_contacts_on_kind_and_enrichment_status"
+    t.index ["source_contact_id"], name: "index_auto_contacts_on_source_contact_id"
   end
 
   create_table "contact_group_memberships", force: :cascade do |t|
@@ -104,6 +129,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_000001) do
     t.index ["addressbook_id"], name: "index_contacts_on_addressbook_id"
   end
 
+  create_table "families", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.integer "owner_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["owner_id"], name: "index_families_on_owner_id"
+  end
+
+  create_table "family_memberships", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "family_id", null: false
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.index ["family_id", "user_id"], name: "index_family_memberships_on_family_id_and_user_id", unique: true
+    t.index ["family_id"], name: "index_family_memberships_on_family_id"
+    t.index ["user_id"], name: "idx_family_memberships_one_accepted_per_user", unique: true, where: "status = 'accepted'"
+    t.index ["user_id"], name: "index_family_memberships_on_user_id"
+  end
+
   create_table "spam_numbers", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "first_reported_at", null: false
@@ -132,8 +177,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_000001) do
   create_table "users", force: :cascade do |t|
     t.boolean "admin", default: false, null: false
     t.string "api_token_digest"
+    t.boolean "auto_capture_callers", default: true, null: false
     t.datetime "created_at", null: false
     t.string "email"
+    t.boolean "online_enrichment", default: true, null: false
     t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.string "username", null: false
@@ -145,11 +192,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_17_000001) do
   add_foreign_key "addressbook_shares", "addressbooks"
   add_foreign_key "addressbook_shares", "users"
   add_foreign_key "addressbooks", "users"
+  add_foreign_key "auto_contacts", "contacts", on_delete: :cascade
   add_foreign_key "contact_group_memberships", "contact_groups"
   add_foreign_key "contact_group_memberships", "contacts"
   add_foreign_key "contact_groups", "addressbooks"
   add_foreign_key "contact_groups", "contacts", column: "group_contact_id"
   add_foreign_key "contact_phone_numbers", "contacts", on_delete: :cascade
   add_foreign_key "contacts", "addressbooks"
+  add_foreign_key "families", "users", column: "owner_id"
+  add_foreign_key "family_memberships", "families"
+  add_foreign_key "family_memberships", "users"
   add_foreign_key "sync_changes", "addressbooks"
 end

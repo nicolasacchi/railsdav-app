@@ -97,6 +97,6 @@ class AddressbooksController < ApplicationController
   end
 
   def addressbook_params
-    params.require(:addressbook).permit(:uri, :displayname, :description, :call_screening_policy)
+    params.require(:addressbook).permit(:uri, :displayname, :description, :call_screening_policy, :family_sharing)
   end
 end

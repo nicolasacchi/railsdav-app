@@ -112,6 +112,91 @@ RSpec.describe User, type: :model do
     end
   end
 
+  describe "family" do
+    let(:owner) { create(:user) }
+    let(:member) { create(:user) }
+    let(:family) { Family.create_for!(owner: owner, name: "Rossi") }
+
+    it "lists the other accepted members on both sides once an invitation is accepted" do
+      family.invite!(member).accept!
+
+      expect(owner.family_member_ids).to eq([member.id])
+      expect(member.family_member_ids).to eq([owner.id])
+      expect(member.family).to eq(family)
+    end
+
+    it "keeps a pending invitee out of everyone's family members" do
+      accepted = create(:user)
+      family.invite!(accepted).accept!
+      family.invite!(member)
+
+      expect(owner.family_member_ids).to eq([accepted.id])
+      expect(accepted.family_member_ids).to eq([owner.id])
+      expect(member.family_member_ids).to eq([])
+      expect(member.family).to be_nil
+    end
+
+    it "has no family members without a family or alone in one" do
+      expect(member.family_member_ids).to eq([])
+      expect(family.owner.family_member_ids).to eq([])
+    end
+
+    it "never lists members of a different family" do
+      family.invite!(member).accept!
+      stranger = create(:user)
+      other_family = Family.create_for!(owner: stranger, name: "Bianchi")
+      other_family.invite!(create(:user)).accept!
+      other_family.invite!(member)
+
+      expect(member.family_member_ids).to eq([owner.id])
+      expect(stranger.family_member_ids).not_to include(member.id, owner.id)
+    end
+
+    it "offers an invitation for review until it is accepted" do
+      invitation = family.invite!(member)
+
+      expect(member.pending_family_invitations).to contain_exactly(invitation)
+      expect(owner.pending_family_invitations).to be_empty
+
+      invitation.accept!
+
+      expect(member.pending_family_invitations).to be_empty
+    end
+
+    it "takes the family and all its memberships down with its owner" do
+      invitee = create(:user)
+      family.invite!(member).accept!
+      family.invite!(invitee)
+
+      expect { owner.destroy! }
+        .to change(Family, :count).by(-1)
+        .and change(FamilyMembership, :count).by(-3)
+
+      expect(User.where(id: [member.id, invitee.id]).count).to eq(2)
+      expect(member.reload.family).to be_nil
+      expect(member.family_member_ids).to eq([])
+      expect(invitee.pending_family_invitations).to be_empty
+    end
+
+    it "removes only a destroyed member's own membership" do
+      other = create(:user)
+      family.invite!(member).accept!
+      family.invite!(other).accept!
+
+      expect { member.destroy! }.to change(FamilyMembership, :count).by(-1)
+
+      expect(Family.exists?(family.id)).to be true
+      expect(owner.family_member_ids).to eq([other.id])
+      expect(other.family_member_ids).to eq([owner.id])
+    end
+
+    it "withdraws a destroyed invitee's pending invitation" do
+      family.invite!(member)
+
+      expect { member.destroy! }.to change { family.memberships.count }.from(2).to(1)
+    end
+  end
+
   describe "password reset token (Rails built-in)" do
     let(:user) { create(:user) }
 

@@ -1,0 +1,268 @@
+require "rails_helper"
+
+RSpec.describe Contacts::CallerEnrichment do
+  let(:user) { create(:user) }
+  let(:book) { user.addressbooks.find_by!(uri: "default") }
+  let(:phone) { "+393331234567" }
+
+  around do |example|
+    saved = ENV.to_h.slice("OPENROUTER_API_KEY", "ENRICHMENT_ENABLED")
+    ENV["OPENROUTER_API_KEY"] = "sk-or-test"
+    ENV.delete("ENRICHMENT_ENABLED")
+    example.run
+  ensure
+    %w[OPENROUTER_API_KEY ENRICHMENT_ENABLED].each { |key| ENV[key] = saved[key] }
+  end
+
+  def capture(addressbook: book, kind: "caller", number: phone, **attrs)
+    vcard = Vcard::Parser.generate(
+      full_name: number, phones: [number],
+      note: "Captured automatically from an incoming call.",
+      categories: [Railsdav.caller_group_name]
+    )
+    contact = addressbook.contacts.create!(
+      uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard, call_screening_policy: "screen"
+    )
+    AutoContact.create!(
+      { contact: contact, kind: kind, phone: number, last_call_at: Time.current, last_call_status: "legit",
+        enrichment_status: "pending", written_etag: contact.etag }.merge(attrs)
+    )
+  end
+
+  def lookup_result(**overrides)
+    Contacts::NumberLookup::Result.new(
+      found: true,
+      name: "Studio Rossi",
+      organization: "Studio Legale Rossi",
+      category: "law firm",
+      website: "https://studiorossi.example/",
+      address: "Via Roma 1, 00100 Roma",
+      confidence: 0.9,
+      sources: ["https://studiorossi.example/contatti", "https://www.paginegialle.example/rossi"],
+      summary: "Law firm in Rome.",
+      **overrides
+    )
+  end
+
+  def stub_lookup(result)
+    allow(Contacts::NumberLookup).to receive(:call).and_return(result)
+  end
+
+  def expect_no_lookup
+    expect(Contacts::NumberLookup).not_to receive(:call)
+    expect(Net::HTTP).not_to receive(:new)
+  end
+
+  describe "a confident result" do
+    it "rewrites the contact from the lookup and keeps it an unverified caller" do
+      auto = capture(declared_name: "Mario")
+      contact = auto.contact
+      uid = contact.uid
+      etag = contact.etag
+      stub_lookup(lookup_result)
+
+      expect { described_class.call(auto) }
+        .to change { book.sync_changes.where(uri: contact.uri, change_type: "modified").count }.by(1)
+
+      expect(Contacts::NumberLookup).to have_received(:call).with(phone, hint_name: "Mario")
+
+      contact.reload
+      card = Vcard::Parser.parse(contact.vcard_data)
+      expect(card.full_name).to eq("Studio Rossi")
+      expect(card.organization).to eq("Studio Legale Rossi")
+      expect(card.urls.map { |url| url[:value] }).to eq(["https://studiorossi.example/"])
+      expect(card.phones.map { |tel| tel[:value] }).to eq([phone])
+      expect(card.categories).to eq([Railsdav.caller_group_name])
+      expect(card.note).to eq(
+        "Filled in automatically from an online lookup on #{Date.current.iso8601}. Unverified.\n" \
+        "Via Roma 1, 00100 Roma\n" \
+        "Sources:\n" \
+        "https://studiorossi.example/contatti\n" \
+        "https://www.paginegialle.example/rossi"
+      )
+      expect(contact.uid).to eq(uid)
+      expect(contact.etag).not_to eq(etag)
+      expect(contact.call_screening_policy).to eq("screen")
+      expect(contact.contact_phone_numbers.pluck(:e164)).to eq([phone])
+
+      auto.reload
+      expect(auto.enrichment_status).to eq("found")
+      expect(auto.written_etag).to eq(contact.etag)
+      expect(auto.user_modified?).to be(false)
+      expect(auto.enriched_at).to be_within(1.minute).of(Time.current)
+      expect(auto.enrichment).to include(
+        "found" => true, "name" => "Studio Rossi", "confidence" => 0.9,
+        "sources" => ["https://studiorossi.example/contatti", "https://www.paginegialle.example/rossi"],
+        "model" => Contacts::NumberLookup.model
+      )
+    end
+
+    it "names the contact after the organization when no name was found" do
+      auto = capture
+      stub_lookup(lookup_result(name: nil, website: nil, address: nil, sources: []))
+
+      described_class.call(auto)
+
+      card = Vcard::Parser.parse(auto.contact.reload.vcard_data)
+      expect(card.full_name).to eq("Studio Legale Rossi")
+      expect(card.urls).to be_empty
+      expect(card.note).to eq("Filled in automatically from an online lookup on #{Date.current.iso8601}. Unverified.")
+    end
+
+    it "cannot inject vCard properties through lookup text" do
+      auto = capture
+      stub_lookup(lookup_result(name: "Rossi;Mario,x\\", address: "Via Roma 1\r\nTEL:+3900000000\r\nEND:VCARD"))
+
+      described_class.call(auto)
+
+      contact = auto.contact.reload
+      card = Vcard::Parser.parse(contact.vcard_data)
+      expect(card.full_name).to eq("Rossi;Mario,x\\")
+      expect(card.phones.map { |tel| tel[:value] }).to eq([phone])
+      expect(contact.vcard_data.scan(/^END:VCARD/).size).to eq(1)
+      expect(contact.contact_phone_numbers.pluck(:e164)).to eq([phone])
+    end
+  end
+
+  describe "results that must not touch the contact" do
+    it "stores a low-confidence result but leaves the vCard byte-identical" do
+      auto = capture
+      before_vcard = auto.contact.vcard_data
+      stub_lookup(lookup_result(confidence: 0.3))
+
+      expect { described_class.call(auto) }.not_to change { book.sync_changes.count }
+
+      auto.reload
+      expect(auto.enrichment_status).to eq("found")
+      expect(auto.enrichment).to include("name" => "Studio Rossi", "confidence" => 0.3)
+      expect(auto.enriched_at).to be_present
+      expect(auto.contact.reload.vcard_data).to eq(before_vcard)
+    end
+
+    it "does not overwrite a contact edited since capture" do
+      auto = capture
+      contact = auto.contact
+      edited = contact.vcard_data.sub("FN:#{phone}", "FN:Dott. Bianchi")
+      contact.update!(vcard_data: edited)
+      stub_lookup(lookup_result)
+
+      expect { described_class.call(auto) }.not_to change { book.sync_changes.count }
+
+      expect(contact.reload.vcard_data).to eq(edited)
+      auto.reload
+      expect(auto.enrichment_status).to eq("found")
+      expect(auto.enrichment).to include("name" => "Studio Rossi")
+      expect(auto.user_modified?).to be(true)
+    end
+
+    it "does not overwrite a contact edited while the lookup was running" do
+      auto = capture
+      edited = auto.contact.vcard_data.sub("FN:#{phone}", "FN:Dott. Bianchi")
+      allow(Contacts::NumberLookup).to receive(:call) do
+        Contact.find(auto.contact_id).update!(vcard_data: edited)
+        lookup_result
+      end
+
+      described_class.call(auto)
+
+      expect(Contact.find(auto.contact_id).vcard_data).to eq(edited)
+      expect(auto.reload.enrichment_status).to eq("found")
+    end
+
+    it "records not_found and leaves the vCard untouched" do
+      auto = capture
+      before_vcard = auto.contact.vcard_data
+      stub_lookup(lookup_result(found: false, name: nil, organization: nil, confidence: 0.0, sources: []))
+
+      expect { described_class.call(auto) }.not_to change { book.sync_changes.count }
+
+      auto.reload
+      expect(auto.enrichment_status).to eq("not_found")
+      expect(auto.enriched_at).to be_present
+      expect(auto.contact.reload.vcard_data).to eq(before_vcard)
+    end
+
+    it "never changes the screening policy, even when the user relaxed it" do
+      auto = capture
+      auto.contact.update!(call_screening_policy: "allow")
+      stub_lookup(lookup_result)
+
+      described_class.call(auto)
+
+      expect(auto.contact.reload.call_screening_policy).to eq("allow")
+    end
+  end
+
+  describe "skipping" do
+    def expect_skipped(auto)
+      vcard = auto.contact.vcard_data
+      expect_no_lookup
+
+      described_class.call(auto)
+
+      auto.reload
+      expect(auto.enrichment_status).to eq("skipped")
+      expect(auto.enrichment["reason"]).to be_present
+      expect(auto.enriched_at).to be_nil
+      expect(auto.contact.reload.vcard_data).to eq(vcard)
+    end
+
+    it "skips when the owner turned online enrichment off" do
+      user.update!(online_enrichment: false)
+
+      expect_skipped(capture)
+    end
+
+    it "skips a family auto contact" do
+      expect_skipped(capture(kind: "family", enrichment_status: "none"))
+    end
+
+    it "skips when no OpenRouter key is configured" do
+      ENV.delete("OPENROUTER_API_KEY")
+
+      expect_skipped(capture)
+    end
+
+    it "skips when enrichment is switched off for the deployment" do
+      ENV["ENRICHMENT_ENABLED"] = "false"
+
+      expect_skipped(capture)
+    end
+
+    it "skips a contact in an encrypted addressbook" do
+      auto = capture
+      book.update!(encryption_enabled: true)
+
+      expect_skipped(auto)
+    end
+
+    it "skips once the daily limit is reached, counting every user's lookups" do
+      stub_const("Contacts::CallerEnrichment::DAILY_LIMIT", 2)
+      other_book = create(:user).addressbooks.find_by!(uri: "default")
+      capture(addressbook: other_book, number: "+393330000001", enrichment_status: "found", enriched_at: 1.hour.ago)
+      capture(addressbook: other_book, number: "+393330000002", enrichment_status: "not_found", enriched_at: 23.hours.ago)
+
+      expect_skipped(capture)
+    end
+
+    it "does not count lookups older than a day against the limit" do
+      stub_const("Contacts::CallerEnrichment::DAILY_LIMIT", 1)
+      capture(number: "+393330000001", enrichment_status: "found", enriched_at: 25.hours.ago)
+      auto = capture
+      stub_lookup(lookup_result)
+
+      described_class.call(auto)
+
+      expect(auto.reload.enrichment_status).to eq("found")
+    end
+  end
+
+  it "lets a lookup failure propagate and leaves the auto contact pending" do
+    auto = capture
+    allow(Contacts::NumberLookup).to receive(:call).and_raise(Contacts::NumberLookup::Error, "number lookup returned HTTP 502")
+
+    expect { described_class.call(auto) }.to raise_error(Contacts::NumberLookup::Error)
+
+    expect(auto.reload.enrichment_status).to eq("pending")
+  end
+end

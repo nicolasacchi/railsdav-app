@@ -15,5 +15,15 @@ module Railsdav
     def mailer_from
       ENV.fetch("MAILER_FROM", "noreply@example.com")
     end
+
+    # Group (vCard CATEGORIES) that auto-captured unknown callers are filed under.
+    def caller_group_name
+      ENV.fetch("AUTO_CALLER_GROUP_NAME", "Unknown callers")
+    end
+
+    # Group that contacts copied from a family member are filed under.
+    def family_group_name
+      ENV.fetch("FAMILY_GROUP_NAME", "Family")
+    end
   end
 end

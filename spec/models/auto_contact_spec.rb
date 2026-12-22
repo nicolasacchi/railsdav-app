@@ -1,0 +1,270 @@
+require "rails_helper"
+
+RSpec.describe AutoContact, type: :model do
+  let(:phone) { "+393331112222" }
+  let(:user) { create(:user) }
+  let(:book) { user.addressbooks.find_by!(uri: "default") }
+  let(:caller_group) { Railsdav.caller_group_name }
+  let(:family_group) { Railsdav.family_group_name }
+
+  def vcard(categories: [], full_name: "Mario Rossi")
+    Vcard::Parser.generate(full_name: full_name, phones: [phone], categories: categories)
+  end
+
+  def create_contact(addressbook: book, **attributes)
+    create(:contact, addressbook: addressbook, vcard_data: vcard, **attributes)
+  end
+
+  def create_auto(contact, **attributes)
+    AutoContact.create!(
+      contact: contact, kind: "caller", phone: phone,
+      last_call_at: Time.utc(2026, 12, 1, 9), last_call_status: "legit", last_call_ref: "call-1",
+      written_etag: contact.etag, **attributes
+    )
+  end
+
+  def categories_of(contact)
+    Vcard::Parser.parse(contact.reload.vcard_data).categories
+  end
+
+  describe "#record_call!" do
+    let(:auto_contact) { create_auto(create_contact) }
+
+    it "counts each distinct call once" do
+      later = Time.utc(2026, 12, 2, 18, 30)
+
+      auto_contact.record_call!(status: "voicemail", ref: "call-2", at: later)
+      auto_contact.record_call!(status: "completed", ref: "call-2", at: later + 1.minute)
+
+      auto_contact.reload
+      expect(auto_contact.call_count).to eq(2)
+      expect(auto_contact.last_call_status).to eq("voicemail")
+      expect(auto_contact.last_call_at).to eq(later)
+      expect(auto_contact.last_call_ref).to eq("call-2")
+    end
+
+    it "ignores a repeated report of the call that created it" do
+      auto_contact.record_call!(status: "completed", ref: "call-1", summary: "Repeated", declared_name: "Mario")
+
+      auto_contact.reload
+      expect(auto_contact.call_count).to eq(1)
+      expect(auto_contact.last_call_status).to eq("legit")
+      expect(auto_contact.call_summary).to be_nil
+      expect(auto_contact.declared_name).to be_nil
+    end
+
+    it "ignores a repeat reported through a stale copy of the record" do
+      stale = AutoContact.find(auto_contact.id)
+      auto_contact.record_call!(status: "legit", ref: "call-2")
+
+      stale.record_call!(status: "completed", ref: "call-2")
+
+      expect(auto_contact.reload.call_count).to eq(2)
+    end
+
+    it "always counts a call reported without a ref" do
+      auto_contact.record_call!(status: "legit")
+      auto_contact.record_call!(status: "legit")
+
+      expect(auto_contact.reload.call_count).to eq(3)
+    end
+
+    it "fills the declared name and organization only while they are blank" do
+      auto_contact.record_call!(status: "legit", ref: "call-2", declared_name: "Mario Rossi")
+      auto_contact.record_call!(status: "legit", ref: "call-3", declared_name: "Luigi Verdi",
+                                declared_organization: "Idraulica Rossi")
+      auto_contact.record_call!(status: "legit", ref: "call-4", declared_organization: "Altra Srl")
+
+      auto_contact.reload
+      expect(auto_contact.declared_name).to eq("Mario Rossi")
+      expect(auto_contact.declared_organization).to eq("Idraulica Rossi")
+    end
+
+    it "replaces the summary only when a new one is given" do
+      auto_contact.record_call!(status: "legit", ref: "call-2", summary: "Asked about the invoice")
+      auto_contact.record_call!(status: "legit", ref: "call-3")
+
+      expect(auto_contact.reload.call_summary).to eq("Asked about the invoice")
+
+      auto_contact.record_call!(status: "legit", ref: "call-4", summary: "Called back to confirm")
+
+      expect(auto_contact.reload.call_summary).to eq("Called back to confirm")
+    end
+  end
+
+  describe "#user_modified?" do
+    it "is false right after the server wrote the contact" do
+      auto_contact = create_auto(create_contact)
+
+      expect(AutoContact.find(auto_contact.id).user_modified?).to be false
+    end
+
+    it "is true once the contact's vCard has changed" do
+      contact = create_contact
+      auto_contact = create_auto(contact)
+
+      contact.update!(vcard_data: vcard(full_name: "Mario Rossi (idraulico)"))
+
+      expect(AutoContact.find(auto_contact.id).user_modified?).to be true
+    end
+
+    it "is false when the server never recorded what it wrote" do
+      contact = create_contact
+      auto_contact = create_auto(contact, written_etag: nil)
+
+      contact.update!(vcard_data: vcard(full_name: "Someone Else"))
+
+      expect(AutoContact.find(auto_contact.id).user_modified?).to be false
+    end
+  end
+
+  describe "#confirm!" do
+    context "with a caller" do
+      let(:contact) do
+        create(:contact, addressbook: book, call_screening_policy: "screen",
+                         vcard_data: vcard(categories: ["Friends", caller_group.upcase, "Work"]))
+      end
+      let!(:auto_contact) { create_auto(contact) }
+
+      it "turns it into an ordinary contact that keeps its other categories" do
+        etag = contact.etag
+
+        confirmed = auto_contact.confirm!
+
+        expect(confirmed).to eq(contact)
+        expect(confirmed.auto_contact).to be_nil
+        expect(AutoContact.exists?(auto_contact.id)).to be false
+        contact.reload
+        expect(contact.auto_contact).to be_nil
+        expect(contact.call_screening_policy).to be_nil
+        expect(contact.etag).not_to eq(etag)
+        expect(categories_of(contact)).to eq(%w[Friends Work])
+        expect(contact.contact_groups.pluck(:name)).to contain_exactly("Friends", "Work")
+        expect(Vcard::Parser.parse(contact.vcard_data).phones.map { |entry| entry[:value] }).to eq([phone])
+      end
+
+      it "announces the change to CardDAV clients" do
+        token = book.reload.sync_token
+
+        auto_contact.confirm!
+
+        change = book.sync_changes.since_token(token).sole
+        expect(change.uri).to eq(contact.uri)
+        expect(change.change_type).to eq("modified")
+        expect(book.reload.sync_token).to eq(change.sync_token)
+      end
+
+      it "lets the addressbook's policy apply again" do
+        book.update!(call_screening_policy: "allow")
+        expect(contact.reload.effective_screening_policy).to eq("screen")
+
+        auto_contact.confirm!
+
+        expect(contact.reload.effective_screening_policy).to eq("allow")
+      end
+    end
+
+    it "keeps categories containing commas, semicolons and backslashes intact" do
+      odd = ["Smith, Jones", "R&D; Ops", "Back\\slash"]
+      contact = create(:contact, addressbook: book, vcard_data: vcard(categories: [*odd, caller_group]))
+
+      create_auto(contact).confirm!
+
+      expect(categories_of(contact)).to eq(odd)
+    end
+
+    it "removes a folded CATEGORIES line without damaging the neighbouring properties" do
+      contact = create(:contact, addressbook: book, vcard_data: <<~VCARD)
+        BEGIN:VCARD
+        VERSION:3.0
+        UID:folded-categories
+        FN:Mario Rossi
+        N:Rossi;Mario;;;
+        TEL:#{phone}
+        CATEGORIES:#{caller_group},Friends,
+         Colleagues
+        END:VCARD
+      VCARD
+
+      create_auto(contact).confirm!
+
+      parsed = Vcard::Parser.parse(contact.reload.vcard_data)
+      expect(parsed.categories).to eq(%w[Friends Colleagues])
+      expect(parsed.phones.map { |entry| entry[:value] }).to eq([phone])
+    end
+
+    it "works for a contact without any CATEGORIES line" do
+      contact = create_contact(call_screening_policy: "screen")
+      original = contact.vcard_data
+      auto_contact = create_auto(contact)
+
+      expect { auto_contact.confirm! }.to change { book.sync_changes.where(change_type: "modified").count }.by(1)
+
+      contact.reload
+      expect(contact.vcard_data).to eq(original)
+      expect(contact.call_screening_policy).to be_nil
+      expect(AutoContact.exists?(auto_contact.id)).to be false
+    end
+
+    it "removes only the family group and leaves the policy alone for a family copy" do
+      contact = create(:contact, addressbook: book, call_screening_policy: "block",
+                                 vcard_data: vcard(categories: [family_group, caller_group, "Relatives"]))
+      auto_contact = create_auto(contact, kind: "family", source_user_id: create(:user).id)
+
+      auto_contact.confirm!
+
+      contact.reload
+      expect(contact.call_screening_policy).to eq("block")
+      expect(categories_of(contact)).to eq([caller_group, "Relatives"])
+      expect(contact.auto_contact).to be_nil
+    end
+
+    it "leaves the contact unconfirmed when the sync change cannot be recorded" do
+      contact = create(:contact, addressbook: book, call_screening_policy: "screen",
+                                 vcard_data: vcard(categories: [caller_group]))
+      auto_contact = create_auto(contact)
+      allow_any_instance_of(Addressbook).to receive(:record_sync_change!).and_raise("sync failed")
+
+      expect { auto_contact.confirm! }.to raise_error("sync failed")
+
+      expect(AutoContact.exists?(auto_contact.id)).to be true
+      expect(contact.reload.call_screening_policy).to eq("screen")
+      expect(categories_of(contact)).to eq([caller_group])
+    end
+  end
+
+  describe "contact removal" do
+    it "takes the auto contact row with it" do
+      contact = create_contact
+      auto_contact = create_auto(contact)
+
+      contact.destroy!
+
+      expect(AutoContact.exists?(auto_contact.id)).to be false
+    end
+  end
+
+  describe "scopes" do
+    let(:other_user) { create(:user) }
+    let(:other_book) { other_user.addressbooks.find_by!(uri: "default") }
+
+    it "for_user returns only auto contacts stored in that user's own addressbooks" do
+      mine = create_auto(create_contact)
+      second_book = create(:addressbook, user: user)
+      also_mine = create_auto(create_contact(addressbook: second_book), kind: "family")
+      theirs = create_auto(create_contact(addressbook: other_book))
+      create(:addressbook_share, addressbook: other_book, user: user)
+
+      expect(AutoContact.for_user(user)).to contain_exactly(mine, also_mine)
+      expect(AutoContact.for_user(other_user)).to contain_exactly(theirs)
+    end
+
+    it "recent lists the latest caller first" do
+      old = create_auto(create_contact, last_call_at: Time.utc(2026, 11, 1))
+      new = create_auto(create_contact, last_call_at: Time.utc(2026, 12, 20))
+      newer_same_time = create_auto(create_contact, last_call_at: Time.utc(2026, 12, 20))
+
+      expect(AutoContact.recent.to_a).to eq([newer_same_time, new, old])
+    end
+  end
+end

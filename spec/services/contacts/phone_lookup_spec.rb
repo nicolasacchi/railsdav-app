@@ -106,5 +106,134 @@ RSpec.describe Contacts::PhoneLookup do
       )
       expect(described_class.find_by_e164("+393331234567", user: user)).to be_nil
     end
+
+    it "reports an own match as via: :own with the user as owner" do
+      make_contact(addressbook: addressbook, phone: "+393331234567")
+      result = described_class.find_by_e164("+393331234567", user: user)
+      expect(result.via).to eq(:own)
+      expect(result.owner).to eq(user)
+    end
+
+    context "when the user is in a family" do
+      let(:phone) { "+393331234567" }
+      let(:member) { create(:user) }
+      let(:member_book) { member.addressbooks.find_by!(uri: "default") }
+      let(:family) { Family.create_for!(owner: member, name: "Rossi") }
+
+      before { family.invite!(user).accept! }
+
+      it "prefers the user's own contact, with its own policy, over a family member's" do
+        own = make_contact(addressbook: addressbook, phone: phone, policy: "allow", name: "Mine")
+        make_contact(addressbook: member_book, phone: phone, name: "Theirs")
+
+        result = described_class.find_by_e164(phone, user: user)
+        expect(result.contact).to eq(own)
+        expect(result.via).to eq(:own)
+        expect(result.owner).to eq(user)
+        expect(result.policy).to eq("allow")
+      end
+
+      it "identifies a number held by an accepted family member, always as screen" do
+        member_book.update!(call_screening_policy: "allow")
+        theirs = make_contact(addressbook: member_book, phone: phone, name: "Dottor Bianchi")
+
+        result = described_class.find_by_e164(phone, user: user)
+        expect(result.contact).to eq(theirs)
+        expect(result.via).to eq(:family)
+        expect(result.owner).to eq(member)
+        expect(result.policy).to eq("screen")
+      end
+
+      it "does not inherit an allow set on the member's contact itself" do
+        make_contact(addressbook: member_book, phone: phone, policy: "allow")
+        expect(described_class.find_by_e164(phone, user: user).policy).to eq("screen")
+      end
+
+      it "works in both directions between accepted members" do
+        mine = make_contact(addressbook: addressbook, phone: phone)
+        result = described_class.find_by_e164(phone, user: member)
+        expect(result.contact).to eq(mine)
+        expect(result.owner).to eq(user)
+      end
+
+      it "ignores a member's addressbook that has family sharing turned off" do
+        member_book.update!(family_sharing: false)
+        make_contact(addressbook: member_book, phone: phone)
+        expect(described_class.find_by_e164(phone, user: user)).to be_nil
+      end
+
+      it "ignores a member's encrypted addressbook" do
+        make_contact(addressbook: member_book, phone: phone)
+        member_book.update!(encryption_enabled: true)
+        expect(described_class.find_by_e164(phone, user: user)).to be_nil
+      end
+
+      it "ignores a contact the member blocks" do
+        make_contact(addressbook: member_book, phone: phone, policy: "block")
+        expect(described_class.find_by_e164(phone, user: user)).to be_nil
+      end
+
+      it "ignores a contact blocked through the member's addressbook policy" do
+        member_book.update!(call_screening_policy: "block")
+        make_contact(addressbook: member_book, phone: phone)
+        expect(described_class.find_by_e164(phone, user: user)).to be_nil
+      end
+
+      it "skips a blocked contact and picks the oldest remaining one" do
+        make_contact(addressbook: member_book, phone: phone, policy: "block", name: "Blocked")
+        second = make_contact(addressbook: member_book, phone: phone, name: "Second")
+        make_contact(addressbook: member_book, phone: phone, name: "Third")
+
+        expect(described_class.find_by_e164(phone, user: user).contact).to eq(second)
+      end
+
+      it "ignores a member's auto contacts (no transitive re-sharing)" do
+        captured = make_contact(addressbook: member_book, phone: phone)
+        AutoContact.create!(contact: captured, kind: "caller", phone: phone)
+        expect(described_class.find_by_e164(phone, user: user)).to be_nil
+      end
+
+      it "ignores group vCards" do
+        vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:group-uid\r\nKIND:group\r\nFN:Team\r\nN:Team;;;;\r\nTEL:#{phone}\r\nEND:VCARD\r\n"
+        create(:contact, addressbook: member_book, uri: "group.vcf", vcard_data: vcard)
+        expect(described_class.find_by_e164(phone, user: user)).to be_nil
+      end
+
+      it "ignores the contacts of someone invited to the family who has not accepted" do
+        invitee = create(:user)
+        family.invite!(invitee)
+        make_contact(addressbook: invitee.addressbooks.find_by!(uri: "default"), phone: phone)
+        expect(described_class.find_by_e164(phone, user: user)).to be_nil
+      end
+    end
+
+    it "finds no family match while the user's own invitation is still pending" do
+      member = create(:user)
+      Family.create_for!(owner: member, name: "Rossi").invite!(user)
+      make_contact(addressbook: member.addressbooks.find_by!(uri: "default"), phone: "+393331234567")
+
+      expect(described_class.find_by_e164("+393331234567", user: user)).to be_nil
+    end
+
+    it "finds no family match for a user outside the family that holds the number" do
+      member = create(:user)
+      Family.create_for!(owner: member, name: "Rossi").invite!(create(:user)).accept!
+      make_contact(addressbook: member.addressbooks.find_by!(uri: "default"), phone: "+393331234567")
+
+      expect(described_class.find_by_e164("+393331234567", user: user)).to be_nil
+    end
+  end
+
+  describe ".own_contacts" do
+    it "returns every own contact holding the number and none of a family member's" do
+      other_book = create(:addressbook, user: user)
+      first = make_contact(addressbook: addressbook, phone: "+393331234567")
+      second = make_contact(addressbook: other_book, phone: "+393331234567")
+      member = create(:user)
+      Family.create_for!(owner: member, name: "Rossi").invite!(user).accept!
+      make_contact(addressbook: member.addressbooks.find_by!(uri: "default"), phone: "+393331234567")
+
+      expect(described_class.own_contacts("+393331234567", user: user)).to contain_exactly(first, second)
+    end
   end
 end

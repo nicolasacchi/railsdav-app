@@ -82,15 +82,24 @@ module CardDav
     def read_body(env)
       input = env["rack.input"]
       return nil unless input
+
+      declared_length = env["CONTENT_LENGTH"].to_i
+      raise RequestBodyTooLarge if declared_length > MAX_BODY_BYTES
+
       input.rewind
-      data = input.read
+      data = input.read(MAX_BODY_BYTES + 1)
       input.rewind
-      return nil if data.empty?
+      raise RequestBodyTooLarge if data && data.bytesize > MAX_BODY_BYTES
+      return nil if data.nil? || data.empty?
       # Only force UTF-8 for plaintext vCards; leave encrypted binary as-is
       if data.encoding == Encoding::ASCII_8BIT && data.b.start_with?("BEGIN:VCARD".b)
         data.force_encoding("UTF-8")
       end
       data
     end
+
+    class RequestBodyTooLarge < StandardError; end
+
+    MAX_BODY_BYTES = 1.megabyte
   end
 end

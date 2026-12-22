@@ -17,6 +17,10 @@ rescue ActiveRecord::PendingMigrationError => e
   abort e.to_s.strip
 end
 
+# Addressbook DAV passwords call BCrypt directly (not has_secure_password), so
+# without this every factory-built addressbook pays the production cost factor.
+BCrypt::Engine.cost = BCrypt::Engine::MIN_COST
+
 RSpec.configure do |config|
   config.fixture_paths = [
     Rails.root.join('spec/fixtures')

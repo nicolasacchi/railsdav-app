@@ -1,0 +1,98 @@
+/* ========== Auto contacts (review queue + contact banner) ========== */
+
+.auto-tabs {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.auto-intro { margin-bottom: 1rem; }
+
+.auto-card { padding: 1rem 1.25rem; }
+
+.auto-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  flex-wrap: wrap;
+}
+
+.auto-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.auto-card-title .contact-name,
+.auto-facts dd,
+.auto-sources li {
+  overflow-wrap: anywhere;
+}
+
+.auto-card-title .contact-name { font-size: 1.05rem; }
+
+.auto-section {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.auto-section h3 {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 0.35rem;
+}
+
+.auto-facts {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) 1fr;
+  gap: 0.2rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.auto-facts dt { color: var(--muted); }
+.auto-facts dd { margin: 0; min-width: 0; }
+
+.auto-sources {
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.auto-card-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.auto-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  background: #fff3cd;
+  color: #664d03;
+}
+
+.auto-banner-family {
+  background: var(--primary-light);
+  color: var(--text);
+}
+
+@media (max-width: 480px) {
+  .auto-facts { grid-template-columns: 1fr; gap: 0; }
+  .auto-facts dd { margin-bottom: 0.35rem; }
+  .auto-card-actions .btn { min-height: 44px; }
+}

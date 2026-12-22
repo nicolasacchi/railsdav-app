@@ -239,5 +239,141 @@ RSpec.describe "Api::ContactLookups", type: :request do
         expect(body["groups"]).to match_array(%w[Family Doctors])
       end
     end
+
+    context "contact provenance (own / auto-captured / family)" do
+      it "reports an ordinary own contact as via own with no origin, existing keys unchanged" do
+        vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid-own\r\nFN:Bob\r\nN:Bob;;;;\r\n" \
+                "TEL:+393331234567\r\nCATEGORIES:Doctors\r\nEND:VCARD\r\n"
+        contact = create(:contact, addressbook: addressbook, uri: "#{SecureRandom.uuid}.vcf",
+                         vcard_data: vcard, call_screening_policy: "allow")
+
+        get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+
+        expect(response).to have_http_status(:ok)
+        expect(JSON.parse(response.body)).to eq(
+          "match" => true,
+          "name" => "Bob",
+          "policy" => "allow",
+          "addressbook" => "Family",
+          "contact_id" => contact.id,
+          "kind" => "individual",
+          "groups" => [ "Doctors" ],
+          "via" => "own",
+          "origin" => nil,
+          "family_member" => nil,
+          "spam_global" => false,
+          "spam_metadata" => nil
+        )
+      end
+
+      it "flags an auto-captured caller, which stays on screen in an allow-by-default book" do
+        allow_book = create(:addressbook, user: user, displayname: "Open", call_screening_policy: "allow")
+        contact = make_contact(phone: "+393331234567", name: "Mario Rossi", policy: "screen", book: allow_book)
+        AutoContact.create!(contact: contact, kind: "caller", phone: "+393331234567")
+
+        get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+
+        expect(JSON.parse(response.body)).to include(
+          "match" => true, "via" => "own", "origin" => "caller", "policy" => "screen",
+          "contact_id" => contact.id, "addressbook" => "Open", "family_member" => nil
+        )
+      end
+
+      it "flags an own copy of a family member's contact with origin family" do
+        contact = make_contact(phone: "+393331234567", name: "Dr. Bianchi")
+        AutoContact.create!(contact: contact, kind: "family", phone: "+393331234567")
+
+        get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+
+        expect(JSON.parse(response.body)).to include(
+          "match" => true, "via" => "own", "origin" => "family", "contact_id" => contact.id
+        )
+      end
+
+      context "when the number is only in a family member's book" do
+        let(:member) { create(:user, username: "sister") }
+        let(:member_book) do
+          create(:addressbook, user: member, displayname: "MemberPrivateBook", call_screening_policy: "allow")
+        end
+
+        before do
+          family = Family.create_for!(owner: user, name: "Rossi")
+          family.invite!(member).accept!
+          vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid-member\r\nFN:Dr. Bianchi\r\nN:Bianchi;;;;\r\n" \
+                  "TEL:+393331234567\r\nCATEGORIES:SecretGroup\r\nEND:VCARD\r\n"
+          create(:contact, addressbook: member_book, uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard)
+        end
+
+        it "identifies the caller without exposing the member's ids, book, groups or allow policy" do
+          get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+
+          expect(response).to have_http_status(:ok)
+          expect(JSON.parse(response.body)).to include(
+            "match" => true,
+            "name" => "Dr. Bianchi",
+            "via" => "family",
+            "origin" => nil,
+            "family_member" => "sister",
+            "policy" => "screen",
+            "contact_id" => nil,
+            "addressbook" => nil,
+            "groups" => []
+          )
+          expect(response.body).not_to include("MemberPrivateBook")
+          expect(response.body).not_to include("SecretGroup")
+        end
+
+        it "prefers the user's own contact over the family member's" do
+          own = make_contact(phone: "+393331234567", name: "My Doctor", policy: "allow")
+
+          get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+
+          expect(JSON.parse(response.body)).to include(
+            "via" => "own", "name" => "My Doctor", "policy" => "allow",
+            "contact_id" => own.id, "family_member" => nil
+          )
+        end
+
+        it "does not match for a user outside the family" do
+          outsider = create(:user, username: "outsider")
+
+          get "/api/contact_lookup",
+              params: { phone: "+393331234567", username: outsider.username },
+              headers: auth_header
+
+          expect(JSON.parse(response.body)).to include("match" => false)
+        end
+      end
+    end
+  end
+
+  describe "POST /api/contact_lookup/bulk" do
+    it "returns via, origin and family_member per result" do
+      make_contact(phone: "+393331111111", name: "Own")
+      captured = make_contact(phone: "+393332222222", name: "Captured", policy: "screen")
+      AutoContact.create!(contact: captured, kind: "caller", phone: "+393332222222")
+
+      member = create(:user, username: "sister")
+      member_book = create(:addressbook, user: member, displayname: "MemberPrivateBook", call_screening_policy: "allow")
+      family = Family.create_for!(owner: user, name: "Rossi")
+      family.invite!(member).accept!
+      make_contact(phone: "+393333333333", name: "Shared", book: member_book)
+
+      post "/api/contact_lookup/bulk",
+           params: { phones: [ "+393331111111", "+393332222222", "+393333333333", "+393334444444" ] },
+           headers: auth_header
+
+      expect(response).to have_http_status(:ok)
+      by_phone = JSON.parse(response.body)["results"].index_by { |r| r["phone"] }
+      expect(by_phone["+393331111111"]).to include("match" => true, "via" => "own", "origin" => nil, "family_member" => nil)
+      expect(by_phone["+393332222222"]).to include("match" => true, "via" => "own", "origin" => "caller", "policy" => "screen")
+      expect(by_phone["+393333333333"]).to include(
+        "match" => true, "via" => "family", "origin" => nil, "family_member" => "sister",
+        "policy" => "screen", "contact_id" => nil, "addressbook" => nil, "groups" => []
+      )
+      expect(by_phone["+393334444444"]).to include("match" => false)
+      expect(by_phone["+393334444444"]).not_to have_key("via")
+      expect(response.body).not_to include("MemberPrivateBook")
+    end
   end
 end

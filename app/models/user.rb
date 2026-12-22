@@ -7,6 +7,12 @@ class User < ApplicationRecord
   # book until the invitee clicks Accept.
   has_many :accepted_addressbook_shares, -> { accepted }, class_name: "AddressbookShare"
   has_many :shared_addressbooks, through: :accepted_addressbook_shares, source: :addressbook
+  # Declared before family_memberships so a destroyed owner takes the whole
+  # family (and every membership in it) down first.
+  has_many :owned_families, class_name: "Family", foreign_key: :owner_id, dependent: :destroy
+  has_many :family_memberships, dependent: :destroy
+  has_one :accepted_family_membership, -> { accepted }, class_name: "FamilyMembership"
+  has_one :family, through: :accepted_family_membership
 
   scope :recent, -> { order(created_at: :desc) }
 
@@ -26,6 +32,15 @@ class User < ApplicationRecord
 
   def admin?
     admin == true
+  end
+
+  def family_member_ids
+    own_family = FamilyMembership.accepted.where(user_id: id).select(:family_id)
+    FamilyMembership.accepted.where(family_id: own_family).where.not(user_id: id).pluck(:user_id)
+  end
+
+  def pending_family_invitations
+    family_memberships.pending.includes(family: :owner)
   end
 
   # --- Per-tenant callscreen API token -------------------------------------

@@ -57,6 +57,8 @@ module CardDav
       end
 
       @router.dispatch(context)
+    rescue RequestContext::RequestBodyTooLarge
+      payload_too_large
     rescue ActiveRecord::RecordNotFound
       [404, { "Content-Type" => "text/plain", "Content-Length" => "9" }, ["Not Found"]]
     rescue => e
@@ -72,11 +74,18 @@ module CardDav
       end
 
       @router.dispatch(context)
+    rescue RequestContext::RequestBodyTooLarge
+      payload_too_large
     rescue ActiveRecord::RecordNotFound
       [404, { "Content-Type" => "text/plain", "Content-Length" => "9" }, ["Not Found"]]
     rescue => e
       Rails.logger.error("CardDAV error: #{e.message}")
       [500, { "Content-Type" => "text/plain", "Content-Length" => "21" }, ["Internal Server Error"]]
+    end
+
+    def payload_too_large
+      body = "Payload Too Large"
+      [413, { "Content-Type" => "text/plain", "Content-Length" => body.bytesize.to_s }, [body]]
     end
   end
 end

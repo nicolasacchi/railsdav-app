@@ -10,6 +10,14 @@
 # the API are pushed here (see Callscreen / CallscreenWebhookJob) so callscreen
 # can invalidate its cache without waiting to poll.
 # CALLSCREEN_WEBHOOK_TOKEN — optional bearer token sent with those webhook POSTs.
+#
+# Online lookup of auto-captured callers (POST /api/call_events → Contacts::NumberLookup):
+# OPENROUTER_API_KEY     — optional. Enables the lookup; unset = feature off and
+#                          no caller number ever leaves the server.
+# ENRICHMENT_ENABLED     — set to "false" to force the lookup off even with a key.
+# ENRICHMENT_MODEL       — OpenRouter model id (default anthropic/claude-haiku-5.5).
+# ENRICHMENT_DAILY_LIMIT — lookups allowed per rolling 24 hours, server-wide
+#                          (default 100). Must be an integer; read once at boot.
 Rails.application.config.after_initialize do
   next if Rails.env.test?
 
@@ -24,4 +32,7 @@ Rails.application.config.after_initialize do
   if ENV["CALLSCREEN_WEBHOOK_URL"].to_s.present?
     Rails.logger.info("[callscreen integration] contact-change webhook enabled → #{ENV['CALLSCREEN_WEBHOOK_URL']}")
   end
+
+  lookup_enabled = ENV["OPENROUTER_API_KEY"].present? && ENV["ENRICHMENT_ENABLED"] != "false"
+  Rails.logger.info("[callscreen integration] online caller lookup #{lookup_enabled ? 'enabled' : 'disabled'}")
 end

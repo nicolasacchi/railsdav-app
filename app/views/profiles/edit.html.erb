@@ -1,6 +1,10 @@
 <div class="auth-form">
-  <h1>Set Your Email</h1>
-  <p class="auth-subtitle">An email address is now required for your account.</p>
+  <% if @user.email.blank? %>
+    <h1>Profile</h1>
+    <p class="auth-subtitle">An email address is now required for your account.</p>
+  <% else %>
+    <h1 style="margin-bottom: 1.5rem;">Profile</h1>
+  <% end %>
 
   <%= form_with model: @user, url: profile_path, method: :patch, class: "form" do |f| %>
     <% if @user.errors.any? %>
@@ -15,6 +19,37 @@
       <%= f.label :email %>
       <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: "you@example.com" %>
     </div>
+
+    <h2 style="font-size: 1.1rem; margin: 1.5rem 0 0.75rem;">Call automation</h2>
+
+    <div class="form-group">
+      <label class="checkbox-label" style="display: flex; padding-left: 0;">
+        <%= f.check_box :auto_capture_callers %>
+        Add unknown callers to my contacts
+      </label>
+      <small class="text-muted" style="display: block;">
+        Numbers that call you and are not in your contacts are added to the "<%= Railsdav.caller_group_name %>" group for review.
+      </small>
+    </div>
+
+    <% lookup_enabled = Contacts::NumberLookup.enabled? %>
+    <div class="form-group">
+      <label class="checkbox-label" style="display: flex; padding-left: 0;">
+        <%= f.check_box :online_enrichment, disabled: !lookup_enabled %>
+        Look up unknown callers online
+      </label>
+      <small class="text-muted" style="display: block;">
+        The caller's phone number, and the name they gave if any, is sent to a web-search service to find a public listing; nothing else about the call is sent.
+        <% unless lookup_enabled %>
+          <strong>Not configured on this server.</strong>
+        <% end %>
+      </small>
+    </div>
+
+    <p class="text-muted" style="margin-bottom: 1rem;">
+      <%= link_to "Review captured callers", auto_contacts_path %> ·
+      <%= link_to "Family sharing", family_path %>
+    </p>
 
     <%= f.submit "Save", class: "btn btn-primary btn-block" %>
   <% end %>

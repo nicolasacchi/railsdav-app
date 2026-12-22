@@ -1,3 +1,17 @@
+<% if addressbook.user_id == current_user&.id && (auto_contact = contact.auto_contact) %>
+  <div class="auto-banner<%= ' auto-banner-family' if auto_contact.family? %>">
+    <span>
+      <% if auto_contact.caller? %>
+        Added automatically after a call — unverified.
+      <% elsif auto_contact.source_user %>
+        Shared automatically from <%= auto_contact.source_user.username %>'s contacts.
+      <% else %>
+        Shared automatically from a former family member's contacts.
+      <% end %>
+    </span>
+    <%= button_to "Keep", confirm_auto_contact_path(auto_contact), class: "btn btn-sm" %>
+  </div>
+<% end %>
 <div class="detail-header">
   <h2>
     <%= display&.full_name || contact.uri %>

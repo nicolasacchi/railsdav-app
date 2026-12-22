@@ -54,6 +54,23 @@ Rails.application.routes.draw do
     get  "spam_numbers",          to: "spam_numbers#index"
     post "contacts/upsert_allow", to: "contact_allows#create"
     post "contacts/set_policy",   to: "contact_policies#create"
+    post "call_events",           to: "call_events#create"
+  end
+
+  # Family: users who auto-share a contact when that contact calls another member
+  resource :family, only: [:show, :create, :update, :destroy] do
+    delete :leave
+  end
+  resources :family_memberships, only: [:create, :destroy] do
+    member { post :accept }
+  end
+
+  # Review queue for contacts the server created (unknown callers, family copies)
+  resources :auto_contacts, only: [:index, :destroy] do
+    member do
+      post :confirm
+      post :retry_enrichment
+    end
   end
 
   # All contacts view

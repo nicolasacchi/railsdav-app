@@ -33,6 +33,7 @@ module Api
 
       base = spam_payload(spam)
       return { match: false }.merge(base) if result.nil?
+      return family_payload(result).merge(base) if result.via == :family
 
       contact = result.contact
       {
@@ -44,8 +45,31 @@ module Api
         # kind + groups let callscreen's screener treat a named, operator-grouped
         # caller (Family, Doctors…) as a soft legitimacy signal.
         kind: contact.kind,
-        groups: contact.contact_groups.pluck(:name)
+        groups: contact.contact_groups.pluck(:name),
+        via: "own",
+        # "caller" marks a number the server captured by itself: unverified, so
+        # callscreen must not treat it as saved by the operator.
+        origin: contact.auto_contact&.kind,
+        family_member: nil
       }.merge(base)
+    end
+
+    # The contact belongs to another user. It identifies the caller and nothing
+    # more: that user's ids, book name, group names and allow/block decision
+    # stay private, and the policy is pinned here rather than read off the result.
+    def family_payload(result)
+      {
+        match: true,
+        name: result.contact.cached_display_name.presence,
+        policy: "screen",
+        addressbook: nil,
+        contact_id: nil,
+        kind: result.contact.kind,
+        groups: [],
+        via: "family",
+        origin: nil,
+        family_member: result.owner&.username
+      }
     end
 
     def spam_payload(spam)

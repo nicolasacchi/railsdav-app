@@ -93,9 +93,100 @@ HTTP Basic auth:
 
 Each address book has its own DAV password. Create or regenerate it from that book’s page in the web UI, then copy it immediately — it is not shown again. Existing clients must be updated after a regenerate.
 
+## Call automation
+
+When a call screener (callscreen) is connected through the internal API, it reports the calls it handles to this server. Two things can happen with a reported call: the caller is saved as a new contact, or a family member's contact is copied to the person who was called. Both produce an **auto contact** — a contact the server created by itself — which stays in a review queue until the user keeps or deletes it.
+
+### Auto-captured callers
+
+When someone calls a user from a number that is in none of that user's address books, the server creates a contact for it in the **Unknown callers** group. The contact is named after what the caller said (name and organization, when they gave them) or, failing that, the number itself, and the screener's summary of the call is stored with it.
+
+- A caller is captured only when the call ended with status `legit`, `completed` or `voicemail`. A call classified `spam` is **never** captured; any other status is ignored.
+- The contact goes into the user's `default` address book, or their first unencrypted book when the default one is encrypted. A user with only encrypted books gets no auto contacts.
+- It is always created with screening policy `screen`, set on the contact itself, so an address book whose default is `allow` cannot let a captured number ring straight through. A captured caller is **unverified** until the user keeps it: the name is the caller's own claim.
+- Further calls from the same number update the existing entry (call count, last call) instead of creating another contact.
+- Keeping the contact turns it into an ordinary one: it leaves the Unknown callers group and the forced `screen` policy is removed, so the address book's default applies again.
+
+### Online lookup
+
+A captured caller can be filled in from the public web. The lookup runs in the background, once per captured caller, and only when the operator has set `OPENROUTER_API_KEY` and the user has not switched it off.
+
+- **What is sent:** the caller's phone number and, when the caller gave one, the name they stated. Nothing about the user, their account or their other contacts is included.
+- **To whom:** OpenRouter's Responses API (`https://openrouter.ai/api/v1/responses`), which runs the model in `ENRICHMENT_MODEL` with OpenRouter's web-search tool on the Exa engine. The model is asked who publicly owns the number (a business listing, a professional, a public body).
+- **When it changes the contact:** only when the lookup found an owner with confidence ≥ 0.6 **and** the contact has not been edited — in the web UI or by a CardDAV client — since the server last wrote it. Then the name, organization, website and a note with the address and sources are written to the contact. Below that confidence, or after an edit, the result is stored for review and the contact is left alone.
+- The lookup never changes a screening policy, and never runs for contacts in encrypted address books.
+- **Cost:** every lookup is one billed OpenRouter request (model tokens plus at most two web searches). `ENRICHMENT_DAILY_LIMIT` caps the number of lookups across the whole server per rolling 24 hours; callers captured after the cap is reached are saved without a lookup.
+
+A lookup that fails is retried twice and then marked as failed; the user can start it again from the Callers page. Lookups are background jobs, so Solid Queue must be running (it is in the bundled Docker setup).
+
+### Family sharing
+
+Users can form a **family**. A user belongs to at most one family, a family has at most 10 members (open invitations count), and nobody is added silently: the owner invites an existing account and the invitation takes effect only once the invited user accepts it.
+
+A copy is made when a number calls a user who does not have it, and another member of the same family does. The matching contact is copied into the called user's address book, in the **Family** group, with a note saying whose contacts it came from. It is a one-time copy and it also waits in the review queue. Turning off auto-capture does not stop family copies; leaving the family does.
+
+What is never shared:
+
+- contacts in encrypted address books
+- contacts in address books that have family sharing switched off
+- blocked contacts — screening policy `block`, set on the contact or inherited from its address book
+- the source contact's private note and its groups — the copy carries neither
+- contact groups, and contacts that are themselves auto contacts (nothing is shared onward)
+- anything, when the call was classified `spam`
+
+A family match only identifies the caller. The first time, the call is screened like any unknown caller — the family member's `allow` is not inherited. Once the copy exists it follows the receiving user's own address book policy.
+
+### Where users control it
+
+| Page | Setting |
+| --- | --- |
+| **Profile** | Switch auto-capture of unknown callers on or off; switch the online lookup on or off (both on by default) |
+| **Address book → Edit** | Switch family sharing on or off for that book (on by default) |
+| **Family** | Create, rename or delete a family, invite and remove members, accept an invitation, leave |
+| **Callers** | Review auto contacts: keep, delete, or retry the online lookup |
+
+### Internal API
+
+The screener talks to `/api/*` with `Authorization: Bearer <token>` — either the shared `CALLSCREEN_API_TOKEN`, with the user named in a `username` parameter, or a per-user API token, which pins the user.
+
+`POST /api/call_events` reports a finished call. JSON parameters:
+
+| Parameter | Required | Meaning |
+| --- | --- | --- |
+| `phone` | yes | Caller's number |
+| `status` | yes | Call outcome, lowercase (`legit`, `completed`, `voicemail`, `spam`, …) |
+| `call_id` | no | Screener's id for the call (max 100 characters); a repeated report with the same id is not counted twice |
+| `summary` | no | Short summary of the call |
+| `caller_name` | no | Name the caller stated |
+| `caller_organization` | no | Organization the caller stated |
+| `occurred_at` | no | ISO 8601 time of the call; defaults to now |
+| `username` | no | User the call was for, when the shared token is used |
+
+It answers `200` with `{ "ok": true, "action": …, "contact_id": …, "reason": … }`, where `action` is one of:
+
+| `action` | Meaning |
+| --- | --- |
+| `captured` | A new contact was created in the Unknown callers group |
+| `shared` | A family member's contact was copied to this user |
+| `touched` | The number already belongs to an auto contact; the call was counted on it |
+| `known` | The number is in the user's own contacts; nothing changed |
+| `skipped` | Nothing was done; `reason` says why (`spam`, `status`, `capture_disabled`, `no_target_addressbook`) |
+
+A number that cannot be normalized or a malformed status answers `422` with `{ "ok": false, "error": "invalid_phone" }` or `"invalid_status"`.
+
+`GET /api/contact_lookup` (and `POST /api/contact_lookup/bulk`) return three more keys on a match:
+
+| Key | Value |
+| --- | --- |
+| `via` | `"own"` when the number is in the user's own contacts, `"family"` when it was found in a family member's |
+| `origin` | `null` for an ordinary contact; `"caller"` or `"family"` when the matched own contact is an auto contact that has not been kept yet |
+| `family_member` | Username of the family member who has the contact; present only when `via` is `"family"` |
+
+On a family match `policy` is always `"screen"`, and `contact_id`, `addressbook` and `groups` are `null`, `null` and `[]` — another user's ids, book names and group names are not exposed.
+
 ## Configuration
 
-See [`.env.example`](.env.example) for every key. Notable:
+See [`.env.example`](.env.example) for a starting point. Notable:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -104,8 +195,17 @@ See [`.env.example`](.env.example) for every key. Notable:
 | `APP_HOST` | `localhost` | Production `Host` allow-list and mailer host |
 | `SITE_NAME` / `SITE_URL` | `Contacts` / example URL | Branding and DAV URLs shown in the UI |
 | `MAILER_FROM` + `SMTP_*` | — | Outbound mail (password reset, invitations) |
+| `CALLSCREEN_API_TOKEN` | — | Shared bearer token for the internal `/api/*` endpoints; unset = only per-user API tokens work |
+| `CALLSCREEN_API_USERNAME` | — | Legacy single-user fallback when a request carries no `username` |
+| `CALLSCREEN_WEBHOOK_URL` / `CALLSCREEN_WEBHOOK_TOKEN` | — | Where policy changes are pushed so the screener can refresh its cache, and the bearer token sent with them |
+| `OPENROUTER_API_KEY` | — | Enables the online lookup of captured callers; unset = feature off |
+| `ENRICHMENT_ENABLED` | `true` | `false` forces the online lookup off even when a key is set |
+| `ENRICHMENT_MODEL` | `anthropic/claude-haiku-5.5` | OpenRouter model used for the lookup |
+| `ENRICHMENT_DAILY_LIMIT` | `100` | Maximum lookups per rolling 24 hours, server-wide |
+| `AUTO_CALLER_GROUP_NAME` | `Unknown callers` | Group that auto-captured callers are placed in |
+| `FAMILY_GROUP_NAME` | `Family` | Group that contacts copied from a family member are placed in |
 
-Optional keys (commented in `.env.example`): call-screen API/webhook, SQLite backup directory and retention, default phone-number country.
+Optional keys (commented in `.env.example`): SQLite backup directory and retention, default phone-number country.
 
 ## License
 

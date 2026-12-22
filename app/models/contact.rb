@@ -8,6 +8,7 @@ class Contact < ApplicationRecord
   has_many :contact_groups, through: :contact_group_memberships
   has_many :contact_phone_numbers, dependent: :destroy
   has_one :owned_group, class_name: "ContactGroup", foreign_key: :group_contact_id, dependent: :nullify
+  has_one :auto_contact, dependent: :destroy
 
   validates :uri, presence: true, uniqueness: { scope: :addressbook_id }
   validates :uid, presence: true

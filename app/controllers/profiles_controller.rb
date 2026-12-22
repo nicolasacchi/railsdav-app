@@ -28,6 +28,6 @@ class ProfilesController < ApplicationController
   private
 
   def profile_params
-    params.require(:user).permit(:email)
+    params.require(:user).permit(:email, :auto_capture_callers, :online_enrichment)
   end
 end

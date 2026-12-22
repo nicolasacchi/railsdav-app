@@ -1,0 +1,64 @@
+module Api
+  # Callscreen reports every finished inbound call here. The number is never
+  # trusted to be known: Contacts::CallerCapture decides whether it is already
+  # in the tenant's book, shared from a family member, captured as a new
+  # "unknown caller", or skipped (spam, capture disabled, …).
+  #
+  # Idempotent per `call_id`: callscreen may report one call several times as
+  # its status settles.
+  class CallEventsController < BaseController
+    include ResolvesApiUser
+    before_action :resolve_api_user!
+
+    STATUS_FORMAT = /\A[a-z_]{1,20}\z/
+    MAX_REF_LENGTH = 100
+    MAX_CLOCK_SKEW = 1.day
+
+    def create
+      e164 = SpamNumber.normalize_e164(text_param(:phone))
+      return render(json: { ok: false, error: "invalid_phone" }, status: :unprocessable_entity) if e164.nil?
+
+      status = text_param(:status).to_s
+      unless STATUS_FORMAT.match?(status)
+        return render(json: { ok: false, error: "invalid_status" }, status: :unprocessable_entity)
+      end
+
+      result = Contacts::CallerCapture.call(
+        user: @api_user,
+        phone: e164,
+        status: status,
+        ref: text_param(:call_id)&.first(MAX_REF_LENGTH).presence,
+        summary: text_param(:summary),
+        declared_name: text_param(:caller_name),
+        declared_organization: text_param(:caller_organization),
+        occurred_at: occurred_at
+      )
+
+      render json: {
+        ok: true,
+        action: result.action.to_s,
+        contact_id: (result.contact || result.auto_contact&.contact)&.id,
+        reason: result.reason
+      }
+    end
+
+    private
+
+    # Arrays and hashes are rejected rather than stringified: `["+39…"].to_s`
+    # still parses as a valid phone number.
+    def text_param(key)
+      value = params[key]
+      value.to_s if value.is_a?(String) || value.is_a?(Numeric)
+    end
+
+    # A timestamp from the future would pin the caller to the top of the
+    # "recent" list indefinitely, so anything past the allowed skew is now.
+    def occurred_at
+      now = Time.current
+      at = Time.iso8601(text_param(:occurred_at).to_s).in_time_zone
+      at > now + MAX_CLOCK_SKEW ? now : at
+    rescue ArgumentError
+      now
+    end
+  end
+end

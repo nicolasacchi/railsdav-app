@@ -1,0 +1,153 @@
+require "rails_helper"
+
+RSpec.describe Families::ContactSharer do
+  let(:owner) { create(:user, username: "anna") }
+  let(:recipient) { create(:user) }
+  let(:source_book) { owner.addressbooks.find_by!(uri: "default") }
+  let(:target_book) { recipient.addressbooks.find_by!(uri: "default") }
+  let(:phone) { "+393331234567" }
+  let(:other_phone) { "+393479876543" }
+  let(:photo) { "/9j/4AAQSkZJRgABAQAAAQABAAD" }
+
+  let(:source_lines) do
+    [
+      "BEGIN:VCARD",
+      "VERSION:3.0",
+      "UID:source-uid",
+      "FN:Dottor Bianchi",
+      "N:Bianchi;Carlo;;;",
+      "TEL;TYPE=CELL:#{phone}",
+      "TEL;TYPE=WORK:#{other_phone}",
+      "EMAIL:studio@example.com",
+      "ORG:Studio Bianchi",
+      "NOTE:Gate code is tulip\\, ask for",
+      "  the private entrance",
+      "CATEGORIES:Doctors,VIP",
+      "PHOTO;ENCODING=b;TYPE=JPEG:#{photo}",
+      "X-ADDRESSBOOKSERVER-KIND:individual",
+      "END:VCARD"
+    ]
+  end
+
+  let(:source) do
+    create(:contact,
+      addressbook: source_book,
+      uri: "source.vcf",
+      vcard_data: source_lines.join("\r\n") + "\r\n",
+      call_screening_policy: "allow"
+    )
+  end
+
+  before { Family.create_for!(owner: owner, name: "Rossi").invite!(recipient).accept! }
+
+  def share(**overrides)
+    described_class.share!(**{ source: source, to: recipient, phone: phone, status: "legit", ref: "call-1" }.merge(overrides))
+  end
+
+  it "copies the contact into the recipient's addressbook as a family auto contact" do
+    auto = share(occurred_at: Time.utc(2026, 12, 22, 9, 0))
+
+    expect(auto.kind).to eq("family")
+    expect(auto.phone).to eq(phone)
+    expect(auto.source_contact_id).to eq(source.id)
+    expect(auto.source_user_id).to eq(owner.id)
+    expect(auto.last_call_status).to eq("legit")
+    expect(auto.last_call_at).to eq(Time.utc(2026, 12, 22, 9, 0))
+    expect(auto.user_modified?).to be(false)
+
+    copy = auto.contact
+    expect(copy.addressbook).to eq(target_book)
+    expect(copy.cached_display_name).to eq("Dottor Bianchi")
+    expect(copy.contact_phone_numbers.pluck(:e164)).to match_array([ phone, other_phone ])
+    expect(target_book.sync_changes.where(uri: copy.uri).pluck(:change_type)).to eq([ "created" ])
+  end
+
+  it "gives the copy its own UID and leaves the source untouched" do
+    original = source.vcard_data
+    copy = share.contact
+
+    expect(copy.uid).to be_present
+    expect(copy.uid).not_to eq(source.uid)
+    expect(copy.vcard_data.scan(/^UID/).size).to eq(1)
+    expect(source.reload.vcard_data).to eq(original)
+  end
+
+  it "files the copy under the family group only and does not leak the owner's note or groups" do
+    copy = share.contact
+    parsed = Vcard::Parser.parse(copy.vcard_data)
+
+    expect(parsed.categories).to eq([ Railsdav.family_group_name ])
+    expect(copy.contact_groups.pluck(:name)).to eq([ Railsdav.family_group_name ])
+    expect(parsed.note).to eq("Shared automatically from anna's contacts.")
+    expect(copy.vcard_data).not_to include("tulip")
+    expect(copy.vcard_data).not_to include("private entrance")
+    expect(copy.vcard_data).not_to include("Doctors")
+    expect(copy.vcard_data).not_to include("VIP")
+    expect(copy.vcard_data).not_to match(/X-ADDRESSBOOKSERVER/i)
+  end
+
+  it "keeps the photo and the other properties, with CRLF line endings" do
+    copy = share.contact
+    parsed = Vcard::Parser.parse(copy.vcard_data)
+
+    expect(parsed.photo_data).to eq(photo)
+    expect(parsed.organization).to eq("Studio Bianchi")
+    expect(parsed.emails.map { |e| e[:value] }).to eq([ "studio@example.com" ])
+    expect(parsed.phones).to eq(Vcard::Parser.parse(source.vcard_data).phones)
+    expect(copy.vcard_data).to end_with("END:VCARD\r\n")
+    expect(copy.vcard_data.gsub("\r\n", "")).not_to match(/[\r\n]/)
+  end
+
+  it "does not carry over the owner's screening policy" do
+    target_book.update!(call_screening_policy: "screen")
+    copy = share.contact
+
+    expect(copy.call_screening_policy).to be_nil
+    expect(copy.effective_screening_policy).to eq("screen")
+  end
+
+  it "does not leak a quoted-printable note that continues on the next line" do
+    source_lines[9, 2] = [ "NOTE;ENCODING=QUOTED-PRINTABLE:Gate=20code=20tulip=", "=20private=20entrance" ]
+    copy = share.contact
+
+    expect(copy.vcard_data).not_to include("tulip")
+    expect(copy.vcard_data).not_to include("private")
+    expect(Vcard::Parser.parse(copy.vcard_data).note).to eq("Shared automatically from anna's contacts.")
+    expect(copy.contact_phone_numbers.pluck(:e164)).to match_array([ phone, other_phone ])
+  end
+
+  it "adds the note and the family group when the source has neither" do
+    source_lines.reject! { |line| line.start_with?("NOTE", " ", "CATEGORIES") }
+    parsed = Vcard::Parser.parse(share.contact.vcard_data)
+
+    expect(parsed.note).to eq("Shared automatically from anna's contacts.")
+    expect(parsed.categories).to eq([ Railsdav.family_group_name ])
+  end
+
+  it "shares a contact only once per recipient" do
+    share
+    again = nil
+
+    expect { again = share(ref: "call-2") }.not_to change { [ Contact.count, AutoContact.count, SyncChange.count ] }
+    expect(again).to be_nil
+  end
+
+  it "does nothing when the recipient already has a contact with another of the source's numbers" do
+    vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:mine\r\nFN:Studio\r\nN:Studio;;;;\r\nTEL:#{other_phone}\r\nEND:VCARD\r\n"
+    create(:contact, addressbook: target_book, uri: "mine.vcf", vcard_data: vcard)
+    source
+    result = :unset
+
+    expect { result = share }.not_to change { [ Contact.count, AutoContact.count ] }
+    expect(result).to be_nil
+  end
+
+  it "does nothing when the recipient has no unencrypted addressbook" do
+    target_book.update!(encryption_enabled: true)
+    source
+    result = :unset
+
+    expect { result = share }.not_to change { [ Contact.count, AutoContact.count ] }
+    expect(result).to be_nil
+  end
+end

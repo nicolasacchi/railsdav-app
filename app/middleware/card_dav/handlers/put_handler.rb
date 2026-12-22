@@ -29,6 +29,14 @@ module CardDav
           return text_response(409, "Conflict: cannot PUT to a collection")
         end
 
+        vcard_data = if is_encrypted
+          # Ciphertext is stored as sent or not at all.
+          storable_ciphertext(vcard_data) or return bad_request("Encrypted vCard is not valid UTF-8")
+        else
+          charset = Rack::MediaType.params(context.content_type)["charset"]
+          Vcard::TextDecoder.call(vcard_data, charset: charset)
+        end
+
         # UID resolution: header → URI-derived → regex extraction (plaintext only)
         uid = if is_encrypted
           context.e2ee_uid || context.contact_uri&.sub(/\.vcf\z/i, "")
@@ -51,6 +59,21 @@ module CardDav
       end
 
       private
+
+      # An encrypted vCard is kept as text, any other ciphertext as Base64 (see
+      # Contact#vcard_data=), so only the first has to be UTF-8.
+      def storable_ciphertext(body)
+        return body unless body.start_with?("BEGIN:VCARD")
+
+        text = body.dup.force_encoding(Encoding::UTF_8)
+        text if text.valid_encoding?
+      end
+
+      # An ETag vouches for the bytes the client sent. Without one it reads the
+      # card back, and gets the text as it was repaired here (RFC 6352 §6.3.2.3).
+      def etag_header(context, contact)
+        contact.vcard_data.b == context.body.b ? { "ETag" => contact.etag } : {}
+      end
 
       def extract_uid(vcard_data)
         vcard_data.each_line do |line|
@@ -78,7 +101,7 @@ module CardDav
           addressbook.update_encryption_status! if encrypted || contact.bootstrap_vcard?
         end
 
-        empty_response(204, { "ETag" => contact.etag })
+        empty_response(204, etag_header(context, contact))
       rescue ActiveRecord::RecordNotUnique
         # The new vCard body carries a UID already used by a different contact in
         # this book — a no-uid-conflict precondition failure (RFC 6352 §6.3.2),
@@ -115,7 +138,7 @@ module CardDav
           addressbook.update_encryption_status! if encrypted || is_bootstrap
         end
 
-        empty_response(201, { "ETag" => contact.etag })
+        empty_response(201, etag_header(context, contact))
       rescue ActiveRecord::RecordNotUnique
         # Lost the check-then-insert race against a concurrent PUT of the same UID.
         text_response(409, "Conflict: a contact with this UID already exists in this addressbook")

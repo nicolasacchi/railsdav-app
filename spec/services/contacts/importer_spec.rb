@@ -59,8 +59,7 @@ RSpec.describe Contacts::Importer do
       second = import(file)
 
       expect(first.imported).to eq(2)
-      expect(second.imported).to eq(0)
-      expect(second.updated).to eq(2)
+      expect(second.to_h).to include(imported: 0, updated: 0, unchanged: 2, failed: 0)
       expect(addressbook.contacts.count).to eq(2)
     end
 
@@ -71,6 +70,37 @@ RSpec.describe Contacts::Importer do
 
       expect(result.imported).to eq(1)
       expect(addressbook.contacts.first.cached_display_name).to eq("José Muñoz")
+    end
+
+    it "reads UTF-8, Windows-1252 and split-character cards from one file, each correctly" do
+      file = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:mix-1\r\nFN:Nicolò Città\r\nEND:VCARD\r\n".b +
+             "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:mix-2\r\nFN:Jos\xE9 Mu\xF1oz\r\nEND:VCARD\r\n".b +
+             "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:mix-3\r\nFN:Niccol\xC3\r\n \xB2 Perch\xC3\r\n \xA9\r\nEND:VCARD\r\n".b
+
+      expect(import(file).imported).to eq(3)
+
+      expect(addressbook.contacts.pluck(:uid, :cached_display_name)).to contain_exactly(
+        [ "mix-1", "Nicolò Città" ], [ "mix-2", "José Muñoz" ], [ "mix-3", "Niccolò Perché" ]
+      )
+    end
+
+    it "decides the encoding of a CSV line by line and keeps line breaks inside quoted fields" do
+      file = "\xEF\xBB\xBFfull_name,note\r\n".b +
+             "Nicolò Città,\"uno\r\n due così\"\r\n".b +
+             "Jos\xE9 Mu\xF1oz,\"tres\r\n cuatro a\xF1os\"\r\n".b
+
+      expect(import(file, "contacts.csv").imported).to eq(2)
+
+      notes = addressbook.contacts.to_h { |c| [ c.cached_display_name, Vcard::Parser.parse(c.vcard_data).note ] }
+      expect(notes.transform_values { |note| note.gsub("\r\n", "\n") }).to eq(
+        "Nicolò Città" => "uno\n due così", "José Muñoz" => "tres\n cuatro años"
+      )
+    end
+
+    it "refuses a JSON file that is not UTF-8" do
+      expect { import("[{\"full_name\":\"Jos\xE9\"}]".b, "contacts.json") }
+        .to raise_error(Contacts::Importer::ParseError, /not UTF-8/)
+      expect(addressbook.contacts.count).to eq(0)
     end
 
     it "does not carry the exporter's formula guard back into phone numbers" do
@@ -89,6 +119,103 @@ RSpec.describe Contacts::Importer do
       result = import([ "just a string", { "full_name" => "Real One" } ].to_json, "contacts.json")
 
       expect(result.imported).to eq(1)
+    end
+  end
+
+  describe "what sync clients are told" do
+    def card(uid, name, extra = "")
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:#{uid}\r\nFN:#{name}\r\n#{extra}END:VCARD\r\n"
+    end
+
+    def import(content)
+      described_class.new(addressbook: addressbook, file: make_file(content, "contacts.vcf"), filename: "contacts.vcf").call
+    end
+
+    def changes
+      addressbook.sync_changes.order(:id).pluck(:uri, :change_type)
+    end
+
+    it "reports nothing when the same file is imported again" do
+      file = card("same-1", "One") + card("same-2", "Two")
+      import(file)
+
+      result = nil
+      expect { result = import(file) }.not_to change {
+        [ addressbook.reload.sync_token, addressbook.ctag, addressbook.sync_changes.count ]
+      }
+      expect(result.to_h).to include(imported: 0, updated: 0, unchanged: 2, failed: 0)
+    end
+
+    it "reports only the cards that differ from the stored ones" do
+      import(card("mix-1", "One") + card("mix-2", "Two"))
+      before = addressbook.sync_token
+
+      result = import(card("mix-1", "One") + card("mix-2", "Two changed") + card("mix-3", "Three"))
+
+      expect(result.to_h).to include(imported: 1, updated: 1, unchanged: 1)
+      uris = addressbook.contacts.pluck(:uid, :uri).to_h
+      expect(addressbook.sync_changes.where("sync_token > ?", before).order(:id).pluck(:uri, :change_type, :sync_token)).to eq([
+        [ uris["mix-2"], "modified", before + 1 ],
+        [ uris["mix-3"], "created", before + 1 ]
+      ])
+      expect(addressbook.reload.sync_token).to eq(before + 1)
+    end
+
+    it "gives every contact of a file larger than one batch exactly one change row" do
+      stub_const("Contacts::Importer::BATCH_SIZE", 2)
+
+      import(Array.new(5) { |i| card("multi-#{i}", "Multi #{i}") }.join)
+
+      expect(addressbook.sync_changes.pluck(:uri)).to match_array(addressbook.contacts.pluck(:uri))
+      tokens = addressbook.sync_changes.order(:id).pluck(:sync_token)
+      expect(tokens.tally.values).to eq([ 2, 2, 1 ])
+      expect(tokens).to eq(tokens.sort)
+      expect(addressbook.reload.sync_token).to eq(tokens.last)
+    end
+
+    { "in one batch" => 10, "in different batches" => 1 }.each do |where, batch_size|
+      it "keeps the last of two cards with the same UID #{where}" do
+        stub_const("Contacts::Importer::BATCH_SIZE", batch_size)
+
+        result = import(card("dup", "First", "TEL:+393331234567\r\n") + card("dup", "Second", "TEL:+393337654321\r\n"))
+
+        expect(result.to_h).to include(imported: 1, updated: 1, failed: 0)
+        contact = addressbook.contacts.sole
+        expect(contact.cached_display_name).to eq("Second")
+        expect(contact.contact_phone_numbers.pluck(:e164)).to eq([ "+393337654321" ])
+        expect(changes).to eq([ [ contact.uri, "created" ], [ contact.uri, "modified" ] ])
+      end
+    end
+
+    it "applies both cards when a stored contact appears twice in one batch" do
+      import(card("dup", "Stored"))
+
+      result = import(card("dup", "First") + card("dup", "Stored"))
+
+      expect(result.to_h).to include(imported: 0, updated: 2)
+      expect(addressbook.contacts.sole.cached_display_name).to eq("Stored")
+    end
+
+    it "keeps the rest of the batch around an invalid card and says which one failed" do
+      import(card("bad", "Stored"))
+      before = addressbook.sync_token
+      too_large = card("bad", "Broken", "NOTE:#{'x' * (Contact::MAX_VCARD_BYTES + 1)}\r\n")
+
+      result = import(card("ok-1", "One") + too_large + card("bad", "Repaired") + card("ok-2", "Two"))
+
+      expect(result.to_h).to include(imported: 2, updated: 1, failed: 1)
+      expect(result.errors).to contain_exactly(a_string_matching(/\AContact 2: .*too large/))
+      expect(addressbook.contacts.pluck(:cached_display_name)).to contain_exactly("One", "Repaired", "Two")
+      expect(addressbook.sync_changes.where("sync_token > ?", before).pluck(:uri)).to match_array(addressbook.contacts.pluck(:uri))
+    end
+
+    it "numbers a failed card by its place in the file, not in its batch" do
+      stub_const("Contacts::Importer::BATCH_SIZE", 2)
+
+      result = import(card("n-1", "One") + card("n-2", "Two") + card("n-3", "Three") + card(" ", "No id"))
+
+      expect(result.imported).to eq(3)
+      expect(result.errors).to contain_exactly(a_string_starting_with("Contact 4: "))
     end
   end
 

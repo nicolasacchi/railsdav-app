@@ -164,6 +164,104 @@ RSpec.describe "CardDAV Query & Multiget", type: :request do
     end
   end
 
+  describe "matching the way a phone writes cards" do
+    def store(name, *lines)
+      ab.contacts.create!(
+        uri: "#{name}.vcf",
+        vcard_data: [ "BEGIN:VCARD", "VERSION:3.0", "UID:uid-#{name}", "FN:#{name}", *lines, "END:VCARD", "" ].join("\r\n")
+      )
+    end
+
+    def found(filters, limit: nil)
+      dav_report "#{base}/", body: query_xml(filters: filters, limit: limit), user: user
+      expect(response).to have_http_status(207)
+      extract_hrefs(parse_multistatus(response.body)).map { |href| File.basename(href, ".vcf") }
+    end
+
+    def text_match(text, attributes = "")
+      "<card:text-match #{attributes}>#{text}</card:text-match>"
+    end
+
+    def filter_on(name, *tests, test: nil)
+      %(<card:prop-filter name="#{name}"#{%( test="#{test}") if test}>#{tests.join}</card:prop-filter>)
+    end
+
+    it "finds a card by its second e-mail address" do
+      store("two", "EMAIL:first@home.test", "EMAIL;TYPE=WORK:second@office.test")
+
+      expect(found(filter_on("EMAIL", text_match("second@office")))).to eq([ "two" ])
+    end
+
+    it "treats a labelled item1.EMAIL as an e-mail address" do
+      store("labelled", "item1.EMAIL;type=INTERNET:label@apple.test", "item1.X-ABLabel:Boat")
+      store("none")
+
+      expect(found(filter_on("EMAIL", text_match("label@apple.test", 'match-type="equals"')))).to eq([ "labelled" ])
+      expect(found(filter_on("EMAIL", "<card:is-not-defined/>"))).to eq([ "none" ])
+    end
+
+    it "looks only in the group the filter names" do
+      store("grouped", "item1.EMAIL:one@apple.test", "item2.EMAIL:two@apple.test")
+
+      expect(found(filter_on("item2.EMAIL", text_match("two@apple")))).to eq([ "grouped" ])
+      expect(found(filter_on("item1.EMAIL", text_match("two@apple")))).to be_empty
+      expect(found(filter_on("item2.EMAIL", "<card:is-not-defined/>"))).to contain_exactly("alice", "bob", "carol")
+    end
+
+    it "matches text that a folded line splits in two" do
+      store("folded", "NOTE:met at the conf", " erence in Turin")
+
+      expect(found(filter_on("NOTE", text_match("conference")))).to eq([ "folded" ])
+    end
+
+    it "matches accented letters whatever their case or composition" do
+      store("caffe", "ORG:CAFF\u00C8 ROMA")
+      store("decomposed", "ORG:Caffe\u0300 Milano")
+
+      expect(found(filter_on("ORG", text_match("caff\u00E8")))).to contain_exactly("caffe", "decomposed")
+    end
+
+    it "returns the cards whose property does not contain a negated text, but not those without the property" do
+      # Bob has no ORG; RFC 6352 10.5.1 requires the property to exist.
+      expect(found(filter_on("ORG", text_match("acme", 'negate-condition="yes"')))).to eq([ "carol" ])
+    end
+
+    it "combines several text-matches in one prop-filter by its test attribute" do
+      both = [ text_match("alice", 'match-type="starts-with"'), text_match(".org", 'match-type="ends-with"') ]
+      store("match", "EMAIL:alice@work.org")
+
+      expect(found(filter_on("EMAIL", *both, test: "allof"))).to eq([ "match" ])
+      expect(found(filter_on("EMAIL", *both, test: "anyof"))).to contain_exactly("alice", "bob", "match")
+      expect(found(filter_on("EMAIL", *both))).to contain_exactly("alice", "bob", "match")
+    end
+
+    it "does not answer a param-filter with every card that has the property" do
+      by_type = %(<card:param-filter name="TYPE">#{text_match("work")}</card:param-filter>)
+
+      expect(found(filter_on("EMAIL", by_type))).to be_empty
+      expect(found(filter_on("EMAIL", text_match("alice"), by_type, test: "allof"))).to be_empty
+      expect(found(filter_on("EMAIL", text_match("alice"), by_type, test: "anyof"))).to eq([ "alice" ])
+    end
+
+    it "applies the limit to matching cards, not to the cards it looked at" do
+      expect(found(filter_on("EMAIL", text_match("carol")), limit: 1)).to eq([ "carol" ])
+      expect(found(filter_on("EMAIL", text_match("example.com")), limit: 1).size).to eq(1)
+    end
+
+    it "finds matches beyond the first batch of a large book" do
+      stub_const("CardDav::Handlers::ReportHandler::QUERY_BATCH_SIZE", 2)
+      store("last", "EMAIL:last@example.com")
+
+      expect(found(filter_on("EMAIL", text_match("example.com")))).to contain_exactly("alice", "carol", "last")
+    end
+
+    it "refuses a prop-filter that names no property" do
+      dav_report "#{base}/", body: query_xml(filters: "<card:prop-filter/>"), user: user
+
+      expect(response).to have_http_status(400)
+    end
+  end
+
   describe "multiget edge cases" do
     it "returns proper statuses for mix of existing and non-existing" do
       xml = <<~XML

@@ -3,6 +3,10 @@ module Api
   # spam DB after an operator taps "Report globally" in the ntfy
   # notification. Idempotent — re-reporting bumps `report_count`.
   class SpamReportsController < BaseController
+    # What a per-user token may send: the operator's own reports and the ones
+    # callscreen files automatically.
+    USER_TOKEN_SOURCES = %w[ntfy_report feed:callscreen_auto].freeze
+
     def create
       e164 = SpamNumber.normalize_e164(params[:phone])
       return render(json: { ok: false, error: "invalid_phone" }, status: :unprocessable_entity) if e164.nil?
@@ -24,15 +28,15 @@ module Api
     private
 
     # The list screens every user's calls. A token that belongs to one user
-    # reports under that user's name and as an operator report only — it can
-    # neither speak for someone else nor pose as a curated feed.
+    # reports under that user's name and as callscreen only — it can neither
+    # speak for someone else nor pose as a curated feed.
     def reporter
       return api_authenticated_user.username if api_authenticated_user
       params[:submitted_by_username].to_s.presence
     end
 
     def valid_source?(source)
-      return source == "ntfy_report" if api_authenticated_user
+      return USER_TOKEN_SOURCES.include?(source) if api_authenticated_user
 
       SpamNumber::SOURCES_WHITELIST.include?(source) ||
         source.match?(SpamNumber::FEED_SOURCE_FORMAT)

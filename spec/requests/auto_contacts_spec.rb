@@ -67,6 +67,14 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(response.body).not_to include("+390298765432")
     end
 
+    it "explains the unverified mark while there are contacts to review" do
+      auto_contact_for(user, name: "? Mario Rossi")
+
+      get auto_contacts_path
+
+      expect(doc.text.squish).to include("A name starting with “?” is unverified")
+    end
+
     it "links each entry to its contact page" do
       auto_contact = auto_contact_for(user)
       contact = auto_contact.contact
@@ -109,7 +117,115 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(doc.at_css(%(.empty-state a[href="#{edit_profile_path}"]))).to be_present
     end
 
+    it "says what does not work when every address book is shared" do
+      create(:addressbook_share, :public_link, addressbook: default_book(user))
+
+      get auto_contacts_path
+
+      notice = doc.at_css(".auto-unavailable")
+      expect(notice.text.squish).to include("cannot be added")
+      expect(notice.at_css(%(a[href="#{new_addressbook_path}"]))).to be_present
+      expect(doc.text.squish).not_to include("Adding unknown callers is on")
+    end
+
+    it "marks a caller the user has corrected as edited, not unverified" do
+      contact = auto_contact_for(user, name: "? Mario Rossi").contact
+      contact.update!(vcard_data: contact.vcard_data.sub("FN:? Mario Rossi", "FN:Mario Bianchi"))
+
+      get auto_contacts_path
+
+      expect(doc.css(".auto-card .status-badge").map { |badge| badge.text.strip }).to eq(["Edited by you"])
+
+      get addressbook_contact_path(default_book(user).uri, contact.uri)
+      expect(doc.at_css(".auto-banner").text.squish).to include("Added automatically after a call — edited by you.")
+    end
+
+    {
+      { "reason" => "daily_limit" } => "Not looked up: the server's daily limit was reached",
+      { "reason" => "disabled_by_user" } => "Not looked up: online lookup is switched off in your profile",
+      { "reason" => ["x"] } => "Not looked up: online lookup was switched off",
+      nil => "Not looked up: online lookup was switched off"
+    }.each do |enrichment, message|
+      it "says why a lookup was skipped, given #{enrichment.inspect}" do
+        auto_contact_for(user, enrichment_status: "skipped", enrichment: enrichment)
+
+        get auto_contacts_path
+
+        expect(doc.at_css(".auto-card").text.squish).to include(message)
+      end
+    end
+
+    it "says when a result was not written to the contact, and why" do
+      auto_contact_for(user, enrichment_status: "found",
+                             enrichment: { "name" => "Studio Verdi", "applied" => false, "not_applied_reason" => "low_confidence" })
+      auto_contact_for(user, phone: "+390233333333", enrichment_status: "found",
+                             enrichment: { "name" => "Studio Neri", "applied" => false, "not_applied_reason" => "edited" })
+      auto_contact_for(user, phone: "+390244444444", enrichment_status: "found",
+                             enrichment: { "name" => "Studio Blu", "applied" => true })
+
+      get auto_contacts_path
+
+      card = ->(name) { doc.css(".auto-card").find { |node| node.text.include?(name) }.text.squish }
+      expect(card.call("Studio Verdi")).to include("Not added to the contact: the result is too uncertain.")
+      expect(card.call("Studio Neri")).to include("Not added to the contact: you edited this contact.")
+      expect(card.call("Studio Blu")).not_to include("Not added to the contact")
+    end
+
+    it "shows a fruitless repeat next to the earlier result" do
+      auto_contact_for(user, enrichment_status: "found", enrichment: {
+        "name" => "Studio Verdi", "last_attempt" => { "at" => "2026-12-22T14:05:00Z", "outcome" => "not_found" }
+      })
+
+      get auto_contacts_path
+
+      expect(doc.at_css(".auto-card").text.squish).to include(
+        "Studio Verdi", "Last attempt on 22 Dec 2026 14:05 UTC: nothing found. The earlier result is shown."
+      )
+    end
+
+    it "keeps showing the earlier result when a repeat fails" do
+      auto_contact_for(user, enrichment_status: "failed", enrichment: { "found" => true, "name" => "Studio Verdi" })
+
+      get auto_contacts_path
+
+      expect(doc.at_css(".auto-card").text.squish).to include("Lookup failed. The earlier result is shown.", "Studio Verdi")
+    end
+
+    ["oops", { "at" => 5, "outcome" => ["x"] }, { "at" => "yesterday", "outcome" => "not_found" }].each do |attempt|
+      it "renders when the last attempt is #{attempt.inspect}" do
+        auto_contact_for(user, enrichment_status: "found", enrichment: { "name" => "Studio Verdi", "last_attempt" => attempt })
+
+        get auto_contacts_path
+
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include("Studio Verdi")
+      end
+    end
+
+    it "offers no lookup to a user for whom lookups are off" do
+      allow(Contacts::NumberLookup).to receive(:enabled?).and_return(true)
+      user.update!(online_enrichment: false)
+      auto_contact = auto_contact_for(user, enrichment_status: "skipped")
+
+      get auto_contacts_path
+
+      expect(doc.at_css(%(form[action^="#{retry_enrichment_auto_contact_path(auto_contact)}"]))).to be_nil
+    end
+
+    it "names the button after whether a lookup was already made" do
+      allow(Contacts::NumberLookup).to receive(:enabled?).and_return(true)
+      never = auto_contact_for(user, enrichment_status: "skipped")
+      before = auto_contact_for(user, phone: "+390233333333", enrichment_status: "not_found", enriched_at: 1.day.ago)
+
+      get auto_contacts_path
+
+      label = ->(row) { doc.at_css(%(form[action^="#{retry_enrichment_auto_contact_path(row)}"] button)).text.strip }
+      expect(label.call(never)).to eq("Look up online")
+      expect(label.call(before)).to eq("Look up again")
+    end
+
     it "offers another lookup only when none is in flight" do
+      allow(Contacts::NumberLookup).to receive(:enabled?).and_return(true)
       pending_one = auto_contact_for(user, enrichment_status: "pending")
       failed_one = auto_contact_for(user, name: "Failed Lookup", phone: "+390233333333", enrichment_status: "failed")
 
@@ -256,6 +372,23 @@ RSpec.describe "Auto contacts review queue", type: :request do
         post retry_enrichment_auto_contact_path(auto_contact)
 
         expect(response).to redirect_to(auto_contacts_path)
+        expect(flash[:alert]).to eq("A lookup is already running.")
+        expect(flash[:notice].to_s).not_to include("Lookup queued")
+      end
+
+      it "restarts a lookup that died, once" do
+        auto_contact = auto_contact_for(user, enrichment_status: "pending")
+        auto_contact.update_columns(updated_at: 2.hours.ago)
+        allow(EnrichCallerContactJob).to receive(:perform_later)
+
+        get auto_contacts_path
+        expect(doc.at_css(".auto-card").text).to include("The lookup did not finish")
+        expect(doc.at_css(%(form[action^="#{retry_enrichment_auto_contact_path(auto_contact)}"]))).to be_present
+
+        2.times { post retry_enrichment_auto_contact_path(auto_contact) }
+
+        expect(EnrichCallerContactJob).to have_received(:perform_later).with(auto_contact.id).once
+        expect(flash[:alert]).to eq("A lookup is already running.")
       end
 
       it "refuses when the user switched lookups off" do

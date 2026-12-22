@@ -127,6 +127,55 @@ RSpec.describe "CardDAV E2EE Support", type: :request do
       expect(contact.reload.contact_groups).to be_empty
     end
 
+    it "takes the group of an encrypted group card away" do
+      card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:team-001\r\nKIND:group\r\nFN:Team\r\nMEMBER:urn:uuid:plain-001\r\nEND:VCARD\r\n"
+      dav_put "#{base}/team.vcf", body: card, user: user
+      expect(ab.contact_groups.find_by!(name: "Team").contacts.pluck(:uid)).to eq(["plain-001"])
+
+      dav_put "#{base}/team.vcf", body: encrypted_blob, user: user,
+              content_type: "application/octet-stream", headers: { "HTTP_X_E2EE_UID" => "team-001" }
+
+      expect(response).to have_http_status(204)
+      expect(ab.contact_groups.pluck(:name)).to eq(["Friends"])
+    end
+
+    context "when it was added by the server and is still waiting for review" do
+      let(:contact) { ab.contacts.find_by!(uri: "plain.vcf") }
+
+      before do
+        contact.update!(call_screening_policy: "screen")
+        AutoContact.create!(contact: contact, kind: "caller", phone: "+393331234567", call_summary: "Asked for a call back",
+                            written_etag: contact.etag)
+      end
+
+      it "is encrypted, and what the server knew about the call goes" do
+        encrypt!
+
+        expect(response).to have_http_status(204)
+        expect(contact.reload).to be_encrypted
+        expect(contact.call_screening_policy).to be_nil
+        expect(AutoContact.where(contact_id: contact.id)).to be_empty
+      end
+
+      it "still answers 409 for a policy the user chose" do
+        contact.update!(call_screening_policy: "allow")
+
+        encrypt!
+
+        expect(response).to have_http_status(409)
+        expect(contact.reload).not_to be_encrypted
+        expect(contact.auto_contact).to be_present
+      end
+    end
+
+    it "answers 409 for a screen policy on an ordinary contact" do
+      ab.contacts.find_by!(uri: "plain.vcf").update!(call_screening_policy: "screen")
+
+      encrypt!
+
+      expect(response).to have_http_status(409)
+    end
+
     it "answers 409, not 500, when the contact carries a screening policy the server could no longer apply" do
       contact = ab.contacts.find_by!(uri: "plain.vcf")
       contact.update!(call_screening_policy: "block")

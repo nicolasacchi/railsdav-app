@@ -1,11 +1,12 @@
 namespace :groups do
-  desc "Backfill contact groups from existing vCard CATEGORIES and KIND:group data"
+  desc "Add missing group memberships from existing vCard CATEGORIES and group cards (removes none)"
   task backfill: :environment do
-    Contact.find_each do |contact|
-      contact.send(:sync_groups_from_vcard)
+    before = ContactGroupMembership.count
+    Contact.unencrypted.non_bootstrap.find_each do |contact|
+      contact.add_group_memberships!
     rescue => e
       puts "Error processing contact #{contact.id}: #{e.message}"
     end
-    puts "Done backfilling groups."
+    puts "Added #{ContactGroupMembership.count - before} group memberships."
   end
 end

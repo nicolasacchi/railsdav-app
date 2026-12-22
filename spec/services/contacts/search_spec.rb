@@ -1,4 +1,5 @@
 require "rails_helper"
+require "rake"
 
 RSpec.describe Contacts::Search do
   let(:user) { create(:user) }
@@ -51,6 +52,30 @@ RSpec.describe Contacts::Search do
       create_search_contact(name: "other", content: "", phone_digits: "443331234567")
 
       expect(described_class.call(scope, "+39 (333) 123-4567")).to contain_exactly(jose)
+    end
+
+    it "finds a number by its national and its international spelling, whichever was saved" do
+      cards = { "national" => "333 1234567", "international" => "+39 333 1234567", "other" => "+39 333 7654321" }
+      national, international, = cards.map do |name, phone|
+        create(:contact, addressbook: addressbook, vcard_data: Vcard::Parser.generate(full_name: name, phones: [phone]))
+      end
+
+      ["+39 333 1234567", "333 1234567", "3331234567", "+393331234567"].each do |query|
+        expect(described_class.call(scope, query)).to contain_exactly(national, international)
+      end
+    end
+
+    it "finds contacts saved before the international digits were indexed once the projections are rebuilt" do
+      contact = create(:contact, addressbook: addressbook,
+                                 vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:old\r\nORG:Acme;Sales\r\nTEL:333 1234567\r\nEND:VCARD\r\n")
+      contact.update_columns(search_phone_digits: "3331234567", cached_display_name: "Acme;Sales")
+      expect(described_class.call(scope, "+393331234567")).to be_empty
+
+      Rails.application.load_tasks unless Rake::Task.task_defined?("contacts:rebuild_search_projections")
+      expect { Rake::Task["contacts:rebuild_search_projections"].execute }.to output(/1 contacts/).to_stdout
+
+      expect(described_class.call(scope, "+393331234567")).to contain_exactly(contact)
+      expect(contact.reload.cached_display_name).to eq("333 1234567")
     end
 
     it "ANDs independent digit tokens regardless of their order" do

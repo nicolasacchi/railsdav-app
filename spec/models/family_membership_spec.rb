@@ -64,4 +64,12 @@ RSpec.describe FamilyMembership, type: :model do
       expect(invitation).not_to be_owner
     end
   end
+
+  it "cannot accept an invitation that was cancelled in the meantime" do
+    stale = FamilyMembership.find(family.invite!(user).id)
+    FamilyMembership.find(stale.id).destroy!
+
+    expect { stale.accept! }.to raise_error(ActiveRecord::RecordNotFound)
+    expect(user.reload.family).to be_nil
+  end
 end

@@ -167,6 +167,18 @@ RSpec.describe "Contact search", type: :request do
     end
   end
 
+  it "points every letter of the alphabet bar at a section that exists" do
+    create_search_contact("Alpha Person")
+    create_search_contact("123 Taxi")
+
+    get all_contacts_path
+
+    page = response.parsed_body
+    targets = page.css(".alphabet-bar a").map { |link| link["href"].delete_prefix("#") }
+    names = targets.map { |id| page.at_css(%([id="#{id}"] .contact-name a)).text.strip }
+    expect(names).to eq(["Alpha Person", "123 Taxi"])
+  end
+
   it "preserves the query when following pagination to later matching results" do
     60.times do |index|
       create_search_contact(format("José Search Target %02d", index + 1))

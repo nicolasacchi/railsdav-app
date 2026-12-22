@@ -1,22 +1,20 @@
 require "erb"
-require "cgi"
 
 module CardDav
   module ResponseHelper
     # Percent-encode a resource name for use as a URL path segment. Emits %20 for
     # spaces (not "+") so the href is a valid RFC 3986 URI reference that clients
     # can echo back and we can decode symmetrically. Safe URIs (UUID.vcf) are
-    # unchanged. Contact URIs are CGI.unescaped on the way in (RequestContext),
+    # unchanged. Contact URIs are percent-decoded on the way in (RequestContext),
     # so they must be re-encoded here to round-trip.
     def encode_uri_segment(segment)
       ERB::Util.url_encode(segment.to_s)
     end
 
-    # Inverse of the request path decoding in RequestContext#path_segments, so a
-    # multiget href resolves to the same stored uri regardless of escaping.
-    # Path decoding, not form decoding: a literal "+" in a card name stays a "+".
+    # A multiget href resolves to the same stored uri as a request path; nil,
+    # which no card has, when it cannot be decoded.
     def decode_uri_segment(segment)
-      Rack::Utils.unescape_path(segment.to_s)
+      RequestContext.decode_segment(segment.to_s)
     end
 
     # Where a client that asked for this addressbook must look for it and its

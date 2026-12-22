@@ -5,16 +5,20 @@
 <% what_is_shared = capture do %>
   <div class="card">
     <h2>What is shared</h2>
+    <p>For example: the plumber is saved in Anna's contacts and calls Marco, who does not have the number. Marco gets a copy of Anna's contact, so he knows who called.</p>
     <ul class="family-explainer">
-      <li>When a contact saved by one family member calls another member, that member automatically gets a copy of the contact in their “<%= Railsdav.family_group_name %>” group.</li>
-      <li>Private notes and groups are not copied.</li>
+      <li>It works the same way between all members: your contacts can be copied to them, and theirs to you. The owner only manages who is in the family.</li>
+      <li>Nothing is copied until that contact actually calls a member whose calls are screened by a service connected to this server. Members cannot browse each other's address books.</li>
+      <li>Only calls that were understood count. Spam, and calls that ended before the caller made clear what they wanted, copy nothing.</li>
+      <li>The copy goes into the “<%= Railsdav.family_group_name %>” group of the member who was called, in an address book they share with nobody. It waits on their Callers page, and its calls are screened, until they keep or remove it.</li>
+      <li>Contacts you have blocked are never shared. Your notes and groups are not copied, and neither are callers added automatically that you have not kept yet.</li>
+      <li>Each member receives at most <%= Contacts::CallerCapture::FAMILY_COPIES_PER_DAY %> copies in 24 hours.</li>
       <li>Encrypted address books are never shared.</li>
-      <li>Each address book can opt out of family sharing in its settings.</li>
-      <li>Nothing is copied until that contact actually calls, and being in a family does not let members browse each other's address books.</li>
       <li>A copy belongs to the person who received it: it stays with them even after someone leaves or the family is deleted.</li>
     </ul>
 
     <h3>Your address books</h3>
+    <p class="text-muted">Address books are shared unless you opt out: open Settings and untick “Share with my family”.</p>
     <% unless @family %>
       <p class="text-muted">These settings take effect once you are in a family.</p>
     <% end %>
@@ -46,6 +50,10 @@
   </div>
 </div>
 
+<% if (unavailable_reason = Contacts::CallerCapture.unavailable_reason(current_user)) %>
+  <%= render "auto_contacts/unavailable", reason: unavailable_reason %>
+<% end %>
+
 <% if @invitations.any? %>
   <%= what_is_shared %>
 
@@ -60,10 +68,10 @@
             invited you to join
             <span class="share-username"><%= invitation.family.name %></span>
           </span>
-          <span class="contact-meta"><%= invitation.created_at.strftime("%b %d, %Y") %></span>
+          <span class="contact-meta">invited <%= admin_time(invitation.created_at) %></span>
           <span class="family-row-actions">
             <% if @family %>
-              <span class="contact-meta">Leave your current family to accept</span>
+              <span class="contact-meta"><%= owner ? "Delete" : "Leave" %> your current family to accept</span>
             <% else %>
               <%= button_to "Accept", accept_family_membership_path(invitation), method: :post, class: "btn btn-sm btn-primary", form: { style: "display: inline;" } %>
             <% end %>
@@ -105,9 +113,9 @@
           <% end %>
           <span class="contact-meta">
             <% if membership.pending? %>
-              invited <%= membership.created_at.strftime("%b %d, %Y") %>
+              invited <%= admin_time(membership.created_at) %>
             <% else %>
-              joined <%= membership.updated_at.strftime("%b %d, %Y") %>
+              joined <%= admin_time(membership.updated_at) %>
             <% end %>
           </span>
           <% if owner && !family_owner %>
@@ -128,12 +136,16 @@
       <p class="text-muted" style="margin-top: 0.5rem;"><%= pluralize(pending_count, "invitation") %> pending.</p>
     <% end %>
 
+    <% if @memberships.count(&:accepted?) == 1 %>
+      <p class="text-muted" style="margin-top: 0.5rem;">You are the only member so far. Nothing is shared until someone accepts an invitation.</p>
+    <% end %>
+
     <% if owner %>
       <h3>Invite someone</h3>
       <% if @memberships.size >= Family::MAX_MEMBERS %>
         <p class="text-muted">This family is full (<%= Family::MAX_MEMBERS %> people, pending invitations included). Remove a member or cancel an invitation to invite someone else.</p>
       <% else %>
-        <p class="text-muted">They need an account here already and have to accept before anything is shared. A family can have up to <%= Family::MAX_MEMBERS %> people, pending invitations included.</p>
+        <p class="text-muted">They need an account here already. We email them, and they accept or decline on their own Family page; until then nothing is shared with them. A family can have up to <%= Family::MAX_MEMBERS %> people, pending invitations included.</p>
         <%= form_tag family_memberships_path, method: :post, class: "share-form" do %>
           <input type="email" name="email" placeholder="Email address" class="search-input" required aria-label="Email address to invite">
           <button type="submit" class="btn btn-sm btn-primary">Invite</button>
@@ -158,7 +170,7 @@
 <% else %>
   <div class="card">
     <h2>Start a family</h2>
-    <p>A family is a small group of people who trust each other, up to <%= Family::MAX_MEMBERS %>. When a contact saved by one member calls another member, that member gets a copy automatically, so everyone recognises the caller. You invite people by email, and each of them has to accept.</p>
+    <p>A family is a small group of people who trust each other, up to <%= Family::MAX_MEMBERS %>. When a contact saved by one member calls another member, that member gets a copy automatically, so everyone recognises the caller. Next you invite people by email, and each of them has to accept.</p>
     <%= form_tag family_path, method: :post, class: "form" do %>
       <div class="form-group">
         <label for="family_name">Family name</label>

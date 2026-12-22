@@ -114,6 +114,32 @@ RSpec.describe "Account security", type: :request do
       expect(invitee.shared_addressbooks).to eq([ book ])
     end
 
+    describe "followed from the mail" do
+      let(:mail) { ShareMailer.invitation_new_user(share) }
+      let(:mailed_paths) do
+        button = Nokogiri::HTML(mail.html_part.decoded).at_xpath("//a[text()='Accept invitation']")
+        [mail.text_part.decoded[%r{https?://\S+}], button["href"]].map { |url| URI(url).request_uri }
+      end
+
+      it "is accepted by logging in when the account was created in the meantime" do
+        invitee = create(:user, email: "invited@example.com")
+        expect(mailed_paths.uniq.size).to eq(1)
+
+        get mailed_paths.first
+        expect(response).to redirect_to(login_path)
+        login_as(invitee)
+        follow_redirect!
+
+        expect(share.reload).to have_attributes(status: "accepted", user_id: invitee.id)
+      end
+
+      it "leads to registration when there is still no account" do
+        get mailed_paths.first
+
+        expect(response).to redirect_to(register_path(invitation: share.invitation_token))
+      end
+    end
+
     it "cannot be accepted by a different logged-in account" do
       create(:user, email: "invited@example.com")
       login_as(user)

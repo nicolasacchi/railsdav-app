@@ -3,6 +3,13 @@ module CardDav
     class ReportHandler
       include ResponseHelper
 
+      # A card may carry an inline photo of up to 1 MB, so a query reads the
+      # book in small steps.
+      QUERY_BATCH_SIZE = 200
+
+      INVALID_SYNC_TOKEN_XML =
+        %(<?xml version="1.0" encoding="UTF-8"?>\n<d:error xmlns:d="DAV:"><d:valid-sync-token/></d:error>\n).freeze
+
       def initialize
         @resolvers = [
           Properties::DavProperties.new,
@@ -60,7 +67,6 @@ module CardDav
 
       def handle_sync_collection(context, addressbook, parsed)
         ms = Xml::MultiStatus.new
-        owner = addressbook.user
 
         if parsed[:sync_token].nil? || parsed[:sync_token].strip.empty?
           # Initial sync: return all contacts
@@ -74,7 +80,7 @@ module CardDav
           token_value = Addressbook.parse_sync_token(parsed[:sync_token])
 
           if token_value.nil? || token_value > addressbook.sync_token
-            return xml_response(403, error_xml("valid-sync-token"))
+            return xml_response(403, INVALID_SYNC_TOKEN_XML)
           end
 
           changes = addressbook.sync_changes.since_token(token_value).order(:sync_token)
@@ -109,70 +115,81 @@ module CardDav
       end
 
       def handle_query(context, addressbook, parsed)
-        ms = Xml::MultiStatus.new
-        owner = addressbook.user
+        prop_filters = parsed.dig(:filter, :prop_filters).presence
+        return bad_request("prop-filter requires a name") if prop_filters&.any? { |pf| pf[:name].blank? }
 
-        contacts = if parsed[:filter] && parsed[:filter][:prop_filters]&.any?
-          result = filter_contacts(addressbook, parsed[:filter])
-          parsed[:limit] ? result.first(parsed[:limit]) : result
+        # Encrypted contacts cannot be searched by content. The filter is not
+        # narrowed in SQL: folding, quoted-printable, escapes and non-ASCII case
+        # can each hide a match from LIKE.
+        contacts = if prop_filters
+          addressbook.contacts.unencrypted
         else
-          scope = addressbook.contacts
-          scope = scope.limit(parsed[:limit]) if parsed[:limit]
-          scope.to_a
+          contacts_for_props(addressbook.contacts, parsed[:props]).limit(parsed[:limit])
         end
 
-        contacts.each do |contact|
-          href = contact_href(context, addressbook, contact.uri)
-          ms.add_response(href: href) do |resp|
+        ms = Xml::MultiStatus.new
+        found = 0
+        contacts.find_each(batch_size: QUERY_BATCH_SIZE) do |contact|
+          next if prop_filters && !filter_matches?(contact, parsed[:filter])
+
+          ms.add_response(href: contact_href(context, addressbook, contact.uri)) do |resp|
             resolve_props(resp, parsed[:props], :contact, contact, context)
           end
+          found += 1
+          break if found == parsed[:limit]
         end
 
         xml_response(207, ms.build)
       end
 
-      def filter_contacts(addressbook, filter)
-        # Encrypted contacts cannot be searched by content
-        contacts = addressbook.contacts.where(encrypted: false).to_a
-        prop_filters = filter[:prop_filters]
-        return contacts if prop_filters.blank?
-
-        # RFC 6352 §10.5.1: filter/@test is "anyof" (logical OR, the default) or
-        # "allof" (logical AND). Previously every prop-filter was AND'd regardless.
-        if filter[:test].to_s.downcase == "allof"
-          contacts.select { |c| prop_filters.all? { |pf| prop_filter_matches?(c, pf) } }
-        else
-          contacts.select { |c| prop_filters.any? { |pf| prop_filter_matches?(c, pf) } }
-        end
+      def filter_matches?(contact, filter)
+        satisfied?(filter[:prop_filters], filter[:allof]) { |pf| prop_filter_matches?(contact, pf) }
       end
 
+      # RFC 6352 §10.5.1: the property must exist and one instance of it must
+      # pass the tests, so a card without the property never matches, not even
+      # a negated text-match.
       def prop_filter_matches?(contact, pf)
-        if pf[:is_not_defined]
-          extract_vcard_prop(contact.vcard_data, pf[:name]).nil?
-        elsif pf[:text_match]
-          prop_value = extract_vcard_prop(contact.vcard_data, pf[:name])
-          return false unless prop_value
-          needle = pf[:text_match].downcase
-          haystack = prop_value.downcase
-          case pf[:match_type]
-          when "starts-with" then haystack.start_with?(needle)
-          when "ends-with"   then haystack.end_with?(needle)
-          when "equals"      then haystack == needle
-          else                    haystack.include?(needle)
-          end
-        else
-          # prop-filter without text-match or is-not-defined = property must exist
-          !extract_vcard_prop(contact.vcard_data, pf[:name]).nil?
+        values = instances(contact.vcard_data, pf[:name])
+        return values.empty? if pf[:is_not_defined]
+        return false if values.empty?
+
+        # Parameters are not searchable: a param-filter counts as a test that
+        # fails, so it can only narrow the result.
+        text_matches = pf[:text_matches]
+        return false if pf[:param_filter] && (pf[:allof] || text_matches.empty?)
+        return true if text_matches.empty?
+
+        values.any? do |value|
+          folded = Xml::Parser.casefold(value)
+          satisfied?(text_matches, pf[:allof]) { |text_match| text_matches?(folded, text_match) }
         end
       end
 
-      def extract_vcard_prop(vcard_data, prop_name)
-        pattern = /\A#{Regexp.escape(prop_name)}(?:;[^:]*)?:(.+)/i
-        vcard_data.each_line do |line|
-          match = line.strip.match(pattern)
-          return match[1].strip if match
+      # "TEL" matches in any group, "item1.TEL" only in that one (same section).
+      def instances(vcard, name)
+        group, _, property = name.rpartition(".")
+        return Vcard::Parser.property_values(vcard, name) if group.empty?
+
+        prefix = "#{group}."
+        lines = Vcard::Parser.unfold(vcard.to_s.scrub("")).lines
+        in_group = lines.select { |line| line[0, prefix.length].casecmp?(prefix) }
+        Vcard::Parser.property_values(in_group.join, property)
+      end
+
+      def satisfied?(tests, allof, &block)
+        allof ? tests.all?(&block) : tests.any?(&block)
+      end
+
+      def text_matches?(value, text_match)
+        needle = text_match[:needle]
+        matched = case text_match[:match_type]
+        when "starts-with" then value.start_with?(needle)
+        when "ends-with"   then value.end_with?(needle)
+        when "equals"      then value == needle
+        else                    value.include?(needle)
         end
-        nil
+        matched != text_match[:negate]
       end
 
       def resolve_props(resp, props, resource_type, resource, context)
@@ -196,15 +213,6 @@ module CardDav
             resp.prop_not_found(prop[:namespace], prop[:name])
           end
         end
-      end
-
-      def error_xml(error_type)
-        builder = Nokogiri::XML::Builder.new(encoding: "UTF-8") do |xml|
-          xml["d"].error("xmlns:d" => Xml::DAV_NS) do
-            Xml::MultiStatus.element(xml, "d", error_type)
-          end
-        end
-        builder.to_xml
       end
     end
   end

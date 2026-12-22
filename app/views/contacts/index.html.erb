@@ -48,14 +48,14 @@
       </div>
 
       <% if @groups.any? %>
-        <div class="group-filter">
-          <a href="<%= all_contacts_path({ addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' unless @selected_group_id && @selected_group_id > 0 %>">All</a>
+        <nav class="group-filter" aria-label="Filter by group">
+          <a href="<%= all_contacts_path({ addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' unless @selected_group_id && @selected_group_id > 0 %>" <%= 'aria-current="true"'.html_safe unless @selected_group_id && @selected_group_id > 0 %>>All</a>
           <% @groups.each do |group| %>
-            <a href="<%= all_contacts_path({ group_id: group.id, addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' if @selected_group_id == group.id %>">
+            <a href="<%= all_contacts_path({ group_id: group.id, addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' if @selected_group_id == group.id %>" <%= 'aria-current="true"'.html_safe if @selected_group_id == group.id %>>
               <%= group.name %> <span class="group-count">(<%= @group_counts[group.id].to_i %>)</span>
             </a>
           <% end %>
-        </div>
+        </nav>
       <% end %>
     </div>
 
@@ -79,8 +79,11 @@
         </div>
       <% else %>
         <% (@q.present? ? [[nil, @parsed_contacts]] : @grouped_contacts.sort).each do |letter, items| %>
-          <% unless @q.present? %>
-            <div class="letter-heading" id="letter-<%= letter == '#' ? 'other' : letter %>"><%= letter %></div>
+          <%# One section per letter: headings that share a parent all stick to the
+              top together, and a jump to one that is already stuck goes nowhere. %>
+          <%= tag.section class: "letter-group", id: letter && "letter-#{letter == '#' ? 'other' : letter}" do %>
+          <% if letter %>
+            <h2 class="letter-heading"><%= letter %></h2>
           <% end %>
           <ul class="contact-list">
             <% items.each do |item| %>
@@ -104,11 +107,12 @@
               </li>
             <% end %>
           </ul>
+          <% end %>
         <% end %>
       <% end %>
 
       <% if @pagy.pages > 1 %>
-        <div class="pagination">
+        <nav class="pagination" aria-label="Pages">
           <% if @pagy.previous %>
             <a href="<%= all_contacts_path({ page: @pagy.previous, addressbook_id: @selected_addressbook_id, group_id: @selected_group_id, q: @q.presence }.compact) %>" class="btn btn-sm">&laquo; Prev</a>
           <% else %>
@@ -120,23 +124,23 @@
           <% else %>
             <span class="btn btn-sm disabled">Next &raquo;</span>
           <% end %>
-        </div>
+        </nav>
       <% end %>
     </div>
 
     <% if @q.blank? && @parsed_contacts.any? && @pagy.pages <= 1 %>
-      <div class="alphabet-bar">
+      <nav class="alphabet-bar" aria-label="Jump to letter">
         <% ('A'..'Z').each do |letter| %>
           <% if @grouped_contacts.key?(letter) %>
             <a href="#letter-<%= letter %>"><%= letter %></a>
           <% else %>
-            <a class="disabled"><%= letter %></a>
+            <span aria-hidden="true"><%= letter %></span>
           <% end %>
         <% end %>
         <% if @grouped_contacts.key?("#") %>
-          <a href="#letter-other">#</a>
+          <a href="#letter-other" aria-label="Other">#</a>
         <% end %>
-      </div>
+      </nav>
     <% end %>
   </div>
 
@@ -265,8 +269,12 @@
     if (letter) {
       // Scroll without touching the history, so the open contact stays open.
       e.preventDefault();
-      var heading = document.getElementById(letter.getAttribute("href").slice(1));
-      if (heading) heading.scrollIntoView({ block: "start" });
+      var group = document.getElementById(letter.getAttribute("href").slice(1));
+      // On phones the page itself scrolls, under a sticky navbar whose height
+      // depends on how its content wraps.
+      var phone = window.matchMedia("(max-width: 768px)").matches;
+      group.style.scrollMarginTop = phone ? document.querySelector(".navbar").offsetHeight + "px" : "";
+      group.scrollIntoView({ block: "start" });
       return;
     }
     var link = e.target.closest("[data-panel-link]");

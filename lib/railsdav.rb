@@ -22,6 +22,11 @@ module Railsdav
       ENV["CONTACT_EMAIL"].presence || mailer_from
     end
 
+    # Country assumed for a phone number written without a country code.
+    def phone_default_country
+      ENV.fetch("PHONE_DEFAULT_COUNTRY", "IT")
+    end
+
     # Group (vCard CATEGORIES) that auto-captured unknown callers are filed under.
     def caller_group_name
       ENV.fetch("AUTO_CALLER_GROUP_NAME", "Unknown callers")
@@ -29,7 +34,7 @@ module Railsdav
 
     # Group that contacts copied from a family member are filed under.
     def family_group_name
-      ENV.fetch("FAMILY_GROUP_NAME", "Family")
+      ENV.fetch("FAMILY_GROUP_NAME", "Shared by family")
     end
   end
 end

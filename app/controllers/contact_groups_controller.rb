@@ -1,6 +1,7 @@
 class ContactGroupsController < ApplicationController
   before_action :set_addressbook
   before_action :set_group, only: [:update, :destroy]
+  before_action :refuse_managed_group, only: [:update, :destroy]
 
   def create
     @addressbook.contact_groups.create!(name: params[:name])
@@ -26,9 +27,7 @@ class ContactGroupsController < ApplicationController
       # Update KIND:group vCard FN if exists
       if @group.group_contact
         gc = @group.group_contact
-        # Block form so escape_text's backslashes aren't treated as sub backreferences.
-        new_vcard = gc.vcard_data.sub(/^FN:.+$/i) { "FN:#{Vcard::Parser.escape_text(new_name)}" }
-        gc.update!(vcard_data: new_vcard)
+        gc.rewrite_vcard!(Vcard::Parser.update_full_name(gc.vcard_data, new_name))
         @addressbook.record_sync_change!(uri: gc.uri, change_type: "modified")
       end
     end
@@ -55,6 +54,8 @@ class ContactGroupsController < ApplicationController
     end
 
     redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: "Group deleted. Contacts were not removed."
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: e.message
   end
 
   private
@@ -65,5 +66,13 @@ class ContactGroupsController < ApplicationController
 
   def set_group
     @group = @addressbook.contact_groups.find(params[:id])
+  end
+
+  def refuse_managed_group
+    return unless @group.holds_auto_contacts?
+
+    redirect_back fallback_location: addressbook_path(@addressbook.uri),
+                  alert: "The group \"#{@group.name}\" is managed by the server while it holds contacts waiting for review. " \
+                         "Keep or remove them on the Callers page first."
   end
 end

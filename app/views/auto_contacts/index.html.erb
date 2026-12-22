@@ -1,3 +1,4 @@
+<% content_for :title, "Callers" %>
 <%
   tabs = [
     ["Unknown callers", "caller", @counts.fetch("caller", 0)],
@@ -10,14 +11,52 @@
     "not_found" => "Nothing found online",
     "failed" => "Lookup failed"
   }
+  skip_labels = {
+    "daily_limit" => "Not looked up: the server's daily limit was reached",
+    "disabled_by_user" => "Not looked up: online lookup is switched off in your profile",
+    "lookup_disabled" => "Not looked up: online lookup is not available on this server",
+    "encrypted" => "Not looked up: the address book is encrypted"
+  }
+  not_applied_labels = {
+    "low_confidence" => "Not added to the contact: the result is too uncertain.",
+    "edited" => "Not added to the contact: you edited this contact."
+  }
+  attempt_outcomes = {
+    "not_found" => "nothing found",
+    "daily_limit" => "daily limit reached",
+    "disabled_by_user" => "switched off in your profile",
+    "lookup_disabled" => "not available on this server",
+    "encrypted" => "the address book is encrypted"
+  }
+  call_outcomes = {
+    "legit" => "looked genuine",
+    "voicemail" => "left a voicemail"
+  }
+  unverified_mark = AutoContact::UNVERIFIED_PREFIX.strip
+  unavailable_reason = Contacts::CallerCapture.unavailable_reason(current_user)
 %>
 <div class="container">
   <div class="page-header">
-    <h1>Added automatically</h1>
+    <h1>Callers</h1>
   </div>
   <p class="text-muted auto-intro">
-    Contacts the server created for you. Keep the ones you want as ordinary contacts, remove the rest.
+    People who called you and were added to your contacts automatically. Decide here which ones stay.
   </p>
+
+  <%= render "auto_contacts/unavailable", reason: unavailable_reason if unavailable_reason %>
+
+  <% if @auto_contacts.any? %>
+    <details class="card auto-help">
+      <summary>What Keep and Remove do, and what the “<%= unverified_mark %>” means</summary>
+      <ul class="family-explainer">
+        <li><strong>Keep</strong> makes it an ordinary contact. It leaves this page and its “<%= Railsdav.caller_group_name %>” or “<%= Railsdav.family_group_name %>” group, and its calls follow your address book's call screening setting.</li>
+        <li><strong>Remove</strong> deletes it from your address book and from every synced device. If the number calls again, it can be added again.</li>
+        <li>Until you choose, the contact stays on your devices and its calls are still screened.</li>
+        <li>A name starting with “<%= unverified_mark %>” is unverified: it is what the caller said or what an online lookup found. The “<%= unverified_mark %>” goes away when you keep the contact.</li>
+        <li><strong>Edited by you</strong> means you corrected the contact yourself. Calls from it are still screened until you keep it.</li>
+      </ul>
+    </details>
+  <% end %>
 
   <nav class="auto-tabs" aria-label="Filter by origin">
     <% tabs.each do |label, kind, count| %>
@@ -31,12 +70,24 @@
     <div class="card">
       <div class="empty-state">
         <p>Nothing to review here.</p>
-        <p>
-          When someone calls you from a number that is not in your contacts, they are added to the
-          "<%= Railsdav.caller_group_name %>" group and listed here with what they said and what an online
-          lookup of the number found. Contacts copied from a family member who called you are listed here too.
-        </p>
-        <p>You can switch this off in your <%= link_to "profile", edit_profile_path %>.</p>
+        <% if @kind != "family" %>
+          <p>
+            When a call screening service is connected to your account and someone calls from a number that is not in
+            your contacts, they are added to the “<%= Railsdav.caller_group_name %>” group and listed here with what
+            they said and what an online lookup of the number found. You then keep or remove each one. Names start
+            with “<%= unverified_mark %>” until you keep them, because nobody has verified them.
+          </p>
+          <p>
+            <% unless unavailable_reason %>Adding unknown callers is <%= current_user.auto_capture_callers? ? "on" : "off" %>.<% end %>
+            The switch for unknown callers is in your <%= link_to "profile", edit_profile_path %>.
+          </p>
+        <% end %>
+        <% if @kind != "caller" %>
+          <p>
+            When someone saved in a family member's contacts calls you, you get a copy of that contact and it is listed
+            here. See the <%= link_to "Family page", family_path %> for what is shared with whom.
+          </p>
+        <% end %>
       </div>
     </div>
   <% end %>
@@ -46,9 +97,11 @@
     <article class="card auto-card">
       <div class="auto-card-head">
         <div class="auto-card-title">
-          <%= link_to contact.cached_display_name.presence || auto_contact.phone,
-                      addressbook_contact_path(contact.addressbook.uri, contact.uri), class: "contact-name" %>
-          <% if auto_contact.caller? %>
+          <h2 style="margin: 0;"><%= link_to contact.cached_display_name.presence || auto_contact.phone,
+                      addressbook_contact_path(contact.addressbook.uri, contact.uri), class: "contact-name" %></h2>
+          <% if auto_contact.edited_by_user? %>
+            <span class="status-badge">Edited by you</span>
+          <% elsif auto_contact.caller? %>
             <span class="status-badge status-warning">Unverified</span>
           <% end %>
         </div>
@@ -61,8 +114,8 @@
         <p class="contact-meta">
           <%= pluralize(auto_contact.call_count, "call") %><% if auto_contact.last_call_at %>
             &middot; last call
-            <time datetime="<%= auto_contact.last_call_at.iso8601 %>" title="<%= auto_contact.last_call_at.strftime("%b %d, %Y at %H:%M %Z") %>"><%= time_ago_in_words(auto_contact.last_call_at) %> ago</time><% end %><% if auto_contact.last_call_status.present? %>
-            &middot; <%= auto_contact.last_call_status.humanize(capitalize: false) %><% end %>
+            <time datetime="<%= auto_contact.last_call_at.iso8601 %>" title="<%= admin_time(auto_contact.last_call_at) %>"><%= time_ago_in_words(auto_contact.last_call_at) %> ago</time><% end %><% if auto_contact.last_call_status.present? %>
+            &middot; <%= call_outcomes.fetch(auto_contact.last_call_status) { |status| status.humanize(capitalize: false) } %><% end %>
         </p>
 
         <% said = [
@@ -84,12 +137,34 @@
 
         <div class="auto-section">
           <h3>Online lookup</h3>
-          <p class="contact-meta"><%= lookup_labels.fetch(auto_contact.enrichment_status, "Lookup off") %></p>
+          <%
+            # Written by a web search: every value may be missing, mistyped or hostile.
+            enrichment = auto_contact.enrichment.is_a?(Hash) ? auto_contact.enrichment : {}
+            status = auto_contact.enrichment_status
+            lookup_label =
+              if status == "skipped"
+                skip_labels.fetch(enrichment["reason"], "Not looked up: online lookup was switched off")
+              elsif status == "pending" && !auto_contact.lookup_in_progress?
+                "The lookup did not finish"
+              else
+                lookup_labels.fetch(status, "Not looked up yet")
+              end
+            last_attempt = enrichment["last_attempt"].is_a?(Hash) ? enrichment["last_attempt"] : {}
+            attempt_outcome = attempt_outcomes[last_attempt["outcome"]]
+            attempt_at = parse_time(last_attempt["at"])
+            # A repeated lookup that is running or failed leaves the earlier hit in place.
+            result_shown = status == "found" || enrichment["found"] == true
+          %>
+          <p class="contact-meta"><%= lookup_label %><%= ". The earlier result is shown." if result_shown && status != "found" && status != "pending" %></p>
+          <% if attempt_outcome && status == "found" %>
+            <p class="contact-meta">Last attempt<%= " on #{admin_time(attempt_at)}" if attempt_at %>: <%= attempt_outcome %>. The earlier result is shown.</p>
+          <% end %>
 
-          <% if auto_contact.enrichment_status == "found" %>
+          <% if result_shown %>
+            <% if enrichment["applied"] == false %>
+              <p class="contact-meta"><strong><%= not_applied_labels.fetch(enrichment["not_applied_reason"], "Not added to the contact.") %></strong></p>
+            <% end %>
             <%
-              # Written by a web search: every value may be missing, mistyped or hostile.
-              enrichment = auto_contact.enrichment.is_a?(Hash) ? auto_contact.enrichment : {}
               facts = [
                 ["Name", "name"], ["Organization", "organization"], ["Category", "category"],
                 ["Address", "address"], ["Summary", "summary"]
@@ -139,12 +214,13 @@
 
       <div class="auto-card-actions">
         <%= button_to "Keep", confirm_auto_contact_path(auto_contact, kind: @kind), class: "btn btn-sm btn-primary" %>
-        <% if auto_contact.caller? && auto_contact.enrichment_status != "pending" %>
-          <%= button_to "Look up again", retry_enrichment_auto_contact_path(auto_contact, kind: @kind), class: "btn btn-sm" %>
+        <% if auto_contact.caller? && lookup_enabled? && !auto_contact.lookup_in_progress? %>
+          <% never_looked_up = auto_contact.enriched_at.nil? && auto_contact.enrichment_status.in?(%w[none skipped]) %>
+          <%= button_to never_looked_up ? "Look up online" : "Look up again", retry_enrichment_auto_contact_path(auto_contact, kind: @kind), class: "btn btn-sm" %>
         <% end %>
         <%= button_to "Remove", auto_contact_path(auto_contact, kind: @kind), method: :delete,
               class: "btn btn-sm btn-danger",
-              data: { turbo_confirm: "Remove this contact? It is deleted from your addressbook and from every synced device." } %>
+              data: { turbo_confirm: "Remove this contact? It is deleted from your address book and from every synced device." } %>
       </div>
     </article>
   <% end %>
@@ -165,12 +241,3 @@
     </div>
   <% end %>
 </div>
-
-<%= javascript_tag nonce: true do %>
-// Turbo honours data-turbo-confirm itself; without it a destructive submit would go through unasked.
-document.addEventListener("submit", function(e) {
-  if (window.Turbo) return;
-  var message = (e.submitter && e.submitter.getAttribute("data-turbo-confirm")) || e.target.getAttribute("data-turbo-confirm");
-  if (message && !window.confirm(message)) e.preventDefault();
-});
-<% end %>

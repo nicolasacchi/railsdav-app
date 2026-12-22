@@ -7,33 +7,58 @@
       <% @contact.errors.full_messages.each do |msg| %>
         <p><%= msg %></p>
       <% end %>
+      <% if @unsaved_fields.present? || @unsaved_raw %>
+        <p>What you had entered:</p>
+        <dl id="unsaved-input">
+          <% @unsaved_fields.each do |label, text| %>
+            <dt><strong><%= label %></strong></dt>
+            <dd style="white-space: pre-wrap;"><%= text.presence || "(empty)" %></dd>
+          <% end %>
+          <% if @unsaved_raw %>
+            <dt><strong>Raw vCard</strong></dt>
+            <dd class="form-group"><textarea readonly rows="8" aria-label="Raw vCard you had entered"><%= "\n#{@unsaved_raw}" %></textarea></dd>
+          <% end %>
+        </dl>
+      <% end %>
     </div>
   <% end %>
 
-  <div class="form-group">
-    <%= f.label :first_name, "First Name" %>
-    <%= f.text_field :first_name, value: display&.first_name %>
-  </div>
-  <div class="form-group">
-    <%= f.label :last_name, "Last Name" %>
-    <%= f.text_field :last_name, value: display&.last_name %>
-  </div>
+  <% if editing %>
+    <%# Tells #update which version of the card this page shows. %>
+    <%= f.hidden_field :card_etag, value: @contact.etag_in_database %>
+  <% end %>
 
-  <details>
-    <summary>Name details</summary>
+  <% if editing && display && nameless_card?(display) %>
     <div class="form-group">
-      <%= f.label :name_prefix, "Prefix (Dr., Mr.)" %>
-      <%= f.text_field :name_prefix, value: display&.name_prefix %>
+      <%= f.label :full_name, "Name" %>
+      <%= f.text_field :full_name, value: editable_name(display), placeholder: display.full_name %>
+    </div>
+  <% else %>
+    <div class="form-group">
+      <%= f.label :first_name, "First Name" %>
+      <%= f.text_field :first_name, value: display&.first_name %>
     </div>
     <div class="form-group">
-      <%= f.label :middle_name, "Middle Name" %>
-      <%= f.text_field :middle_name, value: display&.middle_name %>
+      <%= f.label :last_name, "Last Name" %>
+      <%= f.text_field :last_name, value: display&.last_name %>
     </div>
-    <div class="form-group">
-      <%= f.label :name_suffix, "Suffix (Jr., III)" %>
-      <%= f.text_field :name_suffix, value: display&.name_suffix %>
-    </div>
-  </details>
+
+    <details>
+      <summary>Name details</summary>
+      <div class="form-group">
+        <%= f.label :name_prefix, "Prefix (Dr., Mr.)" %>
+        <%= f.text_field :name_prefix, value: display&.name_prefix %>
+      </div>
+      <div class="form-group">
+        <%= f.label :middle_name, "Middle Name" %>
+        <%= f.text_field :middle_name, value: display&.middle_name %>
+      </div>
+      <div class="form-group">
+        <%= f.label :name_suffix, "Suffix (Jr., III)" %>
+        <%= f.text_field :name_suffix, value: display&.name_suffix %>
+      </div>
+    </details>
+  <% end %>
 
   <div class="form-group">
     <%= f.label :nickname %>
@@ -179,7 +204,7 @@
     <summary><%= editing ? "Edit raw vCard instead (overrides the fields above)" : "Paste raw vCard instead" %></summary>
     <div class="form-group">
       <%= f.label :raw_vcard, "Raw vCard" %>
-      <%= f.text_area :raw_vcard, value: (editing ? @contact.vcard_data : params[:raw_vcard]),
+      <%= f.text_area :raw_vcard, value: (editing ? @raw_vcard || @contact.vcard_data_in_database : params[:raw_vcard]),
                       placeholder: "BEGIN:VCARD\nVERSION:3.0\n...", rows: 8 %>
     </div>
   </details>

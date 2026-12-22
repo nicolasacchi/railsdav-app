@@ -15,7 +15,7 @@ module Contacts
     # last card is saved.
     BATCH_SIZE = 200
 
-    ImportResult = Data.define(:imported, :updated, :failed, :errors)
+    ImportResult = Data.define(:imported, :updated, :unchanged, :failed, :errors)
 
     HEADER_ALIASES = {
       "name" => "full_name",
@@ -39,11 +39,6 @@ module Contacts
       raise ParseError, "the file is larger than #{MAX_BYTES / 1.megabyte} MB" if size > MAX_BYTES
 
       @content = file.respond_to?(:read) ? file.read : file.to_s
-      @content = @content.force_encoding("UTF-8")
-      # Exports from older phones and Outlook are often Windows-1252.
-      unless @content.valid_encoding?
-        @content = @content.encode("UTF-8", "Windows-1252", invalid: :replace, undef: :replace)
-      end
       @filename = filename
     end
 
@@ -51,23 +46,11 @@ module Contacts
       vcards = parse_to_vcards
       raise ParseError, "the file has more than #{MAX_CARDS} contacts" if vcards.size > MAX_CARDS
 
-      counts = { imported: 0, updated: 0, failed: 0 }
+      counts = { imported: 0, updated: 0, unchanged: 0, failed: 0 }
       errors = []
 
-      vcards.each_slice(BATCH_SIZE) do |batch|
-        ActiveRecord::Base.transaction do
-          # A new token per batch: a client that syncs between two batches must
-          # still see the later one as newer than what it has.
-          @addressbook.increment_sync!
-          token = @addressbook.sync_token
-
-          batch.each do |vcard_data|
-            counts[import_one(vcard_data, token)] += 1
-          rescue => e
-            counts[:failed] += 1
-            errors << e.message
-          end
-        end
+      vcards.each.with_index(1).each_slice(BATCH_SIZE) do |batch|
+        ActiveRecord::Base.transaction { import_batch(batch, counts, errors) }
       end
 
       ImportResult.new(**counts, errors: errors)
@@ -75,23 +58,52 @@ module Contacts
 
     private
 
-    def import_one(vcard_data, token)
-      uid = extract_uid(vcard_data)
-      existing = @addressbook.contacts.find_by(uid: uid) if uid.present?
+    def import_batch(batch, counts, errors)
+      rows = batch.map { |vcard_data, number| [ vcard_data, number, extract_uid(vcard_data) ] }
+      stored = @addressbook.contacts.where(uid: rows.filter_map(&:last).uniq).index_by(&:uid)
+      seen = Set.new
+      changes = []
 
-      if existing
-        # The stored body is ciphertext only the owner's devices can read;
-        # writing the file's plaintext over it would destroy it for good.
-        raise Skipped, "#{existing.uri}: encrypted contact left unchanged" if existing.encrypted?
+      rows.each do |vcard_data, number, uid|
+        # The preloaded record answers for the first card with a UID only; an
+        # earlier card of this batch may have created, changed or failed on it.
+        existing = seen.add?(uid) ? stored.delete(uid) : @addressbook.contacts.find_by(uid: uid) if uid.present?
 
-        existing.update!(vcard_data: vcard_data)
-        @addressbook.sync_changes.create!(uri: existing.uri, sync_token: token, change_type: "modified")
-        :updated
-      else
-        contact = @addressbook.contacts.create!(uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard_data)
-        @addressbook.sync_changes.create!(uri: contact.uri, sync_token: token, change_type: "created")
-        :imported
+        # A savepoint per card: one that fails halfway through its callbacks
+        # must not leave a contact that no sync row tells clients about.
+        outcome, uri = ActiveRecord::Base.transaction(requires_new: true) { import_one(vcard_data, existing) }
+        counts[outcome] += 1
+        changes << { uri: uri, change_type: outcome == :imported ? "created" : "modified" } unless outcome == :unchanged
+      rescue => e
+        counts[:failed] += 1
+        errors << "Contact #{number}: #{e.message}"
       end
+      return if changes.empty?
+
+      # A new token per batch: a client that syncs between two batches must
+      # still see the later one as newer than what it has.
+      @addressbook.increment_sync!
+      token = @addressbook.sync_token
+      @addressbook.sync_changes.insert_all!(changes.each { |change| change[:sync_token] = token })
+    end
+
+    def import_one(vcard_data, existing)
+      # The stored body is ciphertext only the owner's devices can read;
+      # writing the file's plaintext over it would destroy it for good.
+      raise Skipped, "#{existing.uri}: encrypted contact left unchanged" if existing&.encrypted?
+      # An encrypted card need not carry the UID its contact is stored under;
+      # saved from here it would become a second, plaintext contact.
+      raise Skipped, "encrypted card cannot be imported" if vcard_data.include?("X-E2EE-ALGORITHM")
+
+      if existing.nil?
+        contact = @addressbook.contacts.create!(uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard_data)
+        return [ :imported, contact.uri ]
+      end
+      # A card cut out of a .vcf file comes without its final line break.
+      return [ :unchanged, existing.uri ] if existing.vcard_data.chomp == vcard_data.chomp
+
+      existing.update!(vcard_data: vcard_data)
+      [ :updated, existing.uri ]
     end
 
     def parse_to_vcards
@@ -106,9 +118,11 @@ module Contacts
     end
 
     def parse_vcf
-      cards = @content.scan(/BEGIN:VCARD.*?END:VCARD/mi)
+      # Cut as bytes: an export can hold encrypted cards, which are binary, and
+      # files merged from several sources mix encodings.
+      cards = @content.b.scan(/BEGIN:VCARD.*?END:VCARD/min)
       raise ParseError, "No vCard entries found in file" if cards.empty?
-      cards.map { |card| ensure_uid(card) }
+      cards.map { |card| ensure_uid(Vcard::TextDecoder.call(card)) }
     end
 
     # A card without a UID gets one derived from its content, so importing the
@@ -120,7 +134,7 @@ module Contacts
     end
 
     def parse_csv
-      table = CSV.parse(@content.sub(/\A\xEF\xBB\xBF/, ""), headers: true)
+      table = CSV.parse(csv_text, headers: true)
       raise ParseError, "CSV file has no data rows" if table.empty?
 
       headers = normalize_headers(table.headers)
@@ -183,8 +197,21 @@ module Contacts
       raise ParseError, "Invalid CSV: #{e.message}"
     end
 
+    # Each line is decoded with its line break still at its end, so the decoder
+    # never sees a break followed by a space inside a quoted field as a fold.
+    def csv_text
+      bytes = @content.b.delete_prefix("\xEF\xBB\xBF".b)
+      text = bytes.dup.force_encoding(Encoding::UTF_8)
+      return text if text.valid_encoding?
+
+      bytes.split(/(?<=[\r\n])/n).map { |line| Vcard::TextDecoder.call(line) }.join
+    end
+
     def parse_json
-      data = JSON.parse(@content)
+      text = @content.dup.force_encoding(Encoding::UTF_8)
+      raise ParseError, "the JSON file is not UTF-8 text" unless text.valid_encoding?
+
+      data = JSON.parse(text)
       raise ParseError, "JSON must be an array of contacts" unless data.is_a?(Array)
       raise ParseError, "JSON file has no contacts" if data.empty?
 

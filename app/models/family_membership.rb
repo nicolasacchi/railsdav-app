@@ -23,8 +23,9 @@ class FamilyMembership < ApplicationRecord
   end
 
   def accept!
-    self.status = "accepted"
-    save!
+    # The lock re-reads the row: an invitation cancelled in the meantime raises
+    # RecordNotFound instead of being "accepted" by an UPDATE that hits nothing.
+    with_lock { update!(status: "accepted") }
     self
   rescue ActiveRecord::RecordNotUnique
     # Two acceptances for one user raced past the validation; the partial

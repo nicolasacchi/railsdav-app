@@ -129,6 +129,44 @@ RSpec.describe "Import/Export", type: :request do
       }.to change { addressbook.sync_changes.count }.by(1)
     end
 
+    it "leaves the sync token alone when an export is imported back unchanged" do
+      create(:contact, addressbook: addressbook)
+      get export_addressbook_path(addressbook.uri, export_format: "vcf")
+      file = Rack::Test::UploadedFile.new(StringIO.new(response.body), "text/vcard", original_filename: "import.vcf")
+
+      expect {
+        post import_addressbook_path(addressbook.uri), params: { file: file }
+      }.not_to change { [ addressbook.reload.sync_token, addressbook.sync_changes.count, addressbook.contacts.count ] }
+    end
+
+    it "changes nothing when the export of a book with encrypted cards is imported back" do
+      create(:contact, addressbook: addressbook, uid: "accent", uri: "accent.vcf",
+             vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:accent\r\nFN:Nicolò Città\r\nEND:VCARD\r\n")
+      blob = "\xFF\xFE\x00\xE9".b * 16
+      marked = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:inner\r\nFN:Encrypted\r\nX-E2EE-ALGORITHM:AES\r\nEND:VCARD\r\n"
+      { "blob" => blob, "marked" => marked }.each do |uid, body|
+        addressbook.contacts.new(uid: uid, uri: "#{uid}.vcf", encrypted: true).tap { |c| c.vcard_data = body }.save!
+      end
+
+      get export_addressbook_path(addressbook.uri, export_format: "vcf")
+      file = Rack::Test::UploadedFile.new(StringIO.new(response.body), "text/vcard", original_filename: "backup.vcf")
+
+      expect {
+        post import_addressbook_path(addressbook.uri), params: { file: file }
+      }.not_to change {
+        [ addressbook.reload.sync_token, addressbook.contacts.order(:id).pluck(:uid, :cached_display_name, :encrypted, :etag, :vcard_data) ]
+      }
+      expect(flash[:notice]).to include("1 failed", "encrypted card cannot be imported")
+    end
+
+    it "shows an error for a JSON file that is not UTF-8" do
+      file = Rack::Test::UploadedFile.new(StringIO.new("[{\"full_name\":\"Jos\xE9\"}]".b), "application/json", original_filename: "import.json")
+      post import_addressbook_path(addressbook.uri), params: { file: file }
+      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      follow_redirect!
+      expect(response.body).to include("not UTF-8")
+    end
+
     it "shows error for no file" do
       post import_addressbook_path(addressbook.uri)
       expect(response).to redirect_to(addressbook_path(addressbook.uri))

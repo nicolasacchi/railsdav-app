@@ -11,7 +11,8 @@ class ShareMailer < ApplicationMailer
     @share = share
     @addressbook = share.addressbook
     @owner = @addressbook.user
-    @register_url = register_url(invitation: share.invitation_token)
+    # Leads to registration, or to the login once the invitee has an account.
+    @accept_url = accept_invitation_url(token: share.invitation_token)
     mail(to: share.invited_email, subject: "#{@owner.username} invited you to #{Railsdav.site_name}")
   end
 end

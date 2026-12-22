@@ -224,6 +224,65 @@ RSpec.describe Contacts::PhoneLookup do
     end
   end
 
+  describe "a number that was captured automatically" do
+    let(:phone) { "+393331234567" }
+    let(:captured) { make_contact(addressbook: addressbook, phone: phone, policy: "screen", name: "? Mario") }
+
+    before { AutoContact.create!(contact: captured, kind: "caller", phone: phone, written_etag: captured.etag) }
+
+    def relative_saves_it
+      member = create(:user)
+      Family.create_for!(owner: member, name: "Rossi").invite!(user).accept!
+      make_contact(addressbook: member.addressbooks.find_by!(uri: "default"), phone: phone, name: "Dottor Bianchi")
+    end
+
+    it "is answered with the contact the user saved for it, at equal policy" do
+      saved = make_contact(addressbook: addressbook, phone: phone, name: "Marco Bianchi")
+
+      expect(described_class.find_by_e164(phone, user: user).contact).to eq(saved)
+    end
+
+    it "is still answered with the capture when that has the stricter policy" do
+      make_contact(addressbook: addressbook, phone: phone, name: "Marco Bianchi")
+      captured.update!(call_screening_policy: "block")
+
+      expect(described_class.find_by_e164(phone, user: user)).to have_attributes(contact: captured, policy: "block")
+    end
+
+    it "is answered with a family member's contact while nobody has reviewed the capture" do
+      theirs = relative_saves_it
+
+      expect(described_class.find_by_e164(phone, user: user)).to have_attributes(via: :family, contact: theirs, policy: "screen")
+    end
+
+    it "is answered with the capture when the user edited or decided on it" do
+      relative_saves_it
+      captured.update!(call_screening_policy: "block")
+      expect(described_class.find_by_e164(phone, user: user)).to have_attributes(via: :own, policy: "block")
+
+      captured.update!(call_screening_policy: "screen", vcard_data: captured.vcard_data.sub("? Mario", "Mario"))
+      expect(described_class.find_by_e164(phone, user: user)).to have_attributes(via: :own, contact: captured)
+    end
+
+    it "is answered with the capture when the family does not know the number" do
+      expect(described_class.find_by_e164(phone, user: user)).to have_attributes(via: :own, contact: captured)
+    end
+
+    it "takes the same number of queries however many contacts hold it" do
+      count = lambda do
+        queries = 0
+        counter = ->(*, payload) { queries += 1 unless payload[:name] == "SCHEMA" }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { described_class.find_by_e164(phone, user: user) }
+        queries
+      end
+      make_contact(addressbook: addressbook, phone: phone)
+      with_two = count.call
+      3.times { make_contact(addressbook: addressbook, phone: phone) }
+
+      expect(count.call).to eq(with_two)
+    end
+  end
+
   describe ".own_contacts" do
     it "returns every own contact holding the number and none of a family member's" do
       other_book = create(:addressbook, user: user)

@@ -4,7 +4,7 @@ namespace :phones do
     total = 0
     failed = 0
     Contact.unencrypted.non_bootstrap.find_each do |contact|
-      contact.send(:sync_phone_numbers)
+      contact.rebuild_phone_numbers!
       total += 1
     rescue => e
       failed += 1

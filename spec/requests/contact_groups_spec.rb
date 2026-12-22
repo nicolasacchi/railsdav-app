@@ -130,6 +130,109 @@ RSpec.describe "Contact Groups", type: :request do
     end
   end
 
+  describe "a group with a card over the size limit" do
+    let(:contact) do
+      vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:big\r\nFN:Big\r\nCATEGORIES:Work\r\nEND:VCARD\r\n"
+      create(:contact, addressbook: addressbook, vcard_data: vcard).tap do |contact|
+        note = "NOTE:#{"x" * Contact::MAX_VCARD_BYTES}\r\nEND:VCARD"
+        contact.update_columns(vcard_data: vcard.sub("END:VCARD") { note })
+      end
+    end
+
+    it "can still be renamed, even to a longer name, and deleted" do
+      group = contact.contact_groups.first
+
+      patch addressbook_group_path(addressbook.uri, group), params: { name: "Colleagues" }
+      expect(flash[:alert]).to be_nil
+      expect(Vcard::Parser.categories(contact.reload.vcard_data)).to eq(["Colleagues"])
+
+      delete addressbook_group_path(addressbook.uri, group)
+      expect(Vcard::Parser.categories(contact.reload.vcard_data)).to eq([])
+      expect(addressbook.contact_groups.reload).to be_empty
+    end
+  end
+
+  describe "a group whose name has a double space in the member's card" do
+    let!(:contact) do
+      create(:contact, addressbook: addressbook,
+                       vcard_data: Vcard::Parser.generate(full_name: "Ann", categories: ["Work  Friends", "Tennis"]))
+    end
+    let(:group) { addressbook.contact_groups.find_by!(name: "Work Friends") }
+
+    def save_again
+      contact.reload.update!(vcard_data: contact.vcard_data.sub("FN:Ann", "FN:Ann Lee"))
+      addressbook.contact_groups.pluck(:name)
+    end
+
+    it "is renamed for good" do
+      patch addressbook_group_path(addressbook.uri, group), params: { name: "Colleghi" }
+      expect(save_again).to contain_exactly("Colleghi", "Tennis")
+    end
+
+    it "is deleted for good" do
+      delete addressbook_group_path(addressbook.uri, group)
+      expect(save_again).to eq(["Tennis"])
+    end
+  end
+
+  describe "groups with contacts the server added" do
+    def auto_contact_in(*groups, kind: "caller")
+      contact = create(:contact, addressbook: addressbook,
+                                 vcard_data: Vcard::Parser.generate(full_name: "? Mario", categories: groups))
+      AutoContact.create!(contact: contact, kind: kind, phone: "+393331234567", written_etag: contact.etag)
+    end
+
+    { "caller" => -> { Railsdav.caller_group_name }, "family" => -> { Railsdav.family_group_name } }.each do |kind, name|
+      it "refuses to rename or delete the #{kind} group while they are in it" do
+        group_name = name.call.upcase
+        auto_contact = auto_contact_in(group_name, kind: kind)
+        group = addressbook.contact_groups.find_by!(name: group_name)
+
+        patch addressbook_group_path(addressbook.uri, group), params: { name: "To check" }
+        expect(flash[:alert]).to include("managed by the server", "Callers page")
+        delete addressbook_group_path(addressbook.uri, group)
+        expect(flash[:alert]).to include("managed by the server", "Callers page")
+
+        expect(group.reload.name).to eq(group_name)
+        expect(group.contacts).to eq([auto_contact.contact])
+      end
+    end
+
+    it "lets the group go once nothing in it waits for review" do
+      auto_contact_in(Railsdav.caller_group_name).destroy!
+      group = addressbook.contact_groups.find_by!(name: Railsdav.caller_group_name)
+
+      delete addressbook_group_path(addressbook.uri, group)
+
+      expect(ContactGroup.where(id: group.id)).to be_empty
+    end
+
+    it "does not count renaming or deleting another group as an edit of the contact" do
+      auto_contact = auto_contact_in(Railsdav.caller_group_name, "Work")
+      group = addressbook.contact_groups.find_by!(name: "Work")
+
+      patch addressbook_group_path(addressbook.uri, group), params: { name: "Office" }
+      renamed = AutoContact.find(auto_contact.id)
+      expect(renamed.contact.vcard_data).to include("Office")
+      expect(renamed).not_to be_user_modified
+
+      delete addressbook_group_path(addressbook.uri, group)
+      deleted = AutoContact.find(auto_contact.id)
+      expect(deleted.contact.vcard_data).not_to include("Office")
+      expect(deleted).not_to be_user_modified
+    end
+
+    it "still knows that the user had edited the contact before the rename" do
+      auto_contact = auto_contact_in("Work")
+      contact = auto_contact.contact
+      contact.update!(vcard_data: contact.vcard_data.sub("FN:? Mario", "FN:Mario"))
+
+      patch addressbook_group_path(addressbook.uri, addressbook.contact_groups.find_by!(name: "Work")), params: { name: "Office" }
+
+      expect(AutoContact.find(auto_contact.id)).to be_user_modified
+    end
+  end
+
   describe "Contacts index group filtering" do
     let!(:group) { create(:contact_group, addressbook: addressbook, name: "Family") }
     let!(:contact_in_group) do

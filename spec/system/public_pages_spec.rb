@@ -4,7 +4,8 @@ RSpec.describe "Public pages", type: :system do
   it "shows the homepage" do
     visit root_path
     expect(page).to have_content("Your Contacts")
-    expect(page).to have_link("Log In")
+    expect(page).to have_link("Log in")
+    expect(page).to have_no_css("[data-nav-toggle]")
   end
 
   it "shows the privacy policy" do
@@ -25,7 +26,7 @@ RSpec.describe "Public pages", type: :system do
   it "redirects unauthenticated users from /contacts to login" do
     visit all_contacts_path
     expect(page).to have_current_path(login_path)
-    expect(page).to have_content("Log In")
+    expect(page).to have_content("Log in")
   end
 
   it "redirects unauthenticated users from /addressbooks to login" do

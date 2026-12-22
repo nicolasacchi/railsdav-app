@@ -1,16 +1,10 @@
 <% content_for :title, "Create account" %>
 <div class="auth-form">
-  <h1>Create Account</h1>
+  <h1>Create account</h1>
   <p class="auth-subtitle">Start syncing your contacts in minutes.</p>
 
   <%= form_with model: @user, url: register_path(invitation: @invitation_token), class: "form" do |f| %>
-    <% if @user.errors.any? %>
-      <div class="flash flash-alert">
-        <% @user.errors.full_messages.each do |msg| %>
-          <p><%= msg %></p>
-        <% end %>
-      </div>
-    <% end %>
+    <%= render "shared/form_errors", record: @user %>
 
     <div class="form-group">
       <%= f.label :email %>
@@ -28,15 +22,16 @@
 
     <div class="form-group">
       <%= f.label :password %>
-      <%= f.password_field :password, autocomplete: "new-password", placeholder: "At least 8 characters", minlength: 8, required: true %>
+      <%= f.password_field :password, autocomplete: "new-password", minlength: 8, required: true, aria: { describedby: "password-hint" } %>
+      <small class="text-muted" id="password-hint" style="display: block;">At least 8 characters, 72 at most.</small>
     </div>
 
     <div class="form-group">
-      <%= f.label :password_confirmation, "Confirm Password" %>
+      <%= f.label :password_confirmation, "Confirm password" %>
       <%= f.password_field :password_confirmation, autocomplete: "new-password", placeholder: "Type your password again", minlength: 8, required: true %>
     </div>
 
-    <%= f.submit "Create Account", class: "btn btn-primary btn-block" %>
+    <%= f.submit "Create account", class: "btn btn-primary btn-block" %>
   <% end %>
 
   <p class="auth-footer">Already have an account? <%= link_to "Log in", login_path %></p>

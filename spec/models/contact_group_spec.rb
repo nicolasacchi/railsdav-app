@@ -24,6 +24,20 @@ RSpec.describe ContactGroup, type: :model do
     end
   end
 
+  describe "the name" do
+    it "is spaced the way it is read back from a member's card" do
+      group = ContactGroup.create!(addressbook: addressbook, name: "  Book \u00a0 club ")
+      member = create(:contact, addressbook: addressbook,
+                                vcard_data: Vcard::Parser.generate(full_name: "Ann", categories: ["Book  club"]))
+
+      expect(member.contact_groups).to eq([group])
+    end
+
+    it "still refuses control characters" do
+      expect(ContactGroup.new(addressbook: addressbook, name: "Friends\nTEL:1")).not_to be_valid
+    end
+  end
+
   describe "associations" do
     it "belongs to addressbook" do
       group = create(:contact_group, addressbook: addressbook)

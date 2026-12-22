@@ -23,6 +23,7 @@ services:
       - RAILS_LOG_LEVEL=${RAILS_LOG_LEVEL:-info}
       - CONTACT_EMAIL=${CONTACT_EMAIL:-}
       - PHONE_DEFAULT_COUNTRY=${PHONE_DEFAULT_COUNTRY:-IT}
+      - TIME_ZONE=${TIME_ZONE:-UTC}
       - DB_BACKUP_DIR=${DB_BACKUP_DIR:-storage/backups}
       - DB_BACKUP_KEEP=${DB_BACKUP_KEEP:-7}
       - CALLSCREEN_API_TOKEN=${CALLSCREEN_API_TOKEN:-}
@@ -34,7 +35,7 @@ services:
       - ENRICHMENT_MODEL=${ENRICHMENT_MODEL:-anthropic/claude-haiku-5.5}
       - ENRICHMENT_DAILY_LIMIT=${ENRICHMENT_DAILY_LIMIT:-100}
       - AUTO_CALLER_GROUP_NAME=${AUTO_CALLER_GROUP_NAME:-Unknown callers}
-      - FAMILY_GROUP_NAME=${FAMILY_GROUP_NAME:-Family}
+      - FAMILY_GROUP_NAME=${FAMILY_GROUP_NAME:-Shared by family}
       - SOLID_QUEUE_IN_PUMA=true
     volumes:
       - data:/rails/storage

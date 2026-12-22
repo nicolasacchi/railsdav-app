@@ -2,7 +2,8 @@ module Api
   # Callscreen reports every finished inbound call here. The number is never
   # trusted to be known: Contacts::CallerCapture decides whether it is already
   # in the tenant's book, shared from a family member, captured as a new
-  # "unknown caller", or skipped (spam, capture disabled, …).
+  # "unknown caller", or skipped (spam, capture disabled, …). `contact_id` is
+  # also set on a skip when a contact of the tenant is the reason for it.
   #
   # Idempotent per `call_id`: callscreen may report one call several times as
   # its status settles.

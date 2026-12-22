@@ -37,6 +37,15 @@ RSpec.describe Vcard::Parser do
         .to eq("After Photo")
     end
 
+    it "keeps a space that starts the line after a quoted-printable soft break" do
+      card = "BEGIN:VCARD\r\nVERSION:2.1\r\nUID:qp\r\nNOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Citt=C3=A0 di=\r\n" \
+             " Bari=\r\n e basta\r\nTITLE:fol\r\n ded\r\nEND:VCARD\r\n"
+      parsed = described_class.parse(card)
+
+      expect(parsed.note).to eq("Città di Bari e basta")
+      expect(parsed.title).to eq("folded")
+    end
+
     it "still joins quoted-printable soft line breaks" do
       card = "BEGIN:VCARD\r\nVERSION:2.1\r\nUID:qp\r\nFN:QP\r\nNOTE;ENCODING=QUOTED-PRINTABLE:first=\r\nsecond\r\nORG:Acme\r\nEND:VCARD\r\n"
       parsed = described_class.parse(card)
@@ -117,6 +126,155 @@ RSpec.describe Vcard::Parser do
       )
 
       expect(described_class.parse(result).full_name).to eq("Acme Srl")
+    end
+
+    context "with a multi-component ORG" do
+      let(:card) { phone_written_card.sub("NOTE:old note", "item2.ORG;LANGUAGE=en:Acme Inc;Sales;EMEA\r\nNOTE:old note") }
+
+      it "keeps the line as it is when the organization was not edited" do
+        result = described_class.merge_form(card, form(organization: "Acme Inc, Sales, EMEA", note: "new note"))
+
+        expect(result.lines.grep(/ORG/)).to eq(["item2.ORG;LANGUAGE=en:Acme Inc;Sales;EMEA\r\n"])
+        expect(result).to include("NOTE:new note")
+      end
+
+      it "writes an edited organization as one component" do
+        result = described_class.merge_form(card, form(organization: "Acme Inc, Marketing"))
+
+        expect(result.lines.grep(/ORG/)).to eq(["ORG:Acme Inc\\, Marketing\r\n"])
+      end
+
+      it "removes a cleared organization" do
+        result = described_class.merge_form(card, form(organization: ""))
+
+        expect(result).not_to include("ORG")
+      end
+    end
+
+    it "does not rename a company card on an unrelated edit" do
+      card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:c\r\nFN:Acme Reception\r\nN:;;;;\r\nORG:Acme Inc;Front desk\r\nEND:VCARD\r\n"
+      result = described_class.merge_form(card, first_name: "", last_name: "", organization: "Acme Inc, Front desk", note: "x")
+
+      expect(described_class.parse(result).full_name).to eq("Acme Reception")
+      expect(result.scan(/^FN:/).size).to eq(1)
+    end
+
+    context "with a card that has an FN but no N" do
+      let(:card) { Vcard::Parser.generate(full_name: "? Mario Rossi", phones: ["+393331234567"], organization: "Banca") }
+
+      def full_name_after(card, form)
+        described_class.parse(described_class.merge_form(card, form)).full_name
+      end
+
+      it "keeps the FN whatever else is edited, whether or not the form posts it" do
+        form = { first_name: "", last_name: "", phones: ["+393330000000"], organization: "Banca Intesa" }
+        expect(full_name_after(card, form)).to eq("? Mario Rossi")
+        expect(full_name_after(card, form.merge(full_name: "? Mario Rossi"))).to eq("? Mario Rossi")
+        expect(full_name_after(card.sub(/^N:.*\r\n/, ""), form)).to eq("? Mario Rossi")
+      end
+
+      it "rebuilds the FN from a name the form posts" do
+        expect(full_name_after(card, first_name: "Luca", last_name: "", organization: "Banca")).to eq("Luca")
+      end
+
+      it "takes a submitted full name, and falls back when it is cleared" do
+        expect(full_name_after(card, full_name: "Studio Rossi")).to eq("Studio Rossi")
+        expect(full_name_after(card, full_name: "")).to eq("Banca")
+      end
+
+      it "lets an FN that only repeats the organization or the phone follow an edit of it" do
+        company = Vcard::Parser.generate(organization: "Acme")
+        number = Vcard::Parser.generate(full_name: "+393331234567", phones: ["+393331234567"])
+
+        expect(full_name_after(company, full_name: "", organization: "Beta")).to eq("Beta")
+        expect(full_name_after(number, full_name: "", phones: ["+393330000000"])).to eq("+393330000000")
+        expect(described_class.merge_form(company, full_name: "", organization: "Acme")).to eq(company)
+      end
+    end
+
+    it "names the card after its organization when the personal name is cleared" do
+      card = phone_written_card.sub("NOTE:old note", "ORG:Acme;Sales")
+      result = described_class.merge_form(card, form(first_name: "", last_name: "", organization: "Acme, Sales"))
+
+      expect(described_class.parse(result).full_name).to eq("Acme, Sales")
+      expect(result).to include("ORG:Acme;Sales\r\n")
+    end
+
+    context "with lines the form shows only in part" do
+      let(:lines) do
+        [
+          "FN:Mario Rossi (idraulico)", "N:Rossi;Mario;Luigi,Maria;;", "ORG:Acme Srl;", "ORG;LANGUAGE=en:Acme Ltd;Sales",
+          "TITLE:Capo", "TITLE:Socio", "NOTE:prima\\nriga", "NOTE:seconda",
+          "BDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12", "ANNIVERSARY:20100620",
+          "home.TEL:+390212345678", "davdroid1.TEL:+393331234567", "davdroid1.X-ABLABEL:Casa al mare",
+          "TEL;TYPE=CELL:+393470000000", "EMAIL;TYPE=WORK:mario@exam\r\n ple.com",
+          "item1.ADR;type=HOME;type=pref:;;Via Roma 1\\nScala B;Bari;BA;70121;Italia", "item1.X-ABADR:it",
+          "ADR;TYPE=dom,home,postal:PO 5;;Via Po 2;Torino;;;", "ADR;TYPE=WORK:PO Box 9;;;;;;",
+          "IMPP;X-SERVICE-TYPE=Jabber:xmpp:m@example.com", "item2.URL:https://example.com", "item2.X-ABLabel:_$!<HomePage>!$_"
+        ]
+      end
+      let(:card) { (["BEGIN:VCARD", "VERSION:3.0", "UID:part"] + lines + ["END:VCARD"]).join("\r\n") + "\r\n" }
+
+      # Every field of the rendered form, as a browser sends it back.
+      def browser(card, edits = {})
+        shown = described_class.parse(card)
+        {
+          first_name: shown.first_name, last_name: shown.last_name, middle_name: shown.middle_name,
+          name_prefix: "", name_suffix: "", nickname: shown.nickname.to_s, pronouns: "", gender: "",
+          emails: shown.emails.map { |e| e[:value] } + [""], phones: shown.phones.map { |p| p[:value] } + [""],
+          urls: shown.urls.map { |u| u[:value] } + [""],
+          organization: shown.organization, title: shown.title, role: "", note: shown.note.gsub("\n", "\r\n"),
+          birthday: "1604-04-12", anniversary: "",
+          addresses: [
+            { type: "HOME", street: "Via Roma 1Scala B", city: "Bari", state: "BA", zip: "70121", country: "Italia" },
+            { type: "OTHER", street: "Via Po 2", city: "Torino", state: "", zip: "", country: "" },
+            { type: "WORK", street: "", city: "", state: "", zip: "", country: "" },
+            { type: "HOME", street: "", city: "", state: "", zip: "", country: "" }
+          ],
+          impp: shown.impp.map { |i| { type: i[:type].to_s, value: i[:value] } } + [{ type: "", value: "" }],
+          social_profiles: [{ type: "", value: "" }]
+        }.merge(edits)
+      end
+
+      it "returns an unedited card byte for byte, also with bare line feeds" do
+        [card, card.gsub("\r\n", "\n")].each do |stored|
+          expect(described_class.merge_form(stored, browser(stored))).to eq(stored)
+        end
+      end
+
+      it "adds only the edited nickname" do
+        expect(described_class.merge_form(card, browser(card, nickname: "Mimmo")))
+          .to eq(card.sub("END:VCARD", "NICKNAME:Mimmo\r\nEND:VCARD"))
+      end
+
+      it "changes exactly the edited values in a combined edit" do
+        edits = browser(card, first_name: "Marco", note: "nuova", birthday: "1980-04-12",
+                              phones: ["+390212345678", "+393470000000", "+390800000000"], emails: [""])
+        edits[:addresses][1] = edits[:addresses][1].merge(city: "Milano")
+        expected = lines - ["davdroid1.TEL:+393331234567", "davdroid1.X-ABLABEL:Casa al mare",
+                            "EMAIL;TYPE=WORK:mario@exam\r\n ple.com", "ADR;TYPE=dom,home,postal:PO 5;;Via Po 2;Torino;;;"]
+        replaced = {
+          "FN:Mario Rossi (idraulico)" => "FN:Marco Luigi,Maria Rossi".gsub(",", "\\,"),
+          "N:Rossi;Mario;Luigi,Maria;;" => "N:Rossi;Marco;Luigi\\,Maria;;",
+          "NOTE:prima\\nriga" => "NOTE:nuova", "BDAY;X-APPLE-OMIT-YEAR=1604:1604-04-12" => "BDAY:1980-04-12"
+        }
+        expected = expected.map { |line| replaced.fetch(line, line) } +
+                   ["TEL:+390800000000", "ADR;TYPE=OTHER:;;Via Po 2;Milano;;;"]
+
+        result = described_class.merge_form(card, edits)
+        expect(result).to start_with("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:part\r\n")
+        expect(result.delete_prefix("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:part\r\n").delete_suffix("END:VCARD\r\n"))
+          .to eq(expected.join("\r\n") + "\r\n")
+      end
+
+      it "keeps the date it could not show until another one is entered" do
+        expect(described_class.merge_form(card, browser(card, anniversary: "2011-06-20")))
+          .to eq(card.sub("ANNIVERSARY:20100620", "ANNIVERSARY:2011-06-20"))
+      end
+
+      it "leaves a field alone that was not submitted" do
+        expect(described_class.merge_form(card, nickname: "")).to eq(card)
+      end
     end
 
     it "produces one well-formed card" do

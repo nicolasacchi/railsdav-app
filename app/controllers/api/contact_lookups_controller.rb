@@ -36,6 +36,7 @@ module Api
       return family_payload(result).merge(base) if result.via == :family
 
       contact = result.contact
+      auto_contact = contact.auto_contact
       {
         match: true,
         # The "? " that marks an unverified name on synced devices is dropped
@@ -50,8 +51,9 @@ module Api
         groups: contact.contact_groups.pluck(:name),
         via: "own",
         # "caller" marks a number the server captured by itself: unverified, so
-        # callscreen must not treat it as saved by the operator.
-        origin: contact.auto_contact&.kind,
+        # callscreen must not treat it as saved by the operator. One the user
+        # has named themselves is theirs, even while it waits for review.
+        origin: (auto_contact.kind if auto_contact && !auto_contact.edited_by_user?),
         family_member: nil
       }.merge(base)
     end

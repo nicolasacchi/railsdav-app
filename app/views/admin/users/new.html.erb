@@ -1,19 +1,14 @@
+<% content_for :title, "New user" %>
 <%= render "admin/nav" %>
 
 <div class="container">
   <div class="page-header">
-    <h1>New User</h1>
+    <h1>New user</h1>
   </div>
 
   <div class="card">
     <%= form_with model: @user, url: admin_users_path, method: :post, local: true do |f| %>
-      <% if @user.errors.any? %>
-        <div class="flash flash-alert">
-          <% @user.errors.full_messages.each do |msg| %>
-            <p><%= msg %></p>
-          <% end %>
-        </div>
-      <% end %>
+      <%= render "shared/form_errors", record: @user %>
 
       <div class="form-group">
         <%= f.label :username %>
@@ -25,11 +20,12 @@
       </div>
       <div class="form-group">
         <%= f.label :password %>
-        <%= f.password_field :password %>
+        <%= f.password_field :password, minlength: 8, autocomplete: "new-password", aria: { describedby: "password-hint" } %>
+        <small class="text-muted" id="password-hint" style="display: block;">At least 8 characters, 72 at most.</small>
       </div>
       <div class="form-group">
         <%= f.label :password_confirmation %>
-        <%= f.password_field :password_confirmation %>
+        <%= f.password_field :password_confirmation, autocomplete: "new-password" %>
       </div>
       <div class="form-group">
         <%= f.label :admin %>
@@ -37,7 +33,7 @@
       </div>
 
       <div class="actions">
-        <%= f.submit "Create User", class: "btn btn-primary" %>
+        <%= f.submit "Create user", class: "btn btn-primary" %>
         <%= link_to "Cancel", admin_users_path, class: "btn" %>
       </div>
     <% end %>

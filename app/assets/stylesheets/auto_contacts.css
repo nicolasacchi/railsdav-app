@@ -9,6 +9,10 @@
 
 .auto-intro { margin-bottom: 1rem; }
 
+.auto-help { margin-bottom: 1rem; }
+.auto-help summary { cursor: pointer; font-weight: 600; }
+.auto-help ul { margin-top: 0.75rem; }
+
 .auto-card { padding: 1rem 1.25rem; }
 
 .auto-card-head {

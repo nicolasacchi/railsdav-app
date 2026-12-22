@@ -1,5 +1,8 @@
 module CardDav
   class Middleware
+    FAILED_AUTH_WINDOW = 15.minutes
+    CREDENTIALS_KEY = SecureRandom.bytes(32)
+
     def initialize(app)
       @app = app
       @router = Router.new
@@ -30,7 +33,7 @@ module CardDav
       end
 
       # Parse /dav/public/{token}/ or /dav/public/{token}/{card}.vcf
-      segments = env["PATH_INFO"].sub(%r{^/dav/public/?}, "").split("/").reject(&:empty?)
+      segments = RequestContext.split_path(env["PATH_INFO"]).drop(2)
       return [404, { "Content-Type" => "text/plain", "Content-Length" => "9" }, ["Not Found"]] if segments.empty?
 
       token = segments[0]
@@ -50,7 +53,7 @@ module CardDav
         context.resource_type = :addressbook
       elsif segments.length == 2
         # /dav/public/{token}/{card}.vcf → contact
-        context.path_segments = [ owner.username, "contacts", addressbook.uri, Rack::Utils.unescape_path(segments[1]) ]
+        context.path_segments = [ owner.username, "contacts", addressbook.uri, segments[1] ]
         context.resource_type = :contact
       else
         return [404, { "Content-Type" => "text/plain", "Content-Length" => "9" }, ["Not Found"]]
@@ -59,7 +62,7 @@ module CardDav
       @router.dispatch(context)
     rescue RequestContext::RequestBodyTooLarge
       payload_too_large
-    rescue ActiveRecord::RecordNotFound
+    rescue ActiveRecord::RecordNotFound, RequestContext::InvalidPath
       [404, { "Content-Type" => "text/plain", "Content-Length" => "9" }, ["Not Found"]]
     rescue => e
       Rails.logger.error("CardDAV public error: #{e.message}")
@@ -77,7 +80,7 @@ module CardDav
       @router.dispatch(context)
     rescue RequestContext::RequestBodyTooLarge
       payload_too_large
-    rescue ActiveRecord::RecordNotFound
+    rescue ActiveRecord::RecordNotFound, RequestContext::InvalidPath
       [404, { "Content-Type" => "text/plain", "Content-Length" => "9" }, ["Not Found"]]
     rescue => e
       Rails.logger.error("CardDAV error: #{e.message}")
@@ -87,11 +90,19 @@ module CardDav
     # Only wrong credentials count towards the ban (see the blocklist in
     # config/initializers/rack_attack.rb). Counting every authenticated request,
     # as the old throttle did, locked a syncing phone out after 20 requests.
+    # The same wrong credentials count once: a device left with an old password
+    # keeps retrying it, and must not lock out everyone behind its address.
     def note_failed_auth(env)
-      return if env["HTTP_AUTHORIZATION"].blank?
+      credentials = env["HTTP_AUTHORIZATION"]
+      return if credentials.blank?
 
       ip = Rack::Attack::Request.new(env).ip
-      Rack::Attack::Fail2Ban.filter("dav-auth:#{ip}", maxretry: 20, findtime: 15.minutes, bantime: 15.minutes) { true }
+      seen = "dav-seen:#{ip}:#{OpenSSL::HMAC.hexdigest("SHA256", CREDENTIALS_KEY, credentials)}"
+      return unless Rack::Attack.cache.store.write(seen, 1, expires_in: FAILED_AUTH_WINDOW, unless_exist: true)
+
+      Rack::Attack::Fail2Ban.filter(
+        "dav-auth:#{ip}", maxretry: 20, findtime: FAILED_AUTH_WINDOW, bantime: FAILED_AUTH_WINDOW
+      ) { true }
     end
 
     def payload_too_large

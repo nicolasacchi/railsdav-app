@@ -139,6 +139,82 @@ RSpec.describe "CardDAV Compliance (CalDAVTester + sabre/dav patterns)", type: :
       expect(ab.displayname).to eq("Renamed Book")
     end
 
+    def proppatch(instructions)
+      body = <<~XML
+        <?xml version="1.0" encoding="utf-8"?>
+        <d:propertyupdate xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav" xmlns:a="http://apple.com/ns/ical/">
+          #{instructions}
+        </d:propertyupdate>
+      XML
+      headers = { "CONTENT_TYPE" => "application/xml; charset=utf-8" }
+      process(:proppatch, "#{base}/", headers: headers.merge(basic_auth_header(user.username, DAV_TEST_PASSWORD)), params: body)
+    end
+
+    def set(props)
+      "<d:set><d:prop>#{props}</d:prop></d:set>"
+    end
+
+    # { "{namespace}name" => "200", ... }
+    def prop_statuses
+      expect(response).to have_http_status(207)
+      doc = Nokogiri::XML(response.body) { |config| config.strict }
+      doc.xpath("//d:propstat", NAMESPACES).each_with_object({}) do |propstat, statuses|
+        code = propstat.at_xpath("d:status", NAMESPACES).text[/ (\d{3}) /, 1]
+        propstat.xpath("d:prop/*", NAMESPACES).each { |prop| statuses["{#{prop.namespace.href}}#{prop.name}"] = code }
+      end
+    end
+
+    it "stores the description, and clears it on remove" do
+      proppatch(set("<card:addressbook-description>Suppliers &amp; co</card:addressbook-description>"))
+      expect(prop_statuses).to eq("{urn:ietf:params:xml:ns:carddav}addressbook-description" => "200")
+      expect(ab.reload.description).to eq("Suppliers & co")
+
+      proppatch("<d:remove><d:prop><card:addressbook-description/></d:prop></d:remove>")
+      expect(prop_statuses).to eq("{urn:ietf:params:xml:ns:carddav}addressbook-description" => "200")
+      expect(ab.reload.description).to be_blank
+    end
+
+    it "answers 403 for a property it does not store, under the property's own namespace" do
+      proppatch(set("<a:calendar-color>#FF0000</a:calendar-color>"))
+
+      expect(prop_statuses).to eq("{http://apple.com/ns/ical/}calendar-color" => "403")
+    end
+
+    it "still renames the book when the client sends an unknown property along" do
+      proppatch(set("<a:calendar-color>#FF0000</a:calendar-color><d:displayname>Clients</d:displayname>"))
+
+      expect(prop_statuses).to eq(
+        "{http://apple.com/ns/ical/}calendar-color" => "403",
+        "{DAV:}displayname" => "200"
+      )
+      expect(ab.reload.displayname).to eq("Clients")
+    end
+
+    it "saves nothing when one of the values is refused" do
+      before = ab.slice(:displayname, :description)
+      proppatch(set("<card:addressbook-description>New text</card:addressbook-description><d:displayname></d:displayname>"))
+
+      expect(prop_statuses).to eq(
+        "{urn:ietf:params:xml:ns:carddav}addressbook-description" => "424",
+        "{DAV:}displayname" => "409"
+      )
+      expect(ab.reload).to have_attributes(before)
+    end
+
+    it "does not let a client remove the name of a book" do
+      name = ab.displayname
+      proppatch("<d:remove><d:prop><d:displayname/></d:prop></d:remove>")
+
+      expect(prop_statuses).to eq("{DAV:}displayname" => "403")
+      expect(ab.reload.displayname).to eq(name)
+    end
+
+    it "answers 400 to a body that changes no property" do
+      proppatch("")
+
+      expect(response).to have_http_status(400)
+    end
+
     it "returns 405 for PROPPATCH on non-addressbook resource" do
       headers = { "CONTENT_TYPE" => "application/xml; charset=utf-8" }
       headers.merge!(basic_auth_header(user.username, DAV_TEST_PASSWORD))

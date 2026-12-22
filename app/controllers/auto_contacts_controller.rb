@@ -1,7 +1,7 @@
 class AutoContactsController < ApplicationController
   before_action :set_auto_contact, only: [:confirm, :destroy, :retry_enrichment]
 
-  helper_method :http_url?
+  helper_method :http_url?, :lookup_enabled?, :parse_time
 
   # Each lookup is a paid web search.
   rate_limit to: 5, within: 1.hour, only: :retry_enrichment,
@@ -23,7 +23,7 @@ class AutoContactsController < ApplicationController
 
   def confirm
     @auto_contact.confirm!
-    redirect_to queue_path, notice: "Contact kept."
+    redirect_to queue_path, notice: "Contact kept. It is now an ordinary contact."
   end
 
   def destroy
@@ -36,16 +36,22 @@ class AutoContactsController < ApplicationController
       return redirect_to queue_path, alert: "Only unknown callers can be looked up online."
     end
 
-    unless Contacts::NumberLookup.enabled? && current_user.online_enrichment?
+    unless lookup_enabled?
       return redirect_to queue_path, alert: "Online lookup is turned off."
     end
 
     # Each lookup is a paid web search; one already in flight is not queued twice.
-    unless @auto_contact.enrichment_status == "pending"
-      @auto_contact.update!(enrichment_status: "pending")
-      EnrichCallerContactJob.perform_later(@auto_contact.id)
+    # updated_at is set by hand: restarting a stale "pending" changes nothing
+    # else, and without it the row would still look stale to the next click.
+    started = @auto_contact.with_lock do
+      next false if @auto_contact.lookup_in_progress?
+
+      @auto_contact.update!(enrichment_status: "pending", updated_at: Time.current)
     end
-    redirect_to queue_path, notice: "Lookup queued."
+    return redirect_to queue_path, alert: "A lookup is already running." unless started
+
+    EnrichCallerContactJob.perform_later(@auto_contact.id)
+    redirect_to queue_path, notice: "Lookup queued. Reload this page in a minute to see the result."
   end
 
   private
@@ -54,12 +60,22 @@ class AutoContactsController < ApplicationController
     @auto_contact = AutoContact.for_user(current_user).find(params[:id])
   end
 
+  def lookup_enabled?
+    Contacts::NumberLookup.enabled? && current_user.online_enrichment?
+  end
+
   def filter_kind
     params[:kind].presence_in(AutoContact::KINDS)
   end
 
   def queue_path
     auto_contacts_path(kind: filter_kind)
+  end
+
+  def parse_time(value)
+    Time.iso8601(value) if value.is_a?(String)
+  rescue ArgumentError
+    nil
   end
 
   # Enrichment is written by an online lookup: only a literal http(s) URL may

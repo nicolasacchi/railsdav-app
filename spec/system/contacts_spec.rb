@@ -8,7 +8,7 @@ RSpec.describe "Contacts", type: :system do
     visit login_path
     fill_in "Email", with: "alice@example.com"
     fill_in "Password", with: "password123"
-    click_button "Log In"
+    click_button "Log in"
   end
 
   describe "Contacts list" do
@@ -71,6 +71,8 @@ RSpec.describe "Contacts", type: :system do
       expect(page).to have_content("jane@example.com")
       expect(page).to have_content("+1-555-0200")
       expect(page).to have_content("Acme Corp")
+      expect(page).to have_link("jane@example.com", href: "mailto:jane@example.com")
+      expect(page).to have_link("+1-555-0200", href: "tel:+15550200")
     end
   end
 

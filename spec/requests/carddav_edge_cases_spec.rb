@@ -28,6 +28,22 @@ RSpec.describe "CardDAV robustness", type: :request do
     expect(data.join).to include("Good Card", "BadCard")
   end
 
+  it "returns a card with markup, line ends and a control character intact in well-formed XML" do
+    book = user.addressbooks.first
+    book.update_columns(displayname: "R&D <new>\u0002")
+    card = book.contacts.create!(uri: "a&b <c>.vcf", vcard_data: simple_vcard(uid: "odd", fn: "Name"))
+    vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:odd\r\nFN:Tom <tom> & \u0001\"Jerry\" ]]>\r\nEND:VCARD\r\n"
+    card.update_columns(vcard_data: vcard)
+
+    multiget("a%26b%20%3Cc%3E.vcf")
+    doc = Nokogiri::XML(response.body) { |config| config.strict }
+    expect(doc.at_xpath("//card:address-data", NAMESPACES).text).to eq(vcard.delete("\u0001"))
+
+    dav_propfind "#{base}/", body: propfind_xml("displayname"), depth: 1, user: user
+    doc = Nokogiri::XML(response.body) { |config| config.strict }
+    expect(doc.xpath("//d:displayname", NAMESPACES).map(&:text)).to eq([ "R&D <new>", "a&b <c>.vcf" ])
+  end
+
   it "accepts If-Match: * as \"only if it exists\" on a card that does" do
     dav_put "#{base}/star.vcf", body: simple_vcard(uid: "star", fn: "Before"), user: user
 
@@ -45,12 +61,90 @@ RSpec.describe "CardDAV robustness", type: :request do
     expect(response).to have_http_status(200)
   end
 
-  it "stores a card sent in a legacy encoding instead of answering 500" do
-    latin1 = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:latin\r\nFN:Jos\xE9\r\nEND:VCARD\r\n".b
+  describe "a card whose name is not ASCII" do
+    let(:path) { "#{base}/Zo%C3%AB.vcf" }
+    let(:contacts) { user.addressbooks.first.contacts }
 
-    dav_put "#{base}/latin.vcf", body: latin1, user: user
+    it "can be created, read, listed, updated and deleted" do
+      dav_put path, body: simple_vcard(uid: "zoe", fn: "Zoe"), user: user
+      expect(response).to have_http_status(201)
+      expect(contacts.pluck(:uri)).to eq([ "Zo\u00EB.vcf" ])
 
-    expect(response).to have_http_status(201)
+      dav_get path, user: user
+      expect(response).to have_http_status(200)
+
+      multiget("Zo%C3%AB.vcf")
+      expect(find_response(parse_multistatus(response.body), path).at_xpath(".//card:address-data", NAMESPACES).text).to include("FN:Zoe")
+
+      dav_put path, body: simple_vcard(uid: "zoe", fn: "Zoe B"), user: user
+      expect(response).to have_http_status(204)
+
+      dav_delete path, user: user
+      expect(response).to have_http_status(204)
+      expect(contacts).to be_empty
+    end
+
+    it "can be read through a public link" do
+      contacts.create!(uri: "Zo\u00EB.vcf", vcard_data: simple_vcard(uid: "zoe", fn: "Zoe"))
+      share = create(:addressbook_share, :public_link, addressbook: user.addressbooks.first)
+
+      dav_get "/dav/public/#{share.token}/Zo%C3%AB.vcf"
+
+      expect(response).to have_http_status(200)
+      expect(response.body).to include("FN:Zoe")
+    end
+  end
+
+  it "answers 404 for a name that is not text" do
+    share = create(:addressbook_share, :public_link, addressbook: user.addressbooks.first)
+
+    dav_get "#{base}/Zo%EB.vcf", user: user
+    expect(response).to have_http_status(404)
+
+    dav_get "/dav/public/#{share.token}/Zo%EB.vcf"
+    expect(response).to have_http_status(404)
+
+    dav_put "#{base}/good.vcf", body: simple_vcard(uid: "good"), user: user
+    multiget("Zo%EB.vcf", "good.vcf")
+    statuses = parse_multistatus(response.body).xpath("//d:status", NAMESPACES).map(&:text)
+    expect(statuses).to eq([ "HTTP/1.1 404 Not Found", "HTTP/1.1 200 OK" ])
+  end
+
+  describe "a card that is not valid UTF-8" do
+    def put_and_read(name_bytes, **options)
+      body = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:odd\r\nFN:".b + name_bytes.b + "\r\nEND:VCARD\r\n".b
+      dav_put "#{base}/odd.vcf", body: body, user: user, **options
+      expect(response.status).to be_in([ 201, 204 ])
+      user.addressbooks.first.contacts.find_by!(uri: "odd.vcf").cached_display_name
+    end
+
+    it "is read as Windows-1252, or as the charset the client names" do
+      expect(put_and_read("Jos\xE9")).to eq("Jos\u00E9")
+      expect(put_and_read("\xCF\xF0\xE8", content_type: "text/vcard; charset=windows-1251")).to eq("\u041F\u0440\u0438")
+    end
+
+    it "gets back a character that a line fold cut in two" do
+      expect(put_and_read("Perch\xC3\r\n \xA9")).to eq("Perch\u00E9")
+    end
+
+    it "is confirmed without an ETag, so the client reads back what was stored" do
+      put_and_read("Jos\xE9")
+      expect(response.headers["ETag"]).to be_nil
+      put_and_read("Jos\xE8")
+      expect(response.headers["ETag"]).to be_nil
+
+      put_and_read("Jos\u00E9")
+      expect(response.headers["ETag"]).to be_present
+    end
+
+    it "is refused rather than altered when it is an encrypted vCard" do
+      body = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:enc\r\nX-E2EE-ALGORITHM:x\r\nNOTE:\xE9\r\nEND:VCARD\r\n".b
+
+      dav_put "#{base}/enc.vcf", body: body, user: user
+
+      expect(response).to have_http_status(400)
+      expect(user.addressbooks.first.contacts).to be_empty
+    end
   end
 
   it "refuses a collection name an address book cannot have, without a server error" do

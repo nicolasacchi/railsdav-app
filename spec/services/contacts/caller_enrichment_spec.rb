@@ -69,12 +69,14 @@ RSpec.describe Contacts::CallerEnrichment do
       contact.reload
       card = Vcard::Parser.parse(contact.vcard_data)
       expect(card.full_name).to eq("? Studio Rossi")
+      expect(card.first_name).to eq("? Studio Rossi")
       expect(card.organization).to eq("Studio Legale Rossi")
       expect(card.urls.map { |url| url[:value] }).to eq(["https://studiorossi.example/"])
       expect(card.phones.map { |tel| tel[:value] }).to eq([phone])
       expect(card.categories).to eq([Railsdav.caller_group_name])
       expect(card.note).to eq(
         "Filled in automatically from an online lookup on #{Date.current.iso8601}. Unverified.\n" \
+        "Stated by the caller: Mario\n" \
         "Via Roma 1, 00100 Roma\n" \
         "Sources:\n" \
         "https://studiorossi.example/contatti\n" \
@@ -93,8 +95,22 @@ RSpec.describe Contacts::CallerEnrichment do
       expect(auto.enrichment).to include(
         "found" => true, "name" => "Studio Rossi", "confidence" => 0.9,
         "sources" => ["https://studiorossi.example/contatti", "https://www.paginegialle.example/rossi"],
-        "model" => Contacts::NumberLookup.model
+        "model" => Contacts::NumberLookup.model,
+        "applied" => true
       )
+      expect(auto.enrichment).not_to have_key("not_applied_reason")
+    end
+
+    it "keeps the organization the caller stated when the lookup has none" do
+      auto = capture(declared_name: "Mario", declared_organization: "Enel")
+      stub_lookup(lookup_result(organization: nil, address: nil, sources: []))
+
+      described_class.call(auto)
+
+      card = Vcard::Parser.parse(auto.contact.reload.vcard_data)
+      expect(card.full_name).to eq("? Studio Rossi")
+      expect(card.organization).to eq("Enel")
+      expect(card.note.lines.last).to eq("Stated by the caller: Mario, Enel")
     end
 
     it "names the contact after the organization when no name was found" do
@@ -134,7 +150,9 @@ RSpec.describe Contacts::CallerEnrichment do
 
       auto.reload
       expect(auto.enrichment_status).to eq("found")
-      expect(auto.enrichment).to include("name" => "Studio Rossi", "confidence" => 0.3)
+      expect(auto.enrichment).to include(
+        "name" => "Studio Rossi", "confidence" => 0.3, "applied" => false, "not_applied_reason" => "low_confidence"
+      )
       expect(auto.enriched_at).to be_present
       expect(auto.contact.reload.vcard_data).to eq(before_vcard)
     end
@@ -151,7 +169,9 @@ RSpec.describe Contacts::CallerEnrichment do
       expect(contact.reload.vcard_data).to eq(edited)
       auto.reload
       expect(auto.enrichment_status).to eq("found")
-      expect(auto.enrichment).to include("name" => "Studio Rossi")
+      expect(auto.enrichment).to include(
+        "name" => "Studio Rossi", "applied" => false, "not_applied_reason" => "edited"
+      )
       expect(auto.user_modified?).to be(true)
     end
 
@@ -213,8 +233,11 @@ RSpec.describe Contacts::CallerEnrichment do
       expect_skipped(capture)
     end
 
-    it "skips a family auto contact" do
-      expect_skipped(capture(kind: "family", enrichment_status: "none"))
+    it "leaves a family auto contact exactly as it is" do
+      auto = capture(kind: "family", enrichment_status: "none")
+      expect_no_lookup
+
+      expect { described_class.call(auto) }.not_to change { [auto.reload.attributes, auto.contact.reload.attributes] }
     end
 
     it "skips when no OpenRouter key is configured" do
@@ -300,5 +323,42 @@ RSpec.describe Contacts::CallerEnrichment do
     expect { described_class.call(auto) }.to raise_error(Contacts::NumberLookup::Error)
 
     expect(auto.reload.enrichment_status).to eq("pending")
+  end
+
+  describe "a repeat after an earlier hit" do
+    let(:auto) do
+      capture.tap do |captured|
+        stub_lookup(lookup_result)
+        described_class.call(captured)
+        captured.update!(enrichment_status: "pending")
+      end
+    end
+
+    it "keeps the earlier result when nothing is found this time" do
+      earlier = auto.enrichment
+      card = auto.contact.reload.vcard_data
+      stub_lookup(lookup_result(found: false, name: nil, organization: nil, confidence: 0.0))
+
+      described_class.call(auto)
+
+      auto.reload
+      expect(auto.enrichment_status).to eq("found")
+      expect(auto.enrichment.except("last_attempt")).to eq(earlier)
+      expect(auto.enrichment["last_attempt"]["outcome"]).to eq("not_found")
+      expect(Time.iso8601(auto.enrichment["last_attempt"]["at"])).to be_within(1.minute).of(Time.current)
+      expect(auto.contact.reload.vcard_data).to eq(card)
+    end
+
+    it "keeps the earlier result when the lookup is skipped" do
+      auto
+      allow(described_class).to receive(:daily_limit).and_return(0)
+
+      described_class.call(auto)
+
+      auto.reload
+      expect(auto.enrichment_status).to eq("found")
+      expect(auto.enrichment).to include("name" => "Studio Rossi", "applied" => true)
+      expect(auto.enrichment["last_attempt"]["outcome"]).to eq("daily_limit")
+    end
   end
 end

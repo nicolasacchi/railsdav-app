@@ -1,4 +1,4 @@
-<% content_for :title, "Edit #{@addressbook.displayname_was}" %>
+<% content_for :title, "Edit: #{@addressbook.displayname_was}" %>
 <div class="container">
 <div class="page-header">
   <h1>Edit: <%= @addressbook.displayname_was %></h1>
@@ -8,7 +8,7 @@
   <%= form_with model: @addressbook, url: addressbook_path(@addressbook.uri), method: :patch, local: true do |f| %>
     <%= render "shared/form_errors", record: @addressbook %>
     <div class="form-group">
-      <%= f.label :displayname, "Display Name" %>
+      <%= f.label :displayname, "Display name" %>
       <%= f.text_field :displayname, required: true %>
     </div>
     <div class="form-group">
@@ -16,14 +16,14 @@
       <%= f.text_field :description %>
     </div>
     <div class="form-group">
-      <%= f.label :call_screening_policy, "Call screening (default for contacts in this addressbook)" %>
+      <%= f.label :call_screening_policy, "Call screening (default for contacts in this address book)" %>
       <%= f.select :call_screening_policy, [
             ["Default screening", "screen"],
             ["Auto-allow (skip spam check, treat as legit)", "allow"],
             ["Auto-block (reject as spam)", "block"]
           ] %>
       <small class="text-muted" style="display: block; margin-top: 0.25rem;">
-        Used by external services (e.g. callscreen) to decide how to handle incoming calls from contacts in this addressbook. Individual contacts can override this.
+        Used by external services (e.g. callscreen) to decide how to handle incoming calls from contacts in this address book. Individual contacts can override this.
       </small>
     </div>
     <div class="form-group">
@@ -32,7 +32,7 @@
         Share with my family
       </label>
       <small class="text-muted" style="display: block; margin-top: 0.25rem;">
-        When a contact in this address book calls another member of your family, they automatically get a copy.
+        When a contact in this address book calls another member of your family, that member automatically gets a copy.
         <% if @addressbook.encryption_enabled? %>
           <strong>Encrypted address books are never shared.</strong>
         <% end %>
@@ -46,9 +46,9 @@
 </div>
 
 <div class="card" style="margin-top: 1rem;">
-  <h2>Delete Addressbook</h2>
-  <p>This will permanently delete this addressbook and all its contacts.</p>
-  <%= button_to "Delete Addressbook", addressbook_path(@addressbook.uri), method: :delete,
+  <h2>Delete address book</h2>
+  <p>This will permanently delete this address book and all its contacts.</p>
+  <%= button_to "Delete address book", addressbook_path(@addressbook.uri), method: :delete,
       class: "btn btn-danger",
       form: { data: { turbo_confirm: "Delete \"#{@addressbook.displayname}\" and all its contacts? This cannot be undone." } } %>
 </div>

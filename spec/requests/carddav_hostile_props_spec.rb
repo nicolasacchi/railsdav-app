@@ -42,6 +42,20 @@ RSpec.describe "CardDAV hostile property names", type: :request do
     expect(not_found_props(response.body)).to include(*method_names)
   end
 
+  it "names an unknown property in the client's own namespace, or a colon in it, without breaking the document" do
+    body = <<~XML
+      <?xml version="1.0" encoding="utf-8"?>
+      <d:propfind xmlns:d="DAV:" xmlns:z="urn:x?a=1&amp;b=&quot;2&quot;">
+        <d:prop><z:color/><undeclared:thing/><d:getetag/></d:prop>
+      </d:propfind>
+    XML
+    dav_propfind "#{base}/c1.vcf", body: body, user: user
+
+    doc = Nokogiri::XML(response.body) { |config| config.strict }
+    expect(doc.at_xpath("//z:color", "z" => 'urn:x?a=1&b="2"')).to be_present
+    expect(doc.at_xpath("//d:getetag", NAMESPACES).text).to eq(book.contacts.first.etag)
+  end
+
   it "does the same for an anonymous visitor holding a public link" do
     share = create(:addressbook_share, :public_link, addressbook: book)
 

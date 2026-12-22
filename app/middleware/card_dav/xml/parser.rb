@@ -48,6 +48,25 @@ module CardDav
         end
       end
 
+      # The property changes of a PROPPATCH in document order, or nil when the
+      # body holds none.
+      def self.parse_propertyupdate(xml_string)
+        doc = Nokogiri::XML(xml_string) { |config| config.nonet }
+        props = doc.xpath("/d:propertyupdate/*[self::d:set or self::d:remove]/d:prop/*", NAMESPACES)
+
+        props.map do |prop|
+          { action: prop.parent.parent.name.to_sym, namespace: prop.namespace&.href, name: prop.name, value: prop.text }
+        end.presence
+      end
+
+      # The one collation text-match uses, on both the needle and the stored
+      # value: case-insensitive for every letter, and "è" is the same letter
+      # whether it is stored as one character or as "e" plus an accent.
+      def self.casefold(text)
+        folded = text.downcase(:fold)
+        folded.ascii_only? ? folded : folded.unicode_normalize(:nfc)
+      end
+
       private
 
       def self.detect_report_type(root, ns)
@@ -90,16 +109,29 @@ module CardDav
         return nil unless filter_el
 
         prop_filters = filter_el.xpath("card:prop-filter", ns).map do |pf|
-          name = pf["name"]
-          is_not_defined = pf.at_xpath("card:is-not-defined", ns) ? true : false
-          text_match_el = pf.at_xpath("card:text-match", ns)
-          text_match = text_match_el&.text
-          match_type = text_match_el&.[]("match-type") || "contains"
-          { name: name, text_match: text_match, match_type: match_type, is_not_defined: is_not_defined }
+          {
+            name: pf["name"],
+            allof: allof?(pf),
+            is_not_defined: !pf.at_xpath("card:is-not-defined", ns).nil?,
+            text_matches: pf.xpath("card:text-match", ns).map { |el| parse_text_match(el) },
+            param_filter: !pf.at_xpath("card:param-filter", ns).nil?
+          }
         end
 
-        test = filter_el["test"] || "anyof"
-        { test: test, prop_filters: prop_filters }
+        { allof: allof?(filter_el), prop_filters: prop_filters }
+      end
+
+      # RFC 6352 §10.5: "anyof" is the default at both levels.
+      def self.allof?(element)
+        element["test"].to_s.casecmp?("allof")
+      end
+
+      def self.parse_text_match(element)
+        {
+          needle: casefold(element.text),
+          match_type: element["match-type"] || "contains",
+          negate: element["negate-condition"].to_s.casecmp?("yes")
+        }
       end
     end
   end

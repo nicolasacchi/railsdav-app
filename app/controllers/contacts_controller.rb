@@ -2,7 +2,15 @@ class ContactsController < ApplicationController
   before_action :set_addressbook, except: [:index]
   before_action :set_contact, only: [:show, :edit, :update, :destroy, :export]
   before_action :require_writable_addressbook, only: [:new, :create, :edit, :update, :destroy]
-  helper_method :contact_route_params, :writable_addressbook?
+  helper_method :contact_route_params, :writable_addressbook?, :nameless_card?, :editable_name
+
+  FORM_FIELDS = {
+    full_name: "Name", first_name: "First name", last_name: "Last name", name_prefix: "Prefix",
+    middle_name: "Middle name", name_suffix: "Suffix", nickname: "Nickname", pronouns: "Pronouns",
+    emails: "Email", phones: "Phone", organization: "Organization", title: "Title", role: "Role", note: "Notes",
+    birthday: "Birthday", anniversary: "Anniversary", urls: "Website", addresses: "Addresses",
+    impp: "Instant messaging", social_profiles: "Social profiles", gender: "Gender"
+  }.freeze
 
   def index
     owned_addressbooks = current_user.addressbooks
@@ -111,6 +119,8 @@ class ContactsController < ApplicationController
                          alert: "Encrypted contacts can only be edited from the encrypting client."
     end
 
+    return render_edit_conflict if params[:card_etag].present? && params[:card_etag] != @contact.etag
+
     raw = raw_vcard_param
     form = contact_form_params.to_h
     # A request that carries no contact field at all (e.g. only the screening
@@ -135,7 +145,10 @@ class ContactsController < ApplicationController
       return redirect_to contact_page(@contact), notice: "Contact updated."
     end
 
-    @display = Vcard::Parser.parse(vcard_data)
+    # Fields filled from a rejected raw card would overwrite the contact as
+    # soon as the user empties the raw box and saves again.
+    @raw_vcard = raw
+    @display = Vcard::Parser.parse(raw ? @contact.vcard_data_in_database : vcard_data)
     @groups = @addressbook.contact_groups.ordered
     render :edit, status: :unprocessable_entity
   end
@@ -167,6 +180,99 @@ class ContactsController < ApplicationController
   end
 
   private
+
+  # The page was opened on an older version of the card. The form comes back
+  # with the current one, next to whatever the user had entered.
+  def render_edit_conflict
+    @display = Vcard::Parser.parse(@contact.vcard_data)
+    @groups = @addressbook.contact_groups.ordered
+    opened = opened_card
+    @unsaved_fields = unsaved_fields(opened)
+    raw = raw_vcard_param
+    @unsaved_raw = raw unless opened
+    @contact.errors.add(:base, "This contact was changed elsewhere while you were editing it, so nothing was saved. " \
+                               "The form now shows the current version: make your changes again and save.")
+    render :edit, status: :unprocessable_entity
+  end
+
+  # The raw vCard box carries the version the page was opened on, unless the
+  # user edited it. Browsers send its line breaks as CRLF.
+  def opened_card
+    raw = params[:raw_vcard].to_s
+    text = [raw, raw.gsub("\r\n", "\n")].find do |candidate|
+      params[:card_etag] == "\"#{Digest::SHA256.hexdigest(candidate)}\""
+    end
+    text && Vcard::Parser.parse(text)
+  end
+
+  # [label, text] of each field the user had changed, where the current contact
+  # says something else.
+  def unsaved_fields(opened)
+    submitted = contact_form_params.to_h.symbolize_keys
+    fields = FORM_FIELDS.filter_map do |name, label|
+      next unless submitted.key?(name)
+
+      text = field_text(name, submitted[name])
+      next if [@display, opened].compact.any? { |card| text == field_text(name, shown_value(card, name)) }
+
+      [label, text]
+    end
+
+    if params.key?(:group_ids)
+      chosen = @groups.select { |group| Array(params[:group_ids]).include?(group.id.to_s) }
+      fields << ["Groups", chosen.map(&:name).join(", ")] if chosen.map(&:id).sort != @contact.contact_group_ids.sort
+    end
+    if owner_of_addressbook? && params.key?(:call_screening_policy) &&
+       screening_policy_param != @contact.call_screening_policy
+      fields << ["Call screening", (screening_policy_param || "inherit").humanize]
+    end
+    fields
+  end
+
+  def shown_value(card, name)
+    name == :full_name ? editable_name(card) : card.public_send(name)
+  end
+
+  # One text for a field, the same for a submitted value and for a parsed card,
+  # with what an HTML input cannot hold (line breaks, partial dates) left out.
+  def field_text(name, value)
+    case name
+    when :note
+      value.to_s.gsub(/\r\n?/, "\n").strip
+    when :birthday, :anniversary
+      value.to_s[/\A\d{4}-\d{2}-\d{2}\z/].to_s
+    when :emails, :phones, :urls
+      value.map { |entry| one_line(entry.is_a?(Hash) ? entry[:value] : entry) }.reject(&:empty?).join("\n")
+    when :addresses
+      value.map(&:symbolize_keys).filter_map do |address|
+        parts = address.values_at(:street, :city, :state, :zip, :country).map { |part| one_line(part) }.reject(&:empty?)
+        type = address[:type].presence&.upcase || "HOME"
+        "#{%w[HOME WORK].include?(type) ? type.capitalize : "Other"}: #{parts.join(", ")}" if parts.any?
+      end.join("\n")
+    when :impp, :social_profiles
+      value.map { |entry| entry.symbolize_keys.values_at(:type, :value).map { |part| one_line(part) }.reject(&:empty?).join(": ") }
+           .reject(&:empty?).join("\n")
+    else
+      one_line(value)
+    end
+  end
+
+  def one_line(value)
+    value.to_s.delete("\r\n").strip
+  end
+
+  # A card with a display name but no structured one, as written for captured
+  # callers and by some clients.
+  def nameless_card?(display)
+    [display.first_name, display.last_name, display.middle_name, display.name_prefix, display.name_suffix].none?(&:present?)
+  end
+
+  # Blank when the display name only stands in for a missing one, so that it
+  # keeps following the organization, e-mail or phone it was taken from.
+  def editable_name(display)
+    stand_in = display.organization.presence || display.emails.first&.dig(:value) || display.phones.first&.dig(:value)
+    display.full_name unless nameless_card?(display) && display.full_name == stand_in
+  end
 
   def matching_search_context(display, query_tokens, phone_queries)
     return if display.nil? || query_tokens.empty?

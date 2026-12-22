@@ -36,7 +36,8 @@ module RailsdavApp
     # These settings can be overridden in specific environments using the files
     # in config/environments, which are processed later.
     #
-    # config.time_zone = "Central Time (US & Canada)"
+    # The zone whose calendar day goes into the notes of auto-captured callers.
+    config.time_zone = ENV.fetch("TIME_ZONE", "UTC")
     # config.eager_load_paths << Rails.root.join("extras")
   end
 end

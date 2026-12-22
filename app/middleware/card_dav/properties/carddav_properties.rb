@@ -8,7 +8,7 @@ module CardDav
         when "addressbook-home-set"
           if [:principal, :dav_root].include?(resource_type)
             { found: true, value: nil, block: ->(xml) {
-              xml["d"].href("/dav/#{context.user.username}/contacts/")
+              xml.element("d:href", "/dav/#{context.user.username}/contacts/")
             } }
           else
             { found: false }
@@ -16,8 +16,8 @@ module CardDav
         when "supported-address-data"
           if resource_type == :addressbook
             { found: true, value: nil, block: ->(xml) {
-              xml["card"].send("address-data-type", "content-type" => "text/vcard", "version" => "3.0")
-              xml["card"].send("address-data-type", "content-type" => "text/vcard", "version" => "4.0")
+              xml.element("card:address-data-type", nil, { "content-type" => "text/vcard", "version" => "3.0" })
+              xml.element("card:address-data-type", nil, { "content-type" => "text/vcard", "version" => "4.0" })
             } }
           else
             { found: false }
@@ -35,21 +35,15 @@ module CardDav
 
       private
 
-      # Everything XML 1.0 cannot carry: most control characters, lone
-      # surrogates, U+FFFE/U+FFFF.
-      XML_INVALID = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/
-
-      # One card with a stray control character would make the whole multistatus
-      # unparseable, failing the sync for every card in it. A binary (encrypted)
-      # body cannot be embedded in XML at all: it is reported as not found, and
-      # the client fetches that card with GET.
+      # A binary (encrypted) body cannot be embedded in XML: it is reported as
+      # not found, and the client fetches that card with GET.
       def address_data(contact)
-        text = contact.vcard_data.to_s.dup.force_encoding(Encoding::UTF_8)
-        unless text.valid_encoding?
-          return { found: false } if contact.encrypted?
-          text = text.scrub("")
+        text = contact.vcard_data.to_s
+        if contact.encrypted? && !text.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+          return { found: false }
         end
-        { found: true, value: text.gsub(XML_INVALID, "") }
+
+        { found: true, value: text }
       end
     end
   end

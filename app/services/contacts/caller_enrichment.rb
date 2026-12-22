@@ -21,26 +21,21 @@ module Contacts
     end
 
     def call
+      return @auto_contact unless @auto_contact.caller?
+
       # The budget is asked last: asking counts this attempt against the day.
       reason = skip_reason || ("daily_limit" unless reserve_lookup)
-      if reason
-        @auto_contact.update!(enrichment_status: "skipped", enrichment: { "reason" => reason })
-        return @auto_contact
-      end
-
-      result = NumberLookup.call(@auto_contact.phone, hint_name: @auto_contact.declared_name)
+      result = NumberLookup.call(@auto_contact.phone, hint_name: @auto_contact.declared_name) if reason.nil?
 
       # The lookup can take most of a minute. Re-read both rows under a lock so
       # an edit that landed meanwhile is seen by user_modified?; a contact that
       # was confirmed or deleted meanwhile raises RecordNotFound here.
       @auto_contact.with_lock do
-        attrs = {
-          enrichment: result.to_h.stringify_keys.merge("model" => NumberLookup.model),
-          enriched_at: Time.current,
-          enrichment_status: result.found ? "found" : "not_found"
-        }
-        attrs[:written_etag] = autofill!(result) if autofill?(result)
-        @auto_contact.update!(attrs)
+        # A family member's contact took the capture's place meanwhile.
+        next unless @auto_contact.caller?
+
+        reason ? record_skip(reason) : record_result(result)
+        @auto_contact.save!
       end
 
       @auto_contact
@@ -52,9 +47,7 @@ module Contacts
       contact = @auto_contact.contact
       book = contact.addressbook
 
-      if !@auto_contact.caller?
-        "not_caller"
-      elsif contact.encrypted? || book.encryption_enabled?
+      if contact.encrypted? || book.encryption_enabled?
         "encrypted"
       elsif !book.user.online_enrichment?
         "disabled_by_user"
@@ -73,28 +66,66 @@ module Contacts
       used.nil? || used <= self.class.daily_limit
     end
 
-    def autofill?(result)
-      result.found && result.confidence >= MIN_CONFIDENCE && !@auto_contact.user_modified?
+    def record_skip(reason)
+      return keep_earlier_result(reason) if earlier_result?
+
+      @auto_contact.assign_attributes(enrichment_status: "skipped", enrichment: { "reason" => reason })
     end
 
-    # Returns the contact's etag after the rewrite.
+    def record_result(result)
+      @auto_contact.enriched_at = Time.current
+      return keep_earlier_result("not_found") if !result.found && earlier_result?
+
+      enrichment = result.to_h.stringify_keys.merge("model" => NumberLookup.model)
+      if result.found
+        obstacle = autofill_obstacle(result)
+        enrichment["applied"] = obstacle.nil?
+        enrichment["not_applied_reason"] = obstacle if obstacle
+        autofill!(result) if obstacle.nil?
+      end
+      @auto_contact.assign_attributes(
+        enrichment: enrichment, enrichment_status: result.found ? "found" : "not_found"
+      )
+    end
+
+    # The status says "pending" by now; only the stored result tells.
+    def earlier_result?
+      enrichment = @auto_contact.enrichment
+      enrichment.is_a?(Hash) && enrichment["found"] == true
+    end
+
+    # The card may still carry what an earlier lookup found, so a repeat that
+    # brings nothing must not erase where that came from.
+    def keep_earlier_result(outcome)
+      attempt = { "at" => Time.current.iso8601, "outcome" => outcome }
+      @auto_contact.assign_attributes(
+        enrichment: @auto_contact.enrichment.merge("last_attempt" => attempt), enrichment_status: "found"
+      )
+    end
+
+    def autofill_obstacle(result)
+      if result.confidence < MIN_CONFIDENCE
+        "low_confidence"
+      elsif @auto_contact.user_modified?
+        "edited"
+      end
+    end
+
     def autofill!(result)
-      contact = @auto_contact.contact
-      contact.update!(vcard_data: Vcard::Parser.generate(
-        uid: contact.uid,
-        full_name: AutoContact.unverified_name(result.name.presence || result.organization),
-        organization: result.organization,
-        phones: [@auto_contact.phone],
+      @auto_contact.write_card!(AutoContact.caller_vcard(
+        uid: @auto_contact.contact.uid,
+        phone: @auto_contact.phone,
+        name: result.name.presence || result.organization,
+        organization: result.organization.presence || @auto_contact.declared_organization,
         urls: [result.website].compact,
-        note: note_for(result),
-        categories: [Railsdav.caller_group_name]
+        note: note_for(result)
       ))
-      contact.addressbook.record_sync_change!(uri: contact.uri, change_type: "modified")
-      contact.etag
     end
 
     def note_for(result)
-      lines = ["Filled in automatically from an online lookup on #{Date.current.iso8601}. Unverified."]
+      lines = [AutoContact.lookup_note(Date.current)]
+      stated = [@auto_contact.declared_name, @auto_contact.declared_organization].compact_blank
+      lines << "Stated by the caller: #{stated.join(", ")}" if stated.any?
       lines << result.address if result.address.present?
       lines.push("Sources:", *result.sources) if result.sources.any?
       lines.join("\n")

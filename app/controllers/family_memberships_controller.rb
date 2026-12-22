@@ -26,7 +26,13 @@ class FamilyMembershipsController < ApplicationController
 
   def accept
     membership = current_user.family_memberships.pending.find(params[:id])
-    membership.accept!
+    begin
+      membership.accept!
+    rescue ActiveRecord::RecordNotFound
+      # Withdrawn since it was loaded. An id that was never the user's to accept
+      # fails in the find above and stays a 404.
+      return redirect_to family_path, alert: "This invitation is no longer valid."
+    end
     redirect_to family_path, notice: "You joined the family."
   rescue ActiveRecord::RecordInvalid
     redirect_to family_path, alert: "Leave your current family before joining another."

@@ -95,6 +95,13 @@ RSpec.describe Vcard::Parser do
       expect(result).not_to include("CATEGORIES:Old")
     end
 
+    it "returns a card that already has these categories unchanged, folds included" do
+      stored = "BEGIN:VCARD\nUID:uid1\nNOTE:fol\n ded\nitem1.CATEGORIES:Work,Fam\n ily\nEND:VCARD\n"
+      expect(described_class.update_categories(stored, ["Family", "Work"])).to eq(stored)
+      expect(described_class.update_categories(stored, ["Work"]))
+        .to eq("BEGIN:VCARD\nUID:uid1\nNOTE:fol\n ded\nCATEGORIES:Work\nEND:VCARD\n")
+    end
+
     it "removes CATEGORIES when empty array" do
       vcard_with = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\nFN:Test\r\nCATEGORIES:Family\r\nEND:VCARD\r\n"
       result = described_class.update_categories(vcard_with, [])
@@ -115,26 +122,121 @@ RSpec.describe Vcard::Parser do
     end
   end
 
-  describe ".update_members" do
-    let(:vcard) { "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\nKIND:group\r\nFN:Team\r\nEND:VCARD\r\n" }
-
-    it "adds MEMBER lines" do
-      result = described_class.update_members(vcard, ["abc-123", "def-456"])
-      expect(result).to include("MEMBER:urn:uuid:abc-123")
-      expect(result).to include("MEMBER:urn:uuid:def-456")
+  describe ".property_values" do
+    let(:vcard) do
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\nFN:Test\r\n" \
+        "EMAIL;TYPE=WORK:first@example.com\r\nitem1.EMAIL;type=pref:second@example.com\r\n" \
+        "home.email:third@example.com\r\nX-EMAIL:other@example.com\r\n" \
+        "NOTE:one\\, two\r\n  and \r\n\tthree\\nfour EMAIL:fake@example.com\r\n" \
+        "TITLE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:Citt=C3=A0 =\r\nEMAIL:x\r\nEND:VCARD\r\n"
     end
 
-    it "replaces existing MEMBER lines" do
-      vcard_with = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\nKIND:group\r\nFN:Team\r\nMEMBER:urn:uuid:old-uid\r\nEND:VCARD\r\n"
-      result = described_class.update_members(vcard_with, ["new-uid"])
-      expect(result).to include("MEMBER:urn:uuid:new-uid")
-      expect(result).not_to include("old-uid")
+    it "returns every occurrence in document order, whatever the case or group prefix" do
+      expected = %w[first@example.com second@example.com third@example.com]
+      expect(described_class.property_values(vcard, "EMAIL")).to eq(expected)
+      expect(described_class.property_values(vcard, "email")).to eq(expected)
     end
 
-    it "removes MEMBER lines when empty array" do
-      vcard_with = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\nKIND:group\r\nFN:Team\r\nMEMBER:urn:uuid:old-uid\r\nEND:VCARD\r\n"
-      result = described_class.update_members(vcard_with, [])
-      expect(result).not_to include("MEMBER")
+    it "joins folded lines and resolves escapes" do
+      expect(described_class.property_values(vcard, "NOTE")).to eq(["one, two and three\nfour EMAIL:fake@example.com"])
+    end
+
+    it "decodes quoted-printable values" do
+      expect(described_class.property_values(vcard, "TITLE")).to eq(["Città EMAIL:x"])
+    end
+
+    it "returns nothing for an absent property, a pattern or a missing card" do
+      expect(described_class.property_values(vcard, "TEL")).to eq([])
+      expect(described_class.property_values(vcard, "E.*")).to eq([])
+      expect(described_class.property_values(nil, "EMAIL")).to eq([])
+    end
+  end
+
+  describe "property groups other than itemN" do
+    let(:vcard) do
+      "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:uid1\r\nFN:Test\r\nhome.TEL:+390591234567\r\n" \
+        "home.X-ABLabel:Casa\r\nwork-1.CATEGORIES:Friends\r\nEND:VCARD\r\n"
+    end
+
+    it "are read, with their label" do
+      result = described_class.parse(vcard)
+      expect(result.phones).to eq([{ type: "Casa", value: "+390591234567" }])
+      expect(result.categories).to eq(["Friends"])
+    end
+
+    it "are replaced by update_categories" do
+      result = described_class.update_categories(vcard, ["Work"])
+      expect(described_class.parse(result).categories).to eq(["Work"])
+    end
+  end
+
+  describe "ORG" do
+    def organization_of(org_line)
+      described_class.parse("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\n#{org_line}\r\nEND:VCARD\r\n")
+    end
+
+    it "shows its components joined, without separators or empty parts" do
+      expect(organization_of("ORG:Acme Inc;Sales;EMEA").organization).to eq("Acme Inc, Sales, EMEA")
+      expect(organization_of("ORG:Acme Inc;").organization).to eq("Acme Inc")
+      expect(organization_of("ORG:Smith\\; Sons;;Sales").organization).to eq("Smith; Sons, Sales")
+      expect(organization_of("ORG:;").organization).to be_nil
+    end
+
+    it "names a card without FN by the joined text" do
+      expect(organization_of("ORG:Acme Inc;Sales").full_name).to eq("Acme Inc, Sales")
+    end
+
+    it "round-trips the joined text through generate" do
+      generated = described_class.generate(organization: organization_of("ORG:Acme Inc;Sales;EMEA").organization)
+      expect(described_class.parse(generated).organization).to eq("Acme Inc, Sales, EMEA")
+    end
+  end
+
+  describe ".update_full_name" do
+    it "replaces an FN that is folded, grouped or has parameters" do
+      ["FN:Old\r\n  Name", "item1.FN:Old Name", "FN;LANGUAGE=it:Old Name"].each do |line|
+        vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\n#{line}\r\nTEL:+390591234567\r\nEND:VCARD\r\n"
+        result = described_class.update_full_name(vcard, "New, Name")
+
+        expect(result).to eq("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\nFN:New\\, Name\r\nTEL:+390591234567\r\nEND:VCARD\r\n")
+      end
+    end
+  end
+
+  describe ".remove_name_prefix" do
+    def card(*name_lines)
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid1\r\n#{name_lines.join("\r\n")}\r\n" \
+        "NOTE:? not a name\r\n  folded\r\nPHOTO;ENCODING=b:AAAA\r\n BBBB=\r\nTEL:+390591234567\nEND:VCARD\r\n"
+    end
+
+    def cleaned(*name_lines)
+      described_class.remove_name_prefix(card(*name_lines), "? ")
+    end
+
+    {
+      "N:Rossi;? Mario;;;" => "N:Rossi;Mario;;;",
+      "N:;? Mario Rossi;;;" => "N:;Mario Rossi;;;",
+      "N:Rossi;?;Mario;;" => "N:Rossi;;Mario;;",
+      "N:? Rossi\\; Figli;? Mario;;;" => "N:Rossi\\; Figli;Mario;;;",
+      "FN:? Mario Rossi" => "FN:Mario Rossi",
+      "FN;LANGUAGE=it:? Mario Rossi" => "FN;LANGUAGE=it:Mario Rossi",
+      "item1.FN:? Mario Rossi" => "item1.FN:Mario Rossi",
+      "FN:?\r\n  Mario\r\n  Rossi" => "FN:Mario Rossi",
+      "N;ENCODING=QUOTED-PRINTABLE:Rossi;=3F Niccol=C3=B2=\r\n;;;" => "N;ENCODING=QUOTED-PRINTABLE:Rossi;Niccol=C3=B2;;;"
+    }.each do |before, after|
+      it "turns #{before.inspect} into #{after.inspect} and changes nothing else" do
+        expect(cleaned(before)).to eq(card(after))
+      end
+    end
+
+    it "leaves names alone that have the prefix anywhere but at the start" do
+      lines = ["FN:Mario ? Rossi\r\n  Bianchi", "N:Rossi ? ;Mario?;?Luca;;", "X-N:? kept"]
+      expect(cleaned(*lines)).to eq(card(*lines))
+    end
+
+    it "keeps accents and bytes that are not valid UTF-8" do
+      source = card("FN:? Niccolò", "X-RAW:\xFF")
+      expect(described_class.remove_name_prefix(source, "? ")).to eq(card("FN:Niccolò", "X-RAW:\xFF"))
     end
   end
 

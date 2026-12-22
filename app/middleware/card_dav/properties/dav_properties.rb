@@ -11,9 +11,9 @@ module CardDav
           resolve_displayname(resource_type, resource, context)
         when "current-user-principal"
           if context.user
-            { found: true, value: nil, block: ->(xml) { xml["d"].href("/dav/#{context.user.username}/") } }
+            { found: true, value: nil, block: ->(xml) { xml.element("d:href", "/dav/#{context.user.username}/") } }
           else
-            { found: true, value: nil, block: ->(xml) { xml["d"].unauthenticated } }
+            { found: true, value: nil, block: ->(xml) { xml.element("d:unauthenticated") } }
           end
         when "getetag"
           resource_type == :contact ? { found: true, value: resource.etag } : { found: false }
@@ -40,24 +40,24 @@ module CardDav
           end
         when "owner"
           owner_name = context.username_from_path || context.user&.username
-          owner_name ? { found: true, value: nil, block: ->(xml) { xml["d"].href("/dav/#{owner_name}/") } } : { found: false }
+          owner_name ? { found: true, value: nil, block: ->(xml) { xml.element("d:href", "/dav/#{owner_name}/") } } : { found: false }
         when "current-user-privilege-set"
           if context.share && !context.share.writable?
             { found: true, value: nil, block: ->(xml) {
-              xml["d"].privilege { xml["d"].read }
+              xml.element("d:privilege") { xml.element("d:read") }
             } }
           elsif context.public_token
             { found: true, value: nil, block: ->(xml) {
-              xml["d"].privilege { xml["d"].read }
+              xml.element("d:privilege") { xml.element("d:read") }
             } }
           else
             { found: true, value: nil, block: ->(xml) {
-              xml["d"].privilege { xml["d"].read }
-              xml["d"].privilege { xml["d"].write }
-              xml["d"].privilege { xml["d"].send("write-content") }
-              xml["d"].privilege { xml["d"].send("bind") }
-              xml["d"].privilege { xml["d"].send("unbind") }
-              xml["d"].privilege { xml["d"].all }
+              xml.element("d:privilege") { xml.element("d:read") }
+              xml.element("d:privilege") { xml.element("d:write") }
+              xml.element("d:privilege") { xml.element("d:write-content") }
+              xml.element("d:privilege") { xml.element("d:bind") }
+              xml.element("d:privilege") { xml.element("d:unbind") }
+              xml.element("d:privilege") { xml.element("d:all") }
             } }
           end
         when "supported-report-set"
@@ -74,14 +74,14 @@ module CardDav
       def resolve_resourcetype(resource_type)
         case resource_type
         when :dav_root, :principal, :home_set
-          { found: true, value: nil, block: ->(xml) { xml["d"].collection } }
+          { found: true, value: nil, block: ->(xml) { xml.element("d:collection") } }
         when :addressbook
           { found: true, value: nil, block: ->(xml) {
-            xml["d"].collection
-            xml["card"].addressbook
+            xml.element("d:collection")
+            xml.element("card:addressbook")
           } }
         when :contact
-          { found: true, value: nil, block: ->(_xml) {} }
+          { found: true, value: nil }
         else
           { found: false }
         end
@@ -108,9 +108,9 @@ module CardDav
         return { found: false } unless resource_type == :addressbook
 
         { found: true, value: nil, block: ->(xml) {
-          xml["d"].send("supported-report") { xml["d"].report { xml["card"].send("addressbook-multiget") } }
-          xml["d"].send("supported-report") { xml["d"].report { xml["card"].send("addressbook-query") } }
-          xml["d"].send("supported-report") { xml["d"].report { xml["d"].send("sync-collection") } }
+          xml.element("d:supported-report") { xml.element("d:report") { xml.element("card:addressbook-multiget") } }
+          xml.element("d:supported-report") { xml.element("d:report") { xml.element("card:addressbook-query") } }
+          xml.element("d:supported-report") { xml.element("d:report") { xml.element("d:sync-collection") } }
         } }
       end
     end

@@ -279,6 +279,32 @@ RSpec.describe "Api::ContactLookups", type: :request do
         )
       end
 
+      it "no longer flags a captured caller the user has named, but keeps screening it" do
+        contact = make_contact(phone: "+393331234567", name: "? Mario", policy: "screen")
+        auto = AutoContact.create!(contact: contact, kind: "caller", phone: "+393331234567", written_etag: contact.etag)
+        contact.update!(vcard_data: contact.vcard_data.gsub("? Mario", "Mario Rossi"))
+
+        get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+
+        expect(JSON.parse(response.body)).to include(
+          "match" => true, "name" => "Mario Rossi", "via" => "own", "origin" => nil, "policy" => "screen"
+        )
+        expect(AutoContact.exists?(auto.id)).to be true
+      end
+
+      it "answers with the contact the user saved for a captured number, and sets policies on it" do
+        captured = make_contact(phone: "+393331234567", name: "? Mario", policy: "screen")
+        AutoContact.create!(contact: captured, kind: "caller", phone: "+393331234567", written_etag: captured.etag)
+        saved = make_contact(phone: "+393331234567", name: "Marco Bianchi")
+
+        get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+        expect(JSON.parse(response.body)).to include("name" => "Marco Bianchi", "origin" => nil, "contact_id" => saved.id)
+
+        post "/api/contacts/upsert_allow", params: { phone: "+393331234567" }, headers: auth_header
+        expect(JSON.parse(response.body)["contact_id"]).to eq(saved.id)
+        expect(captured.reload.call_screening_policy).to eq("screen")
+      end
+
       it "flags an own copy of a family member's contact with origin family" do
         contact = make_contact(phone: "+393331234567", name: "Dr. Bianchi")
         AutoContact.create!(contact: contact, kind: "family", phone: "+393331234567")

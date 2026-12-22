@@ -13,6 +13,7 @@ class RegistrationsController < ApplicationController
       if @pending_share.invitation_expired?
         return redirect_to login_path, alert: "This invitation has expired."
       end
+      return redirect_to accept_invitation_path(token: @invitation_token) if invitee_registered?
       @user = User.new(email: @pending_share.invited_email)
     else
       unless Railsdav.allow_registration?
@@ -33,6 +34,7 @@ class RegistrationsController < ApplicationController
       if @pending_share.invitation_expired?
         return redirect_to login_path, alert: "This invitation has expired."
       end
+      return redirect_to accept_invitation_path(token: @invitation_token) if invitee_registered?
     else
       unless Railsdav.allow_registration?
         return redirect_to login_path, alert: "Registration is not available."
@@ -55,6 +57,12 @@ class RegistrationsController < ApplicationController
   end
 
   private
+
+  # Only asked for the holder of a valid token, who was mailed at that address.
+  def invitee_registered?
+    @pending_share.user_id.present? ||
+      (@pending_share.invited_email.present? && User.exists?(email: @pending_share.invited_email))
+  end
 
   def registration_params
     params.require(:user).permit(:username, :email, :password, :password_confirmation)

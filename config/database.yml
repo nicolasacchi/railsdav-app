@@ -7,11 +7,14 @@
 default: &default
   adapter: sqlite3
   max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # Never add a busy_timeout pragma: it replaces the handler that `timeout`
+  # installs with SQLite's own, which waits without releasing Ruby's global lock.
+  # The thread holding the write lock then cannot finish, and the whole process
+  # stands still until the wait times out.
   timeout: 15000
   pragmas:
     journal_mode: wal
     synchronous: normal
-    busy_timeout: 15000
     mmap_size: 134217728
     journal_size_limit: 67108864
     cache_size: -20000

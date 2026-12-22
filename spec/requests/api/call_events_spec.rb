@@ -234,6 +234,16 @@ RSpec.describe "Api::CallEvents", type: :request do
         expect(Contact.find(json["contact_id"]).cached_display_name).to eq("Dr. Bianchi")
       end
 
+      it "names the user's own contact when the person called from another number" do
+        source = contacts_of(member).sole
+        source.update!(vcard_data: source.vcard_data.sub("END:VCARD", "TEL:+390212345678\r\nEND:VCARD"))
+        mine = make_contact(user: user, phone: "+390212345678")
+
+        report
+
+        expect(json).to eq("ok" => true, "action" => "skipped", "contact_id" => mine.id, "reason" => "already_have_contact")
+      end
+
       it "does not share on a spam call" do
         expect { report(status: "spam") }.not_to change(Contact, :count)
         expect(json).to include("action" => "skipped", "reason" => "spam")

@@ -8,18 +8,18 @@ RSpec.describe "Authentication", type: :system do
       visit login_path
       fill_in "Email", with: "alice@example.com"
       fill_in "Password", with: "password123"
-      click_button "Log In"
+      click_button "Log in"
 
       expect(page).to have_current_path(all_contacts_path)
       expect(page).to have_content("alice")
-      expect(page).to have_button("Logout")
+      expect(page).to have_button("Log out")
     end
 
     it "shows error with invalid credentials" do
       visit login_path
       fill_in "Email", with: "alice@example.com"
       fill_in "Password", with: "wrong"
-      click_button "Log In"
+      click_button "Log in"
 
       expect(page).to have_current_path(login_path)
       expect(page).to have_content("Invalid")
@@ -29,9 +29,9 @@ RSpec.describe "Authentication", type: :system do
       visit login_path
       fill_in "Email", with: "alice@example.com"
       fill_in "Password", with: "password123"
-      click_button "Log In"
+      click_button "Log in"
 
-      click_button "Logout"
+      click_button "Log out"
       expect(page).to have_current_path(login_path)
     end
   end

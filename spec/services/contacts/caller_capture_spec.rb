@@ -179,6 +179,14 @@ RSpec.describe Contacts::CallerCapture do
       expect(Contact.exists?(first.contact.id)).to be true
       expect(first.auto_contact.reload.last_call_status).to eq("spam")
     end
+
+    it "stays blocked when the user blocked it before the call was marked spam" do
+      first = capture(ref: "call-1")
+      first.contact.update!(call_screening_policy: "block")
+
+      expect(capture(ref: "call-1", status: "spam").action).to eq(:touched)
+      expect(first.contact.reload.call_screening_policy).to eq("block")
+    end
   end
 
   describe "a number already in the user's ordinary contacts" do
@@ -251,6 +259,44 @@ RSpec.describe Contacts::CallerCapture do
       expect(book.contacts.count).to eq(2)
     end
 
+    it "counts the copies made, not the ones still waiting for review" do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      stub_const("Contacts::CallerCapture::FAMILY_COPIES_PER_DAY", 2)
+      numbers = %w[+393330000001 +393330000002 +393330000003]
+      member_book = family_member_with(numbers.first).addressbook
+      numbers.drop(1).each { |number| make_contact(addressbook: member_book, phone: number) }
+
+      results = numbers.map { |number| capture(phone: number).tap { |result| result.auto_contact&.confirm! } }
+
+      expect(results.map(&:action)).to eq(%i[shared shared skipped])
+      expect(results.last.reason).to eq("family_limit")
+    end
+
+    it "does not spend the daily limit on a copy that was not made" do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      stub_const("Contacts::CallerCapture::FAMILY_COPIES_PER_DAY", 1)
+      source = family_member_with(phone)
+      source.update!(vcard_data: source.vcard_data.sub("END:VCARD", "TEL:+390212345678\r\nEND:VCARD"))
+      make_contact(addressbook: source.addressbook, phone: "+393330000001")
+      make_contact(addressbook: book, phone: "+390212345678")
+
+      expect(capture.reason).to eq("already_have_contact")
+      expect(capture(phone: "+393330000001").action).to eq(:shared)
+    end
+
+    it "names the contact the user already has when the person calls from another number" do
+      source = family_member_with(phone)
+      source.update!(vcard_data: source.vcard_data.sub("END:VCARD", "TEL:+390212345678\r\nEND:VCARD"))
+      mine = make_contact(addressbook: book, phone: "+390212345678", name: "Mario mobile")
+
+      result = nil
+      expect { result = capture }.not_to change { records }
+
+      expect(result.action).to eq(:skipped)
+      expect(result.reason).to eq("already_have_contact")
+      expect(result.contact).to eq(mine)
+    end
+
     it "is shared even when the user turned auto capture off" do
       user.update!(auto_capture_callers: false)
       family_member_with(phone)
@@ -278,7 +324,7 @@ RSpec.describe Contacts::CallerCapture do
       result = nil
       expect { result = capture }.not_to change { records }
       expect(result.action).to eq(:skipped)
-      expect(result.reason).to eq("no_target_addressbook")
+      expect(result.reason).to eq("encrypted_addressbook")
     end
   end
 
@@ -300,16 +346,32 @@ RSpec.describe Contacts::CallerCapture do
       result = nil
       expect { result = capture }.not_to change { records }
       expect(result.action).to eq(:skipped)
-      expect(result.reason).to eq("no_target_addressbook")
+      expect(result.reason).to eq("encrypted_addressbook")
     end
 
-    it "uses another unencrypted addressbook when the default one is encrypted" do
+    it "files nothing in a plain addressbook while another one is encrypted" do
       book.update!(encryption_enabled: true)
-      plain = create(:addressbook, user: user)
+      create(:addressbook, user: user)
+      family_member_with("+393330000001")
 
-      result = capture
-      expect(result.action).to eq(:captured)
-      expect(result.contact.addressbook).to eq(plain)
+      [ phone, "+393330000001" ].each do |number|
+        result = nil
+        expect { result = capture(phone: number) }.not_to change { records }
+        expect(result.reason).to eq("encrypted_addressbook")
+      end
+    end
+
+    it "says why nothing can be filed" do
+      expect(described_class.unavailable_reason(user)).to be_nil
+
+      create(:addressbook_share, addressbook: book, user: create(:user))
+      expect(described_class.unavailable_reason(user)).to eq("no_target_addressbook")
+
+      create(:addressbook, user: user)
+      expect(described_class.unavailable_reason(user)).to be_nil
+
+      create(:addressbook, user: user, encryption_enabled: true)
+      expect(described_class.unavailable_reason(user)).to eq("encrypted_addressbook")
     end
 
     it "prefers the default addressbook over an older one" do
@@ -372,6 +434,250 @@ RSpec.describe Contacts::CallerCapture do
     it "returns nil when nothing usable is left" do
       expect(described_class.clean(nil, 120)).to be_nil
       expect(described_class.clean(" \u0001\n ", 120)).to be_nil
+    end
+  end
+
+  describe "the name on the card" do
+    it "is in N as well as FN, so clients and forms that read N keep it" do
+      contact = capture(declared_name: "Mario Rossi", declared_organization: "Enel").contact
+
+      expect(contact.vcard_data).to include("\r\nN:;? Mario Rossi;;;\r\n")
+      expect(capture(phone: "+393330000001", declared_organization: "Enel").contact.vcard_data).to include("\r\nN:;;;;\r\n")
+    end
+
+    it "is written when the caller gives it only on a later call" do
+      first = capture(ref: "call-1", occurred_at: Time.utc(2026, 12, 20, 9)).contact
+      token = book.reload.sync_token
+
+      result = capture(ref: "call-2", declared_name: "Mario Rossi", declared_organization: "Enel")
+
+      contact = first.reload
+      card = Vcard::Parser.parse(contact.vcard_data)
+      expect(result.action).to eq(:touched)
+      expect([ card.full_name, card.first_name, card.organization ]).to eq([ "? Mario Rossi", "? Mario Rossi", "Enel" ])
+      expect(card.note).to include("2026-12-20")
+      expect(contact.uid).to eq(card.uid)
+      expect(result.auto_contact.reload.user_modified?).to be(false)
+      expect(book.sync_changes.since_token(token).pluck(:uri, :change_type)).to eq([ [ contact.uri, "modified" ] ])
+    end
+
+    it "is not touched by a later call once the user has edited the contact" do
+      contact = capture(ref: "call-1").contact
+      edited = contact.vcard_data.sub("END:VCARD", "NICKNAME:Checked\r\nEND:VCARD")
+      contact.update!(vcard_data: edited)
+
+      result = capture(ref: "call-2", declared_name: "Mario Rossi")
+
+      expect(contact.reload.vcard_data).to eq(edited)
+      expect(result.auto_contact.reload.declared_name).to eq("Mario Rossi")
+    end
+  end
+
+  it "dates the note with the call's day in the configured time zone" do
+    Time.use_zone("Rome") do
+      result = capture(occurred_at: Time.utc(2026, 12, 21, 23, 30))
+      expect(Vcard::Parser.parse(result.contact.vcard_data).note).to start_with("Added automatically after a call on 2026-12-22.")
+    end
+  end
+
+  describe "a number in an addressbook shared with the user" do
+    let(:other) { create(:user) }
+    let(:shared_book) { other.addressbooks.find_by!(uri: "default") }
+
+    before { make_contact(addressbook: shared_book, phone: phone, name: "Dottor Bianchi") }
+
+    it "is neither captured nor copied" do
+      create(:addressbook_share, addressbook: shared_book, user: user)
+      family_member_with(phone)
+
+      result = nil
+      expect { result = capture }.not_to change { records }
+      expect(result.action).to eq(:skipped)
+      expect(result.reason).to eq("in_shared_addressbook")
+    end
+
+    it "is captured while the share has not been accepted" do
+      create(:addressbook_share, addressbook: shared_book, user: user, status: "pending")
+
+      expect(capture.action).to eq(:captured)
+    end
+  end
+
+  describe "a captured number that a family member has saved since" do
+    let(:other_phone) { "+393479876543" }
+    let(:source_card) do
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:source\r\nFN:Dottor Bianchi\r\nN:Bianchi;Carlo;;;\r\n" \
+        "TEL:#{phone}\r\nTEL:#{other_phone}\r\nNOTE:Gate code tulip\r\nCATEGORIES:VIP\r\nEND:VCARD\r\n"
+    end
+
+    def relative_saves_it
+      family_member_with(phone).tap { |source| source.update!(vcard_data: source_card) }
+    end
+
+    it "becomes the family copy in place" do
+      captured = capture(ref: "call-1", declared_name: "Boh")
+      captured.auto_contact.update!(enrichment_status: "found", enrichment: { "found" => true }, enriched_at: 1.hour.ago)
+      uri, uid = captured.contact.uri, captured.contact.uid
+      source = relative_saves_it
+      token = book.reload.sync_token
+
+      result = capture(ref: "call-2", summary: "Conferma la visita")
+
+      expect(result.action).to eq(:shared)
+      contact = book.contacts.sole
+      expect(contact).to eq(captured.contact)
+      expect([ contact.uri, contact.uid ]).to eq([ uri, uid ])
+      expect(contact.cached_display_name).to eq("Dottor Bianchi")
+      expect(contact.call_screening_policy).to eq("screen")
+      expect(contact.contact_groups.pluck(:name)).to eq([ Railsdav.family_group_name ])
+      expect(contact.vcard_data).not_to match(/tulip|VIP|Boh/)
+      expect(book.sync_changes.since_token(token).pluck(:uri, :change_type)).to eq([ [ uri, "modified" ] ])
+
+      expect(AutoContact.sole).to have_attributes(
+        id: captured.auto_contact.id, kind: "family", call_count: 2, last_call_ref: "call-2",
+        call_summary: "Conferma la visita", source_contact_id: source.id, source_user_id: source.addressbook.user_id,
+        enrichment_status: "none", enrichment: nil, enriched_at: nil, user_modified?: false
+      )
+    end
+
+    it "absorbs a capture of the person's other number instead of standing beside it" do
+      first = capture(ref: "call-1")
+      second = capture(phone: other_phone, ref: "call-2")
+      relative_saves_it
+
+      expect(capture(phone: other_phone, ref: "call-3").action).to eq(:shared)
+
+      expect(book.contacts.sole).to eq(second.contact)
+      expect(AutoContact.sole.call_count).to eq(3)
+      expect(book.sync_changes.where(uri: first.contact.uri).order(:id).pluck(:change_type)).to eq(%w[created deleted])
+    end
+
+    it "takes over the capture of the person's other number when this one never called" do
+      captured = capture(phone: other_phone, ref: "call-1")
+      relative_saves_it
+
+      expect(capture(ref: "call-2").action).to eq(:shared)
+
+      expect(book.contacts.sole).to eq(captured.contact)
+      expect(AutoContact.sole).to have_attributes(kind: "family", phone: phone, call_count: 2)
+    end
+
+    def expect_only_counted(status: "legit")
+      card = Contact.find_by!(addressbook: book).vcard_data
+      result = capture(ref: "call-2", status: status)
+
+      expect(result.action).to eq(:touched)
+      expect(result.contact.reload.vcard_data).to eq(card)
+      expect(AutoContact.sole).to have_attributes(kind: "caller", call_count: 2)
+    end
+
+    it "is left alone when the user edited the capture" do
+      contact = capture(ref: "call-1").contact
+      contact.update!(vcard_data: contact.vcard_data.sub("FN:#{phone}", "FN:Zio Carlo"))
+      relative_saves_it
+
+      expect_only_counted
+    end
+
+    it "is left alone when the user blocked the capture" do
+      capture(ref: "call-1").contact.update!(call_screening_policy: "block")
+      relative_saves_it
+
+      expect_only_counted
+      expect(book.contacts.sole.call_screening_policy).to eq("block")
+    end
+
+    it "is left alone when the call was not understood" do
+      capture(ref: "call-1")
+      relative_saves_it
+
+      expect_only_counted(status: "uncertain")
+    end
+
+    it "is left alone once the daily limit on copies is used up" do
+      capture(ref: "call-1")
+      relative_saves_it
+      stub_const("Contacts::CallerCapture::FAMILY_COPIES_PER_DAY", 0)
+
+      expect_only_counted
+    end
+
+    it "is left alone when the user has since shared the addressbook the capture is in" do
+      capture(ref: "call-1")
+      relative_saves_it
+      create(:addressbook_share, addressbook: book, user: create(:user))
+      create(:addressbook, user: user)
+
+      expect_only_counted
+    end
+
+    it "is left alone when an ordinary contact holds the person's other number" do
+      capture(ref: "call-1")
+      make_contact(addressbook: book, phone: other_phone)
+      relative_saves_it
+
+      expect(capture(ref: "call-2").action).to eq(:touched)
+      expect(AutoContact.sole.kind).to eq("caller")
+    end
+
+    it "counts a turned capture against the daily limit even when it was captured days ago" do
+      stub_const("Contacts::CallerCapture::FAMILY_COPIES_PER_DAY", 1)
+      capture(ref: "call-1").auto_contact.update!(created_at: 3.days.ago)
+      source = relative_saves_it
+      make_contact(addressbook: source.addressbook, phone: "+393330000001")
+
+      expect(capture(ref: "call-2").action).to eq(:shared)
+      expect(capture(phone: "+393330000001").reason).to eq("family_limit")
+    end
+  end
+
+  it "does not delete a contact that is kept while a spam report comes in" do
+    captured = capture(ref: "call-1", declared_name: "Mario")
+    allow_any_instance_of(AutoContact).to receive(:with_lock).and_wrap_original do |original, *args, &block|
+      Contact.find(captured.contact.id).auto_contact&.destroy!
+      original.call(*args, &block)
+    end
+
+    result = capture(ref: "call-1", status: "spam")
+
+    expect(result.action).to eq(:known)
+    expect(result.contact).to eq(captured.contact)
+  end
+
+  describe "calls that arrive at the same moment" do
+    self.use_transactional_tests = false
+
+    after do
+      user.destroy!
+      SyncChange.delete_all
+    end
+
+    it "are all filed without one of them waiting for the database timeout" do
+      user
+      gate = Queue.new
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      threads = 2.times.map do |thread|
+        Thread.new do
+          Thread.current.report_on_exception = false
+          gate.pop
+          ActiveRecord::Base.connection_pool.with_connection do
+            8.times.map do |i|
+              described_class.call(user: User.find(user.id), phone: "+3933312340#{thread}#{i}", status: "legit").action
+            end
+          end
+        end
+      end
+      2.times { gate << true }
+
+      expect(threads.flat_map(&:value)).to eq([ :captured ] * 16)
+      expect(Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).to be < 2
+      expect(book.contacts.count).to eq(16)
+    end
+
+    # The race above needs unlucky timing to freeze; this does not.
+    it "wait for the write lock without stopping the thread that holds it" do
+      timeout = ActiveRecord::Base.connection_pool.with_connection { |db| db.select_value("PRAGMA busy_timeout") }
+      expect(timeout).to eq(0)
     end
   end
 end

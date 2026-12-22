@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
   create_table "addressbook_shares", force: :cascade do |t|
     t.integer "addressbook_id", null: false
     t.datetime "created_at", null: false
@@ -24,7 +24,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
     t.datetime "updated_at", null: false
     t.integer "user_id"
     t.index ["addressbook_id", "user_id"], name: "idx_shares_addressbook_user", unique: true
-    t.index ["addressbook_id"], name: "index_addressbook_shares_on_addressbook_id"
     t.index ["invitation_token"], name: "index_addressbook_shares_on_invitation_token", unique: true
     t.index ["invited_email"], name: "index_addressbook_shares_on_invited_email"
     t.index ["token"], name: "index_addressbook_shares_on_token", unique: true
@@ -46,7 +45,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
     t.string "uri", null: false
     t.integer "user_id", null: false
     t.index ["user_id", "uri"], name: "index_addressbooks_on_user_id_and_uri", unique: true
-    t.index ["user_id"], name: "index_addressbooks_on_user_id"
   end
 
   create_table "auto_contacts", force: :cascade do |t|
@@ -80,7 +78,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
     t.datetime "updated_at", null: false
     t.index ["contact_group_id"], name: "index_contact_group_memberships_on_contact_group_id"
     t.index ["contact_id", "contact_group_id"], name: "idx_on_contact_id_contact_group_id_ed265d6f3a", unique: true
-    t.index ["contact_id"], name: "index_contact_group_memberships_on_contact_id"
   end
 
   create_table "contact_groups", force: :cascade do |t|
@@ -90,7 +87,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
     t.string "name", null: false
     t.datetime "updated_at", null: false
     t.index ["addressbook_id", "name"], name: "index_contact_groups_on_addressbook_id_and_name", unique: true
-    t.index ["addressbook_id"], name: "index_contact_groups_on_addressbook_id"
     t.index ["group_contact_id"], name: "index_contact_groups_on_group_contact_id"
   end
 
@@ -102,31 +98,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
     t.string "raw"
     t.datetime "updated_at", null: false
     t.index ["contact_id", "e164"], name: "index_contact_phone_numbers_on_contact_id_and_e164", unique: true
-    t.index ["contact_id"], name: "index_contact_phone_numbers_on_contact_id"
     t.index ["e164"], name: "index_contact_phone_numbers_on_e164"
   end
 
   create_table "contacts", force: :cascade do |t|
     t.integer "addressbook_id", null: false
-    t.string "cached_display_name", default: ""
+    t.string "cached_display_name", default: "", null: false
     t.string "call_screening_policy"
     t.datetime "created_at", null: false
     t.boolean "encrypted", default: false, null: false
     t.string "encryption_version"
     t.string "etag", null: false
     t.string "kind", default: "individual", null: false
-    t.text "search_content_text", default: ""
-    t.text "search_name_text", default: ""
-    t.text "search_phone_digits", default: ""
+    t.text "search_content_text", default: "", null: false
+    t.text "search_name_text", default: "", null: false
+    t.text "search_phone_digits", default: "", null: false
     t.string "uid", null: false
     t.datetime "updated_at", null: false
     t.string "uri", null: false
     t.text "vcard_data", null: false
-    t.index ["addressbook_id", "cached_display_name"], name: "index_contacts_on_addressbook_id_and_cached_display_name"
+    t.index "addressbook_id, CASE WHEN cached_display_name = '' THEN 1 ELSE 0 END, LOWER(cached_display_name)", name: "index_contacts_on_display_order"
     t.index ["addressbook_id", "encrypted"], name: "index_contacts_on_addressbook_id_and_encrypted"
     t.index ["addressbook_id", "uid"], name: "index_contacts_on_addressbook_id_and_uid", unique: true
     t.index ["addressbook_id", "uri"], name: "index_contacts_on_addressbook_id_and_uri", unique: true
-    t.index ["addressbook_id"], name: "index_contacts_on_addressbook_id"
   end
 
   create_table "families", force: :cascade do |t|
@@ -144,7 +138,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
     t.datetime "updated_at", null: false
     t.integer "user_id", null: false
     t.index ["family_id", "user_id"], name: "index_family_memberships_on_family_id_and_user_id", unique: true
-    t.index ["family_id"], name: "index_family_memberships_on_family_id"
     t.index ["user_id"], name: "idx_family_memberships_one_accepted_per_user", unique: true, where: "status = 'accepted'"
     t.index ["user_id"], name: "index_family_memberships_on_user_id"
   end
@@ -171,7 +164,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000001) do
     t.datetime "updated_at", null: false
     t.string "uri", null: false
     t.index ["addressbook_id", "sync_token"], name: "index_sync_changes_on_addressbook_id_and_sync_token"
-    t.index ["addressbook_id"], name: "index_sync_changes_on_addressbook_id"
   end
 
   create_table "users", force: :cascade do |t|

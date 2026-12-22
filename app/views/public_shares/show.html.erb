@@ -10,7 +10,7 @@
 
   <div class="card">
     <% if @contacts.empty? %>
-      <p>No contacts in this addressbook.</p>
+      <p>No contacts in this address book.</p>
     <% else %>
       <ul class="contact-list">
         <% @contacts.each_with_index do |contact, i| %>
@@ -34,7 +34,7 @@
       </ul>
 
       <% if @pagy.pages > 1 %>
-        <div class="pagination">
+        <nav class="pagination" aria-label="Pages">
           <% if @pagy.previous %>
             <a href="<%= public_share_path(params[:token], page: @pagy.previous) %>" class="btn btn-sm">&laquo; Prev</a>
           <% else %>
@@ -46,7 +46,7 @@
           <% else %>
             <span class="btn btn-sm disabled">Next &raquo;</span>
           <% end %>
-        </div>
+        </nav>
       <% end %>
     <% end %>
   </div>

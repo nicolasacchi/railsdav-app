@@ -299,4 +299,103 @@ RSpec.describe AutoContact, type: :model do
       expect(AutoContact.recent.to_a).to eq([newer_same_time, new, old])
     end
   end
+
+  describe "keeping what the user decided and what the caller said" do
+    def captured(policy: "screen", **card)
+      card = AutoContact.caller_vcard(phone: phone, note: AutoContact.capture_note(Date.new(2026, 12, 22)), **card)
+      create_auto(create(:contact, addressbook: book, call_screening_policy: policy, vcard_data: card))
+    end
+
+    def card_of(contact)
+      Vcard::Parser.parse(contact.reload.vcard_data)
+    end
+
+    it "keeps a caller the user blocked blocked, and an allowed one allowed" do
+      %w[block allow].each do |policy|
+        contact = captured(policy: policy).confirm!
+        expect(contact.reload.effective_screening_policy).to eq(policy)
+      end
+    end
+
+    it "takes the marker out of N whatever a phone made of it" do
+      { "Rossi;? Mario;;;" => "Rossi;Mario;;;", ";? Mario Rossi;;;" => ";Mario Rossi;;;",
+        "Rossi;?;Mario;;" => "Rossi;;Mario;;" }.each do |stored, expected|
+        auto_contact = captured(name: "Mario Rossi")
+        card = auto_contact.contact.vcard_data.sub(/^N:.*?\r$/, "N:#{stored}\r")
+        auto_contact.contact.update!(vcard_data: card)
+
+        contact = auto_contact.confirm!
+
+        expect(contact.reload.vcard_data).to include("\r\nFN:Mario Rossi\r\n", "\r\nN:#{expected}\r\n")
+      end
+    end
+
+    it "names a contact still called after its number the way the caller did" do
+      auto_contact = captured
+      auto_contact.update!(declared_name: "Rossi; Mario")
+
+      card = card_of(auto_contact.confirm!)
+
+      expect([card.full_name, card.first_name, card.last_name]).to eq(["Rossi; Mario", "Rossi; Mario", nil])
+    end
+
+    it "does not replace a name the user gave with what the caller said" do
+      auto_contact = captured
+      auto_contact.update!(declared_name: "Mario Rossi")
+      auto_contact.contact.update!(vcard_data: vcard(full_name: "Zio Mario"))
+
+      expect(card_of(auto_contact.confirm!).full_name).to eq("Zio Mario")
+    end
+
+    it "no longer calls the contact unverified in the note" do
+      expect(card_of(captured.confirm!).note).to eq("Added automatically after a call on 2026-12-22.")
+
+      looked_up = captured
+      note = "#{AutoContact.lookup_note(Date.new(2026, 12, 23))}\nVia Roma 1, Roma"
+      looked_up.contact.update!(vcard_data: AutoContact.caller_vcard(phone: phone, note: note))
+      expect(card_of(looked_up.confirm!).note)
+        .to eq("Filled in automatically from an online lookup on 2026-12-23.\nVia Roma 1, Roma")
+    end
+
+    it "leaves a note line the user changed alone" do
+      auto_contact = captured
+      auto_contact.contact.update!(vcard_data: auto_contact.contact.vcard_data.sub("Unverified.", "Unverified. Ask Anna"))
+
+      expect(card_of(auto_contact.confirm!).note).to end_with("Unverified. Ask Anna")
+    end
+  end
+
+  describe "#edited_by_user?" do
+    let(:auto_contact) { create_auto(create_contact(vcard_data: vcard(full_name: "? Mario"))) }
+
+    def rename(name)
+      auto_contact.contact.update!(vcard_data: vcard(full_name: name))
+    end
+
+    it "is true only once the user has given the caller an unmarked name" do
+      expect(auto_contact).not_to be_edited_by_user
+      rename("? Mario Rossi")
+      expect(auto_contact).not_to be_edited_by_user
+      rename("Mario Rossi")
+      expect(auto_contact).to be_edited_by_user
+    end
+
+    it "is false for a family copy" do
+      auto_contact.update!(kind: "family")
+      rename("Mario Rossi")
+      expect(auto_contact).not_to be_edited_by_user
+    end
+  end
+
+  describe "#lookup_in_progress?" do
+    it "gives up on a lookup that has been pending for an hour" do
+      auto_contact = create_auto(create_contact, enrichment_status: "pending")
+      expect(auto_contact).to be_lookup_in_progress
+
+      auto_contact.update_columns(updated_at: 61.minutes.ago)
+      expect(auto_contact).not_to be_lookup_in_progress
+      auto_contact.update!(enrichment_status: "failed")
+      expect(auto_contact).not_to be_lookup_in_progress
+    end
+  end
 end

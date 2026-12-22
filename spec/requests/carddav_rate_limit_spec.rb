@@ -22,15 +22,49 @@ RSpec.describe "Rate limiting", type: :request do
       end
     end
 
-    it "bans an address after 20 wrong passwords, even for the right password" do
-      20.times do
-        dav_propfind base, body: propfind_xml("getetag"), depth: 0, user: user, password: "wrong-password"
+    def guess_passwords(count, path: base)
+      count.times do |i|
+        dav_propfind path, body: propfind_xml("getetag"), depth: 0, user: user, password: "wrong-#{i}"
         expect(response).to have_http_status(401)
       end
+    end
+
+    it "bans an address after 20 different wrong passwords, even for the right password" do
+      guess_passwords(20)
 
       dav_propfind base, body: propfind_xml("getetag"), depth: 0, user: user
       expect(response).to have_http_status(429)
       expect(response.headers["Retry-After"]).to eq("900")
+    end
+
+    it "does not ban a household over one device that keeps retrying an old password" do
+      bob = create(:user, username: "bob", password: "password123")
+      30.times do
+        dav_propfind base, body: propfind_xml("getetag"), depth: 0, user: user, password: "old-password"
+        expect(response).to have_http_status(401)
+      end
+
+      dav_propfind "/dav/bob/contacts/default/", body: propfind_xml("getetag"), depth: 0, user: bob
+      expect(response).to have_http_status(207)
+    end
+
+    it "keeps public links working for a banned address, with or without credentials" do
+      share = create(:addressbook_share, :public_link, addressbook: user.addressbooks.first)
+      guess_passwords(20)
+
+      dav_propfind "/dav/public/#{share.token}/", body: propfind_xml("displayname"), depth: 0
+      expect(response).to have_http_status(207)
+      dav_propfind "/dav/public/#{share.token}/", body: propfind_xml("displayname"), depth: 0, user: user
+      expect(response).to have_http_status(207)
+    end
+
+    it "applies to the DAV root with and without its trailing slash" do
+      guess_passwords(20, path: "/dav")
+
+      [ "/dav", "/dav/" ].each do |root|
+        dav_propfind root, body: propfind_xml("current-user-principal"), depth: 0, user: user
+        expect(response).to have_http_status(429)
+      end
     end
 
     it "does not count requests that carry no credentials" do

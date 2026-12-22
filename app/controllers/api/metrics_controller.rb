@@ -1,6 +1,7 @@
 module Api
   # Observability surface for callscreen (or a monitoring scrape). Bearer-gated
-  # like the rest of the internal API. Cheap indexed counts only.
+  # like the rest of the internal API. Every count reads a whole table or index:
+  # poll it at a monitoring interval, not once per call.
   class MetricsController < BaseController
     before_action :require_shared_token!
     def show

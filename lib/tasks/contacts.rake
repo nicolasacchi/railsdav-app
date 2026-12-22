@@ -1,12 +1,51 @@
 namespace :contacts do
-  desc "Rebuild contact search projections from existing vCards"
+  desc "Rebuild contact search projections and display names from existing vCards"
   task rebuild_search_projections: :environment do
     count = 0
     Contact.find_each do |contact|
-      contact.send(:build_search_projections)
-      contact.update_columns(contact.attributes.slice("search_name_text", "search_content_text", "search_phone_digits"))
+      contact.rebuild_cached_columns!
       count += 1
     end
     puts "Rebuilt search projections for #{count} contacts."
+  end
+
+  desc "Bring contacts stored by an older version up to date (idempotent; run after every deploy or restore)"
+  task after_upgrade: :environment do
+    failed = Hash.new { |hash, id| hash[id] = [] }
+    each_contact = lambda do |scope, &work|
+      scope.find_in_batches(batch_size: 200) do |batch|
+        Contact.transaction do
+          batch.each do |contact|
+            work.call(contact)
+          rescue => e
+            failed[contact.id] << e.message
+          end
+        end
+      end
+    end
+    counts = -> { [ContactPhoneNumber.count, ContactGroup.count, ContactGroupMembership.count] }
+    before = counts.call
+
+    # Groups come second: they depend on the kind of every contact. Encrypted
+    # rows come last, so a group that loses its card already has the members
+    # that name it themselves.
+    each_contact.call(Contact.all) do |contact|
+      contact.rebuild_cached_columns!
+      contact.rebuild_phone_numbers!
+    end
+    each_contact.call(Contact.all) { |contact| contact.add_group_memberships! }
+    each_contact.call(Contact.encrypted) { |contact| contact.clear_leftover_plaintext! }
+
+    puts "Checked #{Contact.count} contacts (#{Contact.encrypted.count} encrypted)."
+    ["Phone numbers", "Groups", "Group memberships"].zip(before, counts.call) do |label, was, now|
+      puts "#{label}: #{was} before, #{now} now."
+    end
+
+    # Ciphertext is stored as Base64, a third larger than the card itself.
+    oversized = Contact.where(
+      "length(CAST(vcard_data AS BLOB)) * (CASE WHEN encrypted THEN 0.75 ELSE 1 END) > ?", Contact::MAX_VCARD_BYTES
+    ).ids
+    puts "Cards over #{Contact::MAX_VCARD_BYTES / 1.megabyte} MB: #{oversized.empty? ? "none" : "ids #{oversized.join(", ")}"}."
+    failed.each { |id, messages| puts "Error processing contact #{id}: #{messages.uniq.join("; ")}" }
   end
 end

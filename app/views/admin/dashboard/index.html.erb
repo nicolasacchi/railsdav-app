@@ -1,23 +1,23 @@
-<% content_for :title, "Admin" %>
+<% content_for :title, "Admin dashboard" %>
 <%= render "admin/nav" %>
 
 <div class="container">
   <div class="page-header">
-    <h1>Admin Dashboard</h1>
+    <h1>Admin dashboard</h1>
   </div>
 
   <div class="admin-stats">
     <div class="admin-stat-card">
       <div class="admin-stat-number"><%= @total_users %></div>
-      <div class="admin-stat-label">Total Users</div>
+      <div class="admin-stat-label">Total users</div>
     </div>
     <div class="admin-stat-card">
       <div class="admin-stat-number"><%= @total_contacts %></div>
-      <div class="admin-stat-label">Total Contacts</div>
+      <div class="admin-stat-label">Total contacts</div>
     </div>
     <div class="admin-stat-card">
       <div class="admin-stat-number"><%= @total_addressbooks %></div>
-      <div class="admin-stat-label">Total Addressbooks</div>
+      <div class="admin-stat-label">Total address books</div>
     </div>
     <div class="admin-stat-card">
       <div class="admin-stat-number"><%= @recent_signups %></div>
@@ -27,8 +27,8 @@
 
   <div class="card" style="margin-top: 2rem;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-      <h2 style="margin: 0;">Recent Users</h2>
-      <%= link_to "View All Users", admin_users_path, class: "btn btn-sm btn-primary" %>
+      <h2 style="margin: 0;">Recent users</h2>
+      <%= link_to "View all users", admin_users_path, class: "btn btn-sm btn-primary" %>
     </div>
 
     <table class="admin-table">
@@ -51,7 +51,7 @@
                 <span class="status-badge status-active">Admin</span>
               <% end %>
             </td>
-            <td><%= user.created_at.strftime("%b %d, %Y") %></td>
+            <td><%= admin_time(user.created_at) %></td>
             <td class="admin-actions">
               <%= link_to "View", admin_user_path(user), class: "btn btn-sm" %>
             </td>

@@ -31,15 +31,15 @@ module Vcard
 
       emails = extract_typed_values(lines, "EMAIL", group_labels)
       phones = extract_typed_values(lines, "TEL", group_labels)
+      organization = extract_organization(lines)
 
       if full_name.blank?
         full_name = [first_name, last_name].compact.join(" ").presence ||
                     emails.first&.dig(:value) ||
                     phones.first&.dig(:value) ||
-                    extract_value(lines, "ORG")
+                    organization
       end
 
-      organization = extract_value(lines, "ORG")
       title = extract_value(lines, "TITLE")
       role = extract_value(lines, "ROLE")
       note = extract_value(lines, "NOTE")
@@ -122,6 +122,26 @@ module Vcard
         rev: rev,
         prodid: prodid
       )
+    end
+
+    # Every value of one property, in document order, without a full #parse.
+    # +name+ may come straight from a client's query, so it is compared, never
+    # compiled into a (cached) pattern.
+    def self.property_values(vcard, name)
+      logical_lines(vcard).filter_map do |line|
+        match = PROPERTY_NAME.match(line)
+        decode_value(line, match.post_match) if match && match[1].casecmp?(name)
+      end
+    end
+
+    # The names in CATEGORIES, without a full #parse.
+    def self.categories(vcard)
+      extract_categories(logical_lines(vcard))
+    end
+
+    # The UIDs a group card lists, without a full #parse.
+    def self.member_uids(vcard)
+      extract_member_uids(logical_lines(vcard))
     end
 
     def self.generate(params)
@@ -246,126 +266,218 @@ module Vcard
       value.to_s.gsub(/[\r\n;:,]/, " ").strip
     end
 
-    # Works on unfolded lines so a folded CATEGORIES property is removed whole,
-    # and escapes each name as vCard TEXT so a group name cannot add a line.
+    # Replaces the CATEGORIES property, folded lines included, and escapes each
+    # name as vCard TEXT so a group name cannot add a line. A card that already
+    # names exactly these categories is returned as it is.
     def self.update_categories(vcard_data, categories)
-      lines = unfold(vcard_data.to_s).split("\n")
-      lines.reject! { |l| l.match?(/^(?:[A-Za-z0-9-]+\.)?CATEGORIES(?:;[^:]*)?:/i) }
+      return vcard_data if self.categories(vcard_data).sort == categories.uniq.sort
 
-      if categories.any?
-        cat_line = "CATEGORIES:#{categories.map { |c| escape_text(c) }.join(",")}"
-        end_idx = lines.rindex { |l| l.match?(/^END:VCARD/i) }
-        lines.insert(end_idx, cat_line) if end_idx
-      end
-
-      lines.join("\r\n") + "\r\n"
+      properties = physical_properties(vcard_data.to_s.scrub(""))
+      properties.reject! { |property| property_name(property) == "CATEGORIES" }
+      added = categories.any? ? ["CATEGORIES:#{categories.map { |c| escape_text(c) }.join(",")}"] : []
+      append_properties(properties, added).join
     end
 
-    MERGE_SINGLE = %w[FN N NICKNAME PRONOUNS GENDER ORG TITLE ROLE NOTE BDAY ANNIVERSARY].freeze
-    MERGE_MULTI = %w[EMAIL TEL IMPP URL ADR X-SOCIALPROFILE].freeze
-    MERGE_TYPED = %w[ADR IMPP X-SOCIALPROFILE].freeze
-    FORM_DATES = %w[BDAY ANNIVERSARY].freeze
-    CONTENT_LINE = /\A(?:([A-Za-z0-9-]+)\.)?([A-Za-z0-9-]+)((?:;[^:]*)?):(.*)\z/m
+    # Renames a card, whatever form its FN line has (folded, with parameters or
+    # with a group prefix).
+    def self.update_full_name(vcard_data, name)
+      properties = physical_properties(vcard_data.to_s.scrub(""))
+      replace_property(properties, "FN", "FN:#{escape_text(name)}")
+      properties.join
+    end
 
-    # Applies the web form to an existing vCard without rebuilding it: every
-    # property the form does not manage (PHOTO data, X- extensions, RELATED,
-    # GEO, phonetic names, grouped labels, …) survives, and an e-mail, phone,
-    # URL or address whose value is unchanged keeps its original line, so
-    # TYPE parameters and Apple "itemN" groups written by a phone are not
-    # flattened by a web edit. +params+ is what #generate accepts.
+    # Takes +prefix+ off the front of FN and of every N component, and empties a
+    # component that is nothing but the prefix. A phone copies the shown name
+    # into N, where the prefix may start any component. Every other line, and a
+    # name line without the prefix, stays byte for byte.
+    def self.remove_name_prefix(vcard, prefix)
+      marker = escape_text(prefix).b
+      physical_properties(vcard.to_s.b).map do |property|
+        line = unfold(property)
+        name = PROPERTY_NAME.match(line)
+        next property unless name && %w[FN N].include?(name[1].upcase)
+
+        encoded = line.match?(QUOTED_PRINTABLE_LINE)
+        value = name.post_match
+        stripped = if name[1].casecmp?("FN")
+          drop_prefix(value, marker, encoded)
+        else
+          value.split(/(?<!\\);/n, -1).map do |part|
+            only_marker = !part.strip.empty? && drop_prefix(part.strip, marker.strip, encoded).empty?
+            only_marker ? "" : drop_prefix(part, marker, encoded)
+          end.join(";")
+        end
+        stripped == value ? property : "#{name[0]}#{stripped}#{property[/\r?\n\z/]}"
+      end.join.force_encoding(vcard.to_s.encoding)
+    end
+
+    # vCard property => the form field(s) that show it.
+    FORM_SINGLE = {
+      "NICKNAME" => :nickname, "PRONOUNS" => :pronouns, "GENDER" => :gender, "ORG" => :organization,
+      "TITLE" => :title, "ROLE" => :role, "NOTE" => :note, "BDAY" => :birthday, "ANNIVERSARY" => :anniversary
+    }.freeze
+    FORM_MULTI = {
+      "EMAIL" => :emails, "TEL" => :phones, "IMPP" => :impp, "URL" => :urls,
+      "ADR" => :addresses, "X-SOCIALPROFILE" => :social_profiles
+    }.freeze
+    FORM_NAMES = %i[first_name last_name middle_name name_prefix name_suffix].freeze
+    FORM_DATES = %i[birthday anniversary].freeze
+    FORM_FIELDS = [:full_name, *FORM_NAMES, *FORM_SINGLE.values, *FORM_MULTI.values].freeze
+
+    # Applies the web form to an existing vCard, changing only what the user
+    # changed: the submitted fields are compared with what the form showed for
+    # the stored card, and every property that comes out the same keeps its
+    # stored lines byte for byte. A form can show only part of a card (one NOTE,
+    # an address without its PO box, no year-less birthday), so a difference
+    # from the card itself says nothing about what the user did. +params+ is
+    # what #generate accepts; a field that is not in it was not submitted.
     def self.merge_form(existing_vcard, params)
       params = params.to_h.symbolize_keys
-      existing = unfold(existing_vcard.to_s.scrub("")).split("\n").reject(&:empty?)
-      form = unfold(generate(params.merge(uid: "merge"))).split("\n")
+      card = existing_vcard.to_s.scrub("")
+      stored = parse(card)
+      shown = shown_in_form(stored)
+      submitted = shown.merge(as_inputs(params.slice(*FORM_FIELDS)))
+      # A client that sends back a date the browser's date field cannot hold.
+      FORM_DATES.each { |date| submitted[date] = shown[date] if submitted[date] == stored.public_send(date) }
 
-      single = {}
-      multi = Hash.new { |hash, name| hash[name] = [] }
-      photo = nil
-      form.each do |line|
-        name = line[CONTENT_LINE, 2]&.upcase
-        if MERGE_SINGLE.include?(name) then single[name] = line
-        elsif MERGE_MULTI.include?(name) then multi[name] << line
-        elsif name == "PHOTO" then photo = line
+      # Without a new full name, FN is what the other fields make of it: the
+      # name, or for a card without one the organization, e-mail or phone.
+      renamed = [shown[:full_name], one_line(stored.full_name)].exclude?(submitted[:full_name])
+      before = form_lines(shown.except(:full_name))
+      after = form_lines(renamed ? submitted : submitted.except(:full_name))
+      derived = before["N"] != after["N"] || (submitted[:full_name].empty? && before["FN"] != after["FN"])
+
+      properties = physical_properties(card)
+      removed = []
+      (["N"] + FORM_SINGLE.keys).each do |name|
+        removed << replace_property(properties, name, after[name].first) if before[name] != after[name]
+      end
+      removed << replace_property(properties, "FN", after["FN"].first) if renamed || derived
+
+      FORM_MULTI.each do |name, field|
+        next if before[name] == after[name]
+
+        added = after[name].dup
+        lines = properties.select { |property| property_name(property) == name }
+        lines.zip(shown[field]).each do |property, value|
+          # nil: the form had nothing to show for this line.
+          line = form_lines(field => [value])[name].first
+          next if line.nil?
+
+          index = added.index(line)
+          next added.delete_at(index) if index
+
+          properties.delete_at(properties.index { |candidate| candidate.equal?(property) })
+          removed << property
         end
+        append_properties(properties, added)
       end
 
-      dropped_groups = []
-      kept = existing.select do |line|
-        match = line.match(CONTENT_LINE)
-        next true unless match
-
-        name = match[2].upcase
-        if MERGE_SINGLE.include?(name)
-          # The form's date field can only show YYYY-MM-DD; a birthday stored as
-          # "--0412" or "19850412" arrives blank and must not be erased by that.
-          FORM_DATES.include?(name) && single[name].nil? && !match[4].strip.match?(/\A\d{4}-\d{2}-\d{2}\z/)
-        elsif MERGE_MULTI.include?(name)
-          index = multi[name].index { |candidate| same_form_value?(name, candidate, line) }
-          multi[name].delete_at(index) if index
-          dropped_groups << match[1].downcase if index.nil? && match[1]
-          !index.nil?
-        elsif name == "PHOTO"
-          photo.nil?
-        else
-          true
-        end
+      if params[:photo_url].present?
+        properties.reject! { |property| property_name(property) == "PHOTO" }
+        append_properties(properties, form_lines(photo_url: params[:photo_url])["PHOTO"])
       end
 
-      # A label line (item1.X-ABLabel) is meaningless once its property is gone.
-      dropped_groups.uniq.each do |group|
-        members = kept.select { |line| line.downcase.start_with?("#{group}.") }
-        kept -= members if members.all? { |line| line.match?(/\A[^.]+\.X-AB/i) }
-      end
-
-      additions = single.values + multi.values.flatten
-      additions << photo if photo
-
-      end_index = kept.rindex { |line| line.match?(/\AEND:VCARD/i) } || kept.size
-      kept.insert(end_index, *additions)
-      kept.join("\r\n") + "\r\n"
+      drop_orphaned_labels(properties, removed.compact)
+      properties.join
     end
 
-    def self.same_form_value?(name, form_line, existing_line)
-      form = form_line.match(CONTENT_LINE)
-      stored = existing_line.match(CONTENT_LINE)
-      return false unless form && stored
-      return false unless comparable_value(name, form) == comparable_value(name, stored)
-      return true unless MERGE_TYPED.include?(name)
-
-      stored_type = stored[3][/TYPE=([^;:,]+)/i, 1]
-      form_type = form[3][/TYPE=([^;:,]+)/i, 1]
-      stored_type.nil? || form_type.nil? || stored_type.casecmp?(form_type)
+    # What the contact form submits for a card nobody edited. The full name is
+    # blank when a card without a structured name only repeats the organization,
+    # e-mail or phone there, so that it follows an edit of that field.
+    def self.shown_in_form(stored)
+      typed = ->(entries) { entries.map { |entry| entry.slice(:type, :value) } }
+      values = ->(entries) { entries.map { |entry| entry[:value] } }
+      fields = stored.to_h.slice(:full_name, *FORM_NAMES, *FORM_SINGLE.values).merge(
+        emails: values.(stored.emails), phones: values.(stored.phones), urls: values.(stored.urls),
+        impp: typed.(stored.impp), social_profiles: typed.(stored.social_profiles),
+        addresses: stored.addresses.map { |address| address.merge(type: address_type_option(address[:type])) }
+      )
+      FORM_DATES.each { |date| fields[date] = nil unless date_input?(fields[date]) }
+      inputs = as_inputs(fields)
+      nameless = inputs.values_at(*FORM_NAMES).all?(&:empty?)
+      repeats = nameless && form_lines(inputs)["FN"] == form_lines(inputs.except(:full_name))["FN"]
+      repeats ? inputs.merge(full_name: "") : inputs
     end
 
-    def self.comparable_value(name, match)
-      raw = match[4]
-      raw = decode_qp(raw) if match[3].match?(/QUOTED-PRINTABLE/i)
-      if name == "ADR"
-        split_structured(raw)[2..6].to_a.map { |part| part.to_s.strip }
-      else
-        unescape_text(raw).strip
+    # The form's address type is a select with these options, the first one
+    # preselected.
+    def self.address_type_option(type)
+      return "HOME" if type.blank?
+      %w[HOME WORK].include?(type.upcase) ? type.upcase : "OTHER"
+    end
+
+    # <input type="date"> holds a real YYYY-MM-DD date or nothing.
+    def self.date_input?(value)
+      value.to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/) && Date.valid_date?(*value.split("-").map(&:to_i))
+    end
+
+    # The values as a browser submits them: one-line inputs drop line breaks,
+    # the notes textarea turns them into CRLF.
+    def self.as_inputs(fields)
+      fields.to_h { |field, value| [field, field == :note ? value.to_s.gsub(/\r\n?/, "\n").strip : one_line(value)] }
+    end
+
+    def self.one_line(value)
+      case value
+      when Array then value.map { |entry| one_line(entry) }
+      when Hash then value.to_h { |key, entry| [key.to_sym, one_line(entry)] }
+      else value.to_s.delete("\r\n").strip
       end
     end
 
-    def self.update_members(vcard_data, uids)
-      lines = vcard_data.lines.map(&:chomp)
-      lines.reject! { |l| l.match?(/^(?:item\d+\.)?(?:X-ADDRESSBOOKSERVER-)?MEMBER(?:;[^:]*)?:/i) }
+    # Property name => the lines #generate writes for these form fields.
+    def self.form_lines(fields)
+      lines = generate(fields).split("\r\n").group_by { |line| property_name(line) }
+      lines.default = [].freeze
+      lines
+    end
 
-      if uids.any?
-        end_idx = lines.rindex { |l| l.match?(/^END:VCARD/i) }
-        if end_idx
-          uids.each_with_index do |uid, i|
-            lines.insert(end_idx + i, "MEMBER:urn:uuid:#{uid}")
-          end
-        end
+    # Puts +line+ (nil: nothing) in the place of the first +name+ property, the
+    # only one a form shows. Returns the property it replaced.
+    def self.replace_property(properties, name, line)
+      index = properties.index { |property| property_name(property) == name }
+      if index
+        replaced = properties.delete_at(index)
+        properties.insert(index, "#{line}#{replaced[/\r?\n\z/]}") if line
+        replaced
+      elsif line
+        append_properties(properties, [line])
+        nil
       end
+    end
 
-      lines.join("\r\n") + "\r\n"
+    # Adds the lines before END:VCARD, with the line ending the card uses.
+    def self.append_properties(properties, lines)
+      return properties if lines.empty?
+
+      line_end = properties.first.to_s[/\r?\n\z/] || "\r\n"
+      index = properties.rindex { |property| property.match?(/\AEND:VCARD/i) } || properties.size
+      properties[index - 1] += line_end if index.positive? && !properties[index - 1].end_with?("\n")
+      properties.insert(index, *lines.map { |line| "#{line}#{line_end}" })
+    end
+
+    # A label line (item1.X-ABLabel) is meaningless once its property is gone.
+    def self.drop_orphaned_labels(properties, removed)
+      removed.filter_map { |property| property[/\A([A-Za-z0-9-]+)\.[^:;]*[:;]/, 1]&.downcase }.uniq.each do |group|
+        members = properties.select { |property| property.downcase.start_with?("#{group}.") }
+        next unless members.all? { |property| property.match?(/\A[^.]+\.X-AB/i) }
+
+        properties.reject! { |property| members.include?(property) }
+      end
+    end
+
+    # Upper-cased, without the group prefix; nil for a line that is no property.
+    # Only a name that is itself folded needs the property unfolded.
+    def self.property_name(property)
+      match = PROPERTY_NAME.match(property.match?(/\A[^\r\n]*[;:]/) ? property : unfold(property))
+      match && match[1].upcase
     end
 
     private
 
-    PROP_RE = Hash.new { |cache, prop| cache[prop] = /^(?:(item\d+)\.)?#{Regexp.escape(prop)}(?:;[^:]*)?:/i }
+    PROP_RE = Hash.new { |cache, prop| cache[prop] = /^(?:([A-Za-z0-9-]+)\.)?#{Regexp.escape(prop)}(?:;[^:]*)?:/i }
+    PROPERTY_NAME = /\A(?:[A-Za-z0-9-]+\.)?([A-Za-z0-9-]+)(?:;[^:]*)?:/
 
     QUOTED_PRINTABLE_LINE = /\A[^:]*;(?:ENCODING=)?QUOTED-PRINTABLE/i
 
@@ -373,13 +485,17 @@ module Vcard
     # A trailing "=" is a soft break ONLY on a quoted-printable line: base64
     # PHOTO data ends in "=" padding, and treating that as a continuation glued
     # the next property onto the photo and lost it.
+    # On such a line the next one is its continuation as it stands: a leading
+    # space there is text, not a fold.
     def self.unfold(text)
       logical = []
       soft_break = false
-      text.gsub(/\r?\n[ \t]/, "").each_line do |raw|
+      text.each_line do |raw|
         line = raw.chomp
         if soft_break
           logical.last << line
+        elsif logical.any? && line.start_with?(" ", "\t")
+          logical.last << line[1..]
         else
           logical << line.dup
         end
@@ -389,16 +505,58 @@ module Vcard
       logical.join("\n")
     end
 
+    # The text cut into properties, each with its folded and quoted-printable
+    # continuation lines still in place.
+    def self.physical_properties(text)
+      properties = []
+      soft_break = false
+      text.each_line do |line|
+        if properties.any? && (soft_break || line.start_with?(" ", "\t"))
+          properties.last << line
+        else
+          properties << line.dup
+        end
+        soft_break = line.match?(/=\r?\n\z/n) && properties.last.match?(QUOTED_PRINTABLE_LINE)
+      end
+      properties
+    end
+
+    # +text+ unchanged when it does not start with +prefix+. In quoted-printable
+    # text any byte of the prefix may be written as =XX.
+    def self.drop_prefix(text, prefix, encoded)
+      rest = text.lstrip
+      prefix.each_byte do |byte|
+        width = if rest.getbyte(0) == byte then 1
+        elsif encoded && rest[0, 3].casecmp?(format("=%02X", byte)) then 3
+        end
+        return text unless width
+        rest = rest[width..]
+      end
+      rest
+    end
+
+    def self.logical_lines(vcard)
+      unfold(vcard.to_s.scrub("")).split("\n")
+    end
+
     def self.decode_qp(value)
-      value.gsub(/=([0-9A-Fa-f]{2})/) { [$1].pack("H2") }.force_encoding("UTF-8")
+      value.b.gsub(/=([0-9A-Fa-f]{2})/) { [$1].pack("H2") }.force_encoding("UTF-8")
+    end
+
+    # +raw+ is what follows the colon of +line+.
+    def self.decode_value(line, raw, unescape: true)
+      value = raw.strip
+      value = decode_qp(value) if line.match?(QUOTED_PRINTABLE_LINE)
+      value = value.scrub("") unless value.valid_encoding?
+      unescape ? unescape_text(value) : value
     end
 
     def self.extract_group_labels(lines)
+      re = PROP_RE["X-ABLABEL"]
       labels = {}
       lines.each do |line|
-        if (m = line.match(/^(item\d+)\.X-ABLABEL:(.*)/i))
-          labels[m[1].downcase] = m[2].strip
-        end
+        m = line.match(re)
+        labels[m[1].downcase] = m.post_match.strip if m && m[1]
       end
       labels
     end
@@ -406,15 +564,16 @@ module Vcard
     def self.extract_value(lines, property, unescape: true)
       re = PROP_RE[property]
       lines.each do |line|
-        if line.match?(re)
-          value = line.sub(re, "").strip
-          value = decode_qp(value) if line.match?(/ENCODING=QUOTED-PRINTABLE/i)
-          value = value.scrub("") unless value.valid_encoding?
-          value = unescape_text(value) if unescape
-          return value
-        end
+        m = line.match(re)
+        return decode_value(line, m.post_match, unescape: unescape) if m
       end
       nil
+    end
+
+    # ORG is structured (company;unit;sub-unit, RFC 6350 §6.6.4).
+    def self.extract_organization(lines)
+      raw = extract_value(lines, "ORG", unescape: false)
+      raw && split_structured(raw).map(&:strip).reject(&:empty?).join(", ").presence
     end
 
     def self.extract_typed_values(lines, property, group_labels = {}, unescape: true)
@@ -422,13 +581,8 @@ module Vcard
       results = []
       lines.each do |line|
         next unless (m = line.match(re))
-        group = m[1]&.downcase
-        value = line.sub(re, "").strip
-        value = decode_qp(value) if line.match?(/ENCODING=QUOTED-PRINTABLE/i)
-        value = value.scrub("") unless value.valid_encoding?
-        value = unescape_text(value) if unescape
-        type = resolve_type(line, group, group_labels)
-        results << { type: type, value: value }
+        type = resolve_type(line, m[1]&.downcase, group_labels)
+        results << { type: type, value: decode_value(line, m.post_match, unescape: unescape) }
       end
       results
     end

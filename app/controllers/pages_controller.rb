@@ -2,7 +2,12 @@ class PagesController < ApplicationController
   skip_before_action :require_login
 
   def home
-    redirect_to addressbooks_path if current_user
+    return unless current_user
+
+    # "/" only forwards logged-in users: a message set on the way here (a
+    # refused admin page) still has to reach the page they land on.
+    flash.keep
+    redirect_to addressbooks_path
   end
 
   def terms; end

@@ -42,6 +42,18 @@ RSpec.describe "Contact form", type: :request do
       expect(contact.reload.cached_display_name).to eq("Raw Edit")
     end
 
+    it "keeps the name of a contact that only has a full name when just the policy is changed" do
+      card = Vcard::Parser.generate(full_name: "? Mario Rossi", phones: ["+393331234567"], organization: "Banca Intesa")
+      nameless = book.contacts.create!(uri: "nameless.vcf", vcard_data: card)
+
+      patch addressbook_contact_path(book.uri, nameless.uri),
+            params: browser_fields(first_name: "", last_name: "", organization: "Banca Intesa",
+                                   raw_vcard: card, call_screening_policy: "allow")
+
+      expect(nameless.reload.call_screening_policy).to eq("allow")
+      expect(nameless.cached_display_name).to eq("? Mario Rossi")
+    end
+
     it "leaves the card alone when only the screening policy is sent" do
       patch addressbook_contact_path(book.uri, contact.uri), params: { call_screening_policy: "allow" }
 
@@ -72,6 +84,208 @@ RSpec.describe "Contact form", type: :request do
       expect(response.body).to include('id="phone_2"')
       expect(response.body).to include('id="email_1"')
       expect(response.body).to include('id="url_1"')
+    end
+  end
+
+  describe "the page as a browser fills and submits it" do
+    # Not memoized: each response has its own form.
+    def form
+      response.parsed_body.at_css("#contact-detail form")
+    end
+
+    def store(uri, *lines)
+      card = ["BEGIN:VCARD", "VERSION:3.0", "UID:#{uri}", *lines, "END:VCARD"].join("\r\n") + "\r\n"
+      book.contacts.create!(uri: "#{uri}.vcf", vcard_data: card)
+    end
+
+    def open_form(shown = contact)
+      get edit_addressbook_contact_path(book.uri, shown.uri)
+      expect(response).to have_http_status(:ok)
+    end
+
+    def field(name)
+      form.at_css("[name='#{name}']")
+    end
+
+    # Every control of the form in +response+; +changes+ replaces the first
+    # control of that name.
+    def submit_form(changes = {})
+      changes = changes.stringify_keys
+      pairs = form.css("input[name], select[name], textarea[name]").filter_map do |control|
+        next if control["type"] == "submit" || (control["type"] == "checkbox" && !control.key?("checked"))
+
+        value = case control.name
+        when "select" then (control.at_css("option[selected]") || control.at_css("option"))["value"]
+        when "textarea" then control.text.delete_prefix("\n").gsub(/\r?\n/, "\r\n")
+        else control["value"].to_s
+        end
+        [control["name"], changes.delete(control["name"]) || value]
+      end
+      raise "no such field: #{changes.keys}" if changes.any?
+
+      post form["action"], params: URI.encode_www_form(pairs)
+    end
+
+    # What a phone does over CardDAV while the page is open.
+    def sync_from_phone(card)
+      Contact.find(contact.id).update!(vcard_data: card)
+    end
+
+    describe "a contact without a structured name" do
+      it "shows its name in one field and lets the user change it" do
+        mamma = store("mamma", "FN:Mamma", "N:;;;;", "TEL:+393331234567")
+        open_form(mamma)
+        expect(field("full_name")["value"]).to eq("Mamma")
+        expect(field("first_name")).to be_nil
+
+        submit_form("call_screening_policy" => "allow")
+        expect(mamma.reload).to have_attributes(cached_display_name: "Mamma", call_screening_policy: "allow")
+
+        open_form(mamma)
+        submit_form("full_name" => "Mamma Rosa")
+        expect(mamma.reload.cached_display_name).to eq("Mamma Rosa")
+        expect(mamma.contact_phone_numbers.pluck(:e164)).to eq(["+393331234567"])
+      end
+
+      it "shows the mark of an unverified caller as part of the name" do
+        open_form(store("caller", "FN:? Mario Rossi", "N:;;;;", "TEL:+393331234567"))
+
+        expect(field("full_name")["value"]).to eq("? Mario Rossi")
+      end
+
+      it "leaves the name empty when it is only the phone number, so it follows an edit of the number" do
+        unnamed = store("unnamed", "FN:+393331234567", "N:;;;;", "TEL:+393331234567")
+        open_form(unnamed)
+        expect(field("full_name")["value"].to_s).to eq("")
+
+        submit_form("phones[]" => "+390212345678")
+        expect(unnamed.reload.cached_display_name).to eq("+390212345678")
+      end
+
+      it "keeps the separate name fields for a structured name" do
+        open_form
+        expect(field("full_name")).to be_nil
+        expect(field("first_name")["value"]).to eq("Mario")
+      end
+    end
+
+    describe "a contact that changes while the page is open" do
+      let(:synced) { stored.sub("END:VCARD", "TEL;TYPE=WORK:+390212345678\r\nEND:VCARD") }
+
+      def unsaved
+        response.parsed_body.css("#unsaved-input dt").to_h { |dt| [dt.text, dt.next_element.text] }
+      end
+
+      it "saves nothing, shows the current contact and lists only what the user had typed" do
+        open_form
+        sync_from_phone(synced)
+        submit_form("first_name" => "Maria <b>", "call_screening_policy" => "block")
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include("This contact was changed elsewhere")
+        expect(contact.reload).to have_attributes(vcard_data: synced, call_screening_policy: nil)
+        expect(field("first_name")["value"]).to eq("Mario")
+        expect(form.css("[name='phones[]']").map { |input| input["value"].to_s }).to eq(["+393331234567", "+390212345678", ""])
+        expect(unsaved).to eq("First name" => "Maria <b>", "Call screening" => "Block")
+      end
+
+      it "saves the edit when it is made again on the returned form" do
+        open_form
+        sync_from_phone(synced)
+        submit_form("first_name" => "Maria")
+        submit_form("first_name" => "Maria")
+
+        expect(response).to redirect_to(addressbook_contact_path(book.uri, contact.uri))
+        expect(contact.reload.cached_display_name).to eq("Maria Rossi")
+        expect(contact.contact_phone_numbers.pluck(:e164)).to contain_exactly("+393331234567", "+390212345678")
+      end
+
+      it "gives an edited raw vCard back" do
+        open_form
+        sync_from_phone(synced)
+        submit_form("raw_vcard" => stored.sub("FN:Mario Rossi", "FN:Raw Edit"))
+
+        expect(contact.reload.vcard_data).to eq(synced)
+        expect(unsaved["Raw vCard"]).to include("FN:Raw Edit")
+        expect(field("raw_vcard").text).to include("+390212345678")
+        expect(field("raw_vcard").text).not_to include("Raw Edit")
+      end
+
+      it "lists an address and a group the user had entered" do
+        group = book.contact_groups.create!(name: "Work")
+        open_form
+        sync_from_phone(synced)
+        submit_form("addresses[][street]" => "Via Roma 1", "addresses[][city]" => "Milano", "group_ids[]" => group.id)
+
+        expect(unsaved).to eq("Addresses" => "Home: Via Roma 1, Milano", "Groups" => "Work")
+      end
+    end
+
+    describe "a rejected save" do
+      it "shows the stored contact after a bad raw vCard, so clearing the box empties nothing" do
+        open_form
+        submit_form("raw_vcard" => "oops")
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(field("first_name")["value"]).to eq("Mario")
+        expect(field("raw_vcard").text).to include("oops")
+
+        submit_form("raw_vcard" => "")
+        expect(response).to redirect_to(addressbook_contact_path(book.uri, contact.uri))
+        expect(contact.reload.cached_display_name).to eq("Mario Rossi")
+        expect(contact.contact_phone_numbers.pluck(:e164)).to eq(["+393331234567"])
+      end
+
+      it "accepts the corrected field afterwards" do
+        open_form
+        submit_form("note" => "x" * (Contact::MAX_VCARD_BYTES + 1))
+        expect(response).to have_http_status(:unprocessable_content)
+
+        submit_form("note" => "short")
+        expect(response).to redirect_to(addressbook_contact_path(book.uri, contact.uri))
+        expect(contact.reload.vcard_data).to include("NOTE:short")
+      end
+    end
+  end
+
+  describe "viewing" do
+    def show_card(*lines)
+      card = ["BEGIN:VCARD", "VERSION:3.0", "UID:view-1", "FN:Shown", *lines, "END:VCARD"].join("\r\n") + "\r\n"
+      shown = book.contacts.create!(uri: "view-1.vcf", vcard_data: card)
+      get addressbook_contact_path(book.uri, shown.uri)
+      expect(response).to have_http_status(:ok)
+      response.parsed_body
+    end
+
+    it "links real phone numbers and e-mail addresses" do
+      page = show_card("TEL;TYPE=CELL:+39 333 123-4567", "EMAIL:mario@example.com")
+
+      expect(page.at_css('a[href="tel:+393331234567"]').text.strip).to eq("+39 333 123-4567")
+      expect(page.at_css('a[href="mailto:mario@example.com"]').text.strip).to eq("mario@example.com")
+    end
+
+    it "shows hostile values as text, never as a link or markup" do
+      page = show_card("EMAIL:javascript:alert(1)", 'TEL:+39333"><script>alert(2)</script>')
+
+      hrefs = page.css("a").map { |a| a["href"].to_s }
+      expect(hrefs.grep(/javascript:|\Amailto:|\Atel:/i)).to be_empty
+      expect(page.css("script").map(&:text).join).not_to include("alert(2)")
+      expect(page.text).to include("javascript:alert(1)", '+39333"><script>alert(2)</script>')
+    end
+
+    it "names the contact in the page title, escaped exactly once" do
+      card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:title-1\r\nFN:Gino D'Angelo </title><b>\r\nEND:VCARD\r\n"
+      shown = book.contacts.create!(uri: "title-1.vcf", vcard_data: card)
+
+      get addressbook_contact_path(book.uri, shown.uri)
+
+      expect(response.parsed_body.at_css("title").text).to eq("Gino D'Angelo </title><b> · #{Railsdav.site_name}")
+    end
+
+    it "writes birthdays and anniversaries as dates" do
+      page = show_card("BDAY:19850412", "ANNIVERSARY:--0601")
+
+      expect(page.text).to include("12 April 1985", "1 June")
     end
   end
 

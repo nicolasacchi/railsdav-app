@@ -1,6 +1,6 @@
 <% content_for :title, "Log in" %>
 <div class="auth-form">
-  <h1>Log In</h1>
+  <h1>Log in</h1>
   <p class="auth-subtitle">Welcome back.</p>
 
   <%= form_with url: login_path, method: :post, local: true, class: "form" do |f| %>
@@ -15,7 +15,7 @@
     <p style="text-align: right; margin-top: -0.5rem; margin-bottom: 0.5rem;">
       <%= link_to "Forgot password?", forgot_password_path, style: "font-size: 0.85rem;" %>
     </p>
-    <%= f.submit "Log In", class: "btn btn-primary btn-block" %>
+    <%= f.submit "Log in", class: "btn btn-primary btn-block" %>
   <% end %>
 
   <% if Railsdav.allow_registration? %>

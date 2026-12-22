@@ -1,7 +1,9 @@
 <% if addressbook.user_id == current_user&.id && (auto_contact = contact.auto_contact) %>
   <div class="auto-banner<%= ' auto-banner-family' if auto_contact.family? %>">
     <span>
-      <% if auto_contact.caller? %>
+      <% if auto_contact.edited_by_user? %>
+        Added automatically after a call — edited by you.
+      <% elsif auto_contact.caller? %>
         Added automatically after a call — unverified.
       <% elsif auto_contact.source_user %>
         Shared automatically from <%= auto_contact.source_user.username %>'s contacts.
@@ -16,10 +18,7 @@
   <h2>
     <%= display&.full_name || contact.uri %>
     <% if display&.full_name.present? %>
-      <button class="copy-btn" data-copy="<%= display.full_name %>" title="Copy name">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-      </button>
+      <%= render "shared/copy_button", text: display.full_name, label: "Copy name" %>
     <% end %>
   </h2>
   <% if display&.nickname.present? || display&.pronouns.present? %>
@@ -72,14 +71,14 @@
       <h3>Email</h3>
       <% display.emails.each do |e| %>
         <div class="detail-value">
-          <span><%= e[:value] %><% if e[:type] %> <span class="contact-meta">(<%= e[:type] %>)</span><% end %></span>
-          <button class="copy-btn" data-copy="<%= e[:value] %>" title="Copy email">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-          </button>
-          <a href="mailto:<%= e[:value] %>" class="action-link" title="Send email">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-          </a>
+          <% if (href = email_href(e[:value])) %>
+            <a href="<%= href %>" class="action-link" title="Send email"><span><%= e[:value] %></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></a>
+          <% else %>
+            <span><%= e[:value] %></span>
+          <% end %>
+          <% if e[:type] %><span class="contact-meta">(<%= e[:type] %>)</span><% end %>
+          <%= render "shared/copy_button", text: e[:value], label: "Copy email" %>
         </div>
       <% end %>
     </div>
@@ -90,14 +89,14 @@
       <h3>Phone</h3>
       <% display.phones.each do |p| %>
         <div class="detail-value">
-          <span><%= p[:value] %><% if p[:type] %> <span class="contact-meta">(<%= p[:type] %>)</span><% end %></span>
-          <button class="copy-btn" data-copy="<%= p[:value] %>" title="Copy phone">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-          </button>
-          <a href="tel:<%= p[:value] %>" class="action-link" title="Call">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-          </a>
+          <% if (href = phone_href(p[:value])) %>
+            <a href="<%= href %>" class="action-link" title="Call"><span><%= p[:value] %></span>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>
+          <% else %>
+            <span><%= p[:value] %></span>
+          <% end %>
+          <% if p[:type] %><span class="contact-meta">(<%= p[:type] %>)</span><% end %>
+          <%= render "shared/copy_button", text: p[:value], label: "Copy phone" %>
         </div>
       <% end %>
     </div>
@@ -120,10 +119,7 @@
       <% org_text = [display.organization, display.title, display.role].compact.reject(&:empty?).join(" - ") %>
       <div class="detail-value">
         <span><%= org_text %></span>
-        <button class="copy-btn" data-copy="<%= org_text %>" title="Copy organization">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-        </button>
+        <%= render "shared/copy_button", text: org_text, label: "Copy organization" %>
       </div>
     </div>
   <% end %>
@@ -146,10 +142,7 @@
         <% addr_text = [a[:street], a[:city], a[:state], a[:zip], a[:country]].compact.reject(&:empty?).join(", ") %>
         <div class="detail-value">
           <span><%= addr_text %></span>
-          <button class="copy-btn" data-copy="<%= addr_text %>" title="Copy address">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-          </button>
+          <%= render "shared/copy_button", text: addr_text, label: "Copy address" %>
         </div>
       <% end %>
     </div>
@@ -162,10 +155,7 @@
         <div class="detail-value">
           <% href = u[:value].start_with?("http") ? u[:value] : "https://#{u[:value]}" %>
           <a href="<%= href %>" target="_blank" rel="noopener"><%= u[:value] %></a>
-          <button class="copy-btn" data-copy="<%= u[:value] %>" title="Copy URL">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-          </button>
+          <%= render "shared/copy_button", text: u[:value], label: "Copy URL" %>
         </div>
       <% end %>
     </div>
@@ -209,7 +199,7 @@
       <h3>Dates</h3>
       <% dates_list.each do |d| %>
         <div class="detail-value">
-          <span><%= d[:value] %> <span class="contact-meta">(<%= d[:label] %>)</span></span>
+          <span><%= format_vcard_date(d[:value]) %> <span class="contact-meta">(<%= d[:label] %>)</span></span>
         </div>
       <% end %>
     </div>
@@ -231,10 +221,7 @@
       <h3>Notes</h3>
       <div class="detail-value">
         <span class="detail-note"><%= display.note %></span>
-        <button class="copy-btn" data-copy="<%= display.note %>" title="Copy note">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-        </button>
+        <%= render "shared/copy_button", text: display.note, label: "Copy note" %>
       </div>
     </div>
   <% end %>

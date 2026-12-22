@@ -33,7 +33,7 @@ class AddressbooksController < ApplicationController
       # Shown once on the next page, like a regenerated one: without it the
       # first thing a new book needs is a "Regenerate" click.
       flash[:dav_password] = @addressbook.initial_dav_password
-      redirect_to addressbook_path(@addressbook.uri), notice: "Addressbook created. Copy its DAV password now — it won't be shown again."
+      redirect_to addressbook_path(@addressbook.uri), notice: "Address book created. Copy its DAV password now — it won't be shown again."
     else
       render :new, status: :unprocessable_entity
     end
@@ -44,7 +44,7 @@ class AddressbooksController < ApplicationController
 
   def update
     if @addressbook.update(addressbook_params)
-      redirect_to addressbook_path(@addressbook.uri), notice: "Addressbook updated."
+      redirect_to addressbook_path(@addressbook.uri), notice: "Address book updated."
     else
       render :edit, status: :unprocessable_entity
     end
@@ -52,7 +52,7 @@ class AddressbooksController < ApplicationController
 
   def destroy
     @addressbook.destroy
-    redirect_to all_contacts_path, notice: "Addressbook deleted."
+    redirect_to all_contacts_path, notice: "Address book deleted."
   end
 
   def export
@@ -72,7 +72,7 @@ class AddressbooksController < ApplicationController
   def regenerate_dav_password
     plaintext = @addressbook.regenerate_dav_password!
     flash[:dav_password] = plaintext
-    redirect_to addressbook_path(@addressbook.uri), notice: "DAV password regenerated. Copy it now — it won't be shown again."
+    redirect_to addressbook_path(@addressbook.uri), notice: "New DAV password generated. Copy it now — it won't be shown again."
   end
 
   def import
@@ -92,7 +92,7 @@ class AddressbooksController < ApplicationController
       filename: file.original_filename
     ).call
 
-    notice = "Imported #{result.imported} new, updated #{result.updated} existing."
+    notice = "Imported #{result.imported} new, updated #{result.updated} existing, #{result.unchanged} unchanged."
     if result.failed > 0
       notice += " #{result.failed} failed: #{result.errors.uniq.first(3).join('; ')}"
     end

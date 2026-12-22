@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <title><%= [content_for(:title), Railsdav.site_name].compact_blank.join(" · ") %></title>
+    <title><%= safe_join([content_for(:title), Railsdav.site_name].compact_blank, " · ") %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="application-name" content="<%= Railsdav.site_name %>">
     <%= csrf_meta_tags %>
@@ -12,29 +12,29 @@
   </head>
 
   <body>
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Main">
       <div class="container navbar-inner">
         <a href="<%= root_path %>" class="brand"><img src="/icon.svg" alt="" width="24" height="24" class="brand-logo"><%= Railsdav.site_name %></a>
         <% if current_user %>
-          <button class="nav-toggle" aria-label="Menu" aria-expanded="false" data-nav-toggle>
+          <button type="button" class="nav-toggle" aria-label="Menu" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
             <span></span><span></span><span></span>
           </button>
-          <div class="nav-links">
+          <div class="nav-links" id="nav-links">
             <%= link_to "Contacts", all_contacts_path, class: "nav-link" %>
             <%= link_to "Address books", addressbooks_path, class: "nav-link" %>
             <%= link_to "Callers", auto_contacts_path, class: "nav-link" %>
             <% pending_invitations = current_user.family_memberships.pending.count %>
-            <%= link_to family_path, class: "nav-link" do %>Family<% if pending_invitations > 0 %> <span class="nav-count" title="<%= pluralize(pending_invitations, "pending invitation") %>"><%= pending_invitations %></span><% end %><% end %>
+            <%= link_to family_path, class: "nav-link" do %>Family<% if pending_invitations > 0 %> <span class="nav-count"><%= pending_invitations %></span><span class="visually-hidden"> <%= "pending invitation".pluralize(pending_invitations) %></span><% end %><% end %>
             <% if current_user.admin? %>
               <%= link_to "Admin", admin_root_path, class: "nav-link" %>
             <% end %>
           </div>
           <%= link_to current_user.username, edit_profile_path, class: "nav-user nav-link", title: "Profile and settings" %>
-          <%= button_to "Logout", logout_path, method: :delete, class: "btn btn-sm" %>
+          <%= button_to "Log out", logout_path, method: :delete, class: "btn btn-sm" %>
         <% else %>
           <div class="nav-actions">
-            <%= link_to "Log In", login_path, class: "btn btn-sm" %>
-            <% if Railsdav.allow_registration? %><%= link_to "Sign Up", register_path, class: "btn btn-sm btn-primary" %><% end %>
+            <%= link_to "Log in", login_path, class: "btn btn-sm" %>
+            <% if Railsdav.allow_registration? %><%= link_to "Sign up", register_path, class: "btn btn-sm btn-primary" %><% end %>
           </div>
         <% end %>
       </div>
@@ -58,7 +58,7 @@
     <% unless current_user %>
       <footer class="site-footer">
         <div class="container">
-          <p>Contacts &mdash; Self-hosted CardDAV for people who own their data.</p>
+          <p><%= Railsdav.site_name %> &mdash; Self-hosted CardDAV for people who own their data.</p>
           <p class="footer-links">
             <%= link_to "Terms", terms_path %> &middot;
             <%= link_to "Privacy", privacy_path %> &middot;
@@ -86,16 +86,20 @@
           return;
         }
         if (e.target.hasAttribute("data-select-on-click")) { e.target.select(); return; }
-        var btn = e.target.closest(".copy-btn");
+        // Any element works: an icon button (two svgs: copy, done) or one with a text label.
+        var btn = e.target.closest(".copy-btn[data-copy]");
         if (!btn) return;
-        var text = btn.getAttribute("data-copy");
-        if (!text) return;
-        navigator.clipboard.writeText(text).then(function() {
+        e.preventDefault();
+        navigator.clipboard.writeText(btn.getAttribute("data-copy")).then(function() {
+          if (btn.classList.contains("copied")) return;
           btn.classList.add("copied");
           var icons = btn.querySelectorAll("svg");
+          var label = icons.length ? null : btn.textContent;
+          if (label !== null) btn.textContent = "Copied";
           if (icons.length === 2) { icons[0].style.display = "none"; icons[1].style.display = ""; }
           setTimeout(function() {
             btn.classList.remove("copied");
+            if (label !== null) btn.textContent = label;
             if (icons.length === 2) { icons[0].style.display = ""; icons[1].style.display = "none"; }
           }, 1500);
         });

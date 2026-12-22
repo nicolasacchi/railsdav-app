@@ -9,7 +9,6 @@ class Addressbook < ApplicationRecord
   has_many :sync_changes, dependent: :delete_all
   has_many :contact_groups, dependent: :destroy
   has_many :shares, class_name: "AddressbookShare", dependent: :destroy
-  has_many :shared_users, through: :shares, source: :user
 
   validates :uri, presence: true,
                   uniqueness: { scope: :user_id },

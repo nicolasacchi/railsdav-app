@@ -12,7 +12,9 @@ RSpec.describe "Web UI", type: :request do
     it "shows login page" do
       get login_path
       expect(response).to have_http_status(200)
-      expect(response.body).to include("Log In")
+      page = Nokogiri::HTML(response.body)
+      expect(page.at_css("h1").text).to eq("Log in")
+      expect(page.at_css("title").text).to start_with("Log in")
     end
 
     it "shows landing page when not authenticated" do
@@ -54,6 +56,18 @@ RSpec.describe "Web UI", type: :request do
       get addressbook_path("default")
       expect(response).to have_http_status(200)
       expect(response.body).to include("Test User")
+    end
+
+    it "offers mail and call links only for values that are an address or a number" do
+      ab = user.addressbooks.find_by(uri: "default")
+      ab.contacts.create!(uri: "good.vcf", vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:good\r\nFN:Good\r\nEMAIL:good@example.com\r\nTEL:+39 02 1234567\r\nEND:VCARD\r\n")
+      ab.contacts.create!(uri: "odd.vcf", vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:odd\r\nFN:Odd\r\nEMAIL:ask me\r\nTEL:unknown\r\nEND:VCARD\r\n")
+
+      get addressbook_path("default")
+
+      links = Nokogiri::HTML(response.body).css(".contact-list a.action-link").map { |a| a["href"] }
+      expect(links).to contain_exactly("mailto:good@example.com", "tel:+39021234567")
+      expect(response.body).to include("ask me", "unknown")
     end
 
     it "creates a new addressbook" do

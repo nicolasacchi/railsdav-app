@@ -1,12 +1,15 @@
 module CardDav
   class Auth
     # A phone sends Basic auth on every request, and each check is a full-cost
-    # BCrypt comparison. Remember a *successful* (digest, password) pair for a
-    # few minutes, in this process only, keyed by an HMAC under a per-boot random
-    # key: regenerating a password changes the digest and so misses at once,
-    # nothing reusable is stored, and failed guesses always pay for BCrypt.
+    # BCrypt comparison, also for a device that keeps retrying an old password.
+    # Remember the outcome for a (digest, password) pair for a few minutes, in
+    # this process only, keyed by an HMAC under a per-boot random key: a new or
+    # regenerated password means a new digest and so misses at once, and nothing
+    # reusable is stored. Failures have a store of their own, so a flood of
+    # guesses cannot push out the devices that sign in correctly.
     VERIFIED = ActiveSupport::Cache::MemoryStore.new(size: 1.megabyte, expires_in: 5.minutes)
-    VERIFIED_KEY = SecureRandom.bytes(32)
+    REJECTED = ActiveSupport::Cache::MemoryStore.new(size: 1.megabyte, expires_in: 5.minutes)
+    OUTCOME_KEY = SecureRandom.bytes(32)
 
     def self.authenticate(env, context)
       auth = Rack::Auth::Basic::Request.new(env)
@@ -32,11 +35,12 @@ module CardDav
     end
 
     def self.digest_matches?(digest, password)
-      key = OpenSSL::HMAC.hexdigest("SHA256", VERIFIED_KEY, "#{digest}\0#{password}")
+      key = OpenSSL::HMAC.hexdigest("SHA256", OUTCOME_KEY, "#{digest}\0#{password}")
       return true if VERIFIED.read(key)
+      return false if REJECTED.read(key)
 
       matched = BCrypt::Password.new(digest) == password
-      VERIFIED.write(key, true) if matched
+      (matched ? VERIFIED : REJECTED).write(key, true)
       matched
     rescue BCrypt::Errors::InvalidHash
       false

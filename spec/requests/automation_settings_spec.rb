@@ -112,6 +112,29 @@ RSpec.describe "Automation settings", type: :request do
       expect(response.body).to include("Not configured on this server.")
     end
 
+    it "explains that an encrypted address book turns the automation off on purpose" do
+      get edit_profile_path
+      expect(doc.at_css(".auto-unavailable")).to be_nil
+
+      create(:addressbook, user: user, uri: "vault", encryption_enabled: true)
+      get edit_profile_path
+
+      notice = doc.at_css(".auto-unavailable")
+      expect(notice.text.squish).to include("encrypted address book", "This is deliberate")
+      expect(notice.at_css("a")).to be_nil
+    end
+
+    it "warns only a family owner that deleting the account deletes the family" do
+      family = Family.create_for!(owner: create(:user), name: "Rossi")
+      family.invite!(user).accept!
+      get edit_profile_path
+      expect(response.body).not_to include("You own the family")
+
+      login_as(family.owner)
+      get edit_profile_path
+      expect(doc.text.squish).to include("You own the family “Rossi”. Deleting your account deletes that family for all its members.")
+    end
+
     it "asks for an email only when the account has none" do
       allow(Contacts::NumberLookup).to receive(:enabled?).and_return(true)
       user.update_column(:email, nil)

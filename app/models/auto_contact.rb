@@ -5,7 +5,9 @@ class AutoContact < ApplicationRecord
   # said, or what a web search returned; once synced, a phone shows it like any
   # saved contact, so the marker has to travel in the name itself.
   UNVERIFIED_PREFIX = "? ".freeze
-  FN_MARKER = /^(FN(?:;[^:\r\n]*)?:)#{Regexp.escape(UNVERIFIED_PREFIX)}/i
+  # First note line of a card the server wrote (.capture_note, .lookup_note), as it
+  # stands in the vCard: a line break inside the note is a literal "\n" there.
+  UNVERIFIED_NOTE = /(?<=:|\\n)((?:Added automatically after a call|Filled in automatically from an online lookup) on \d{4}-\d{2}-\d{2}\.) Unverified\.(?=\\n|\s*\z)/i
 
   belongs_to :contact
   belongs_to :source_user, class_name: "User", optional: true
@@ -40,8 +42,59 @@ class AutoContact < ApplicationRecord
     name.to_s.delete_prefix(UNVERIFIED_PREFIX)
   end
 
+  # confirm! takes the last word back (see UNVERIFIED_NOTE).
+  def self.capture_note(date)
+    "Added automatically after a call on #{date.iso8601}. Unverified."
+  end
+
+  def self.lookup_note(date)
+    "Filled in automatically from an online lookup on #{date.iso8601}. Unverified."
+  end
+
+  # The card of an unverified caller. The marked name goes into N as well as FN:
+  # clients and the edit form that build the name from N would otherwise lose it.
+  def self.caller_vcard(phone:, note:, name: nil, organization: nil, uid: nil, urls: [])
+    marked_name = unverified_name(name)
+    Vcard::Parser.generate(
+      uid: uid,
+      full_name: marked_name || phone,
+      first_name: marked_name,
+      organization: organization,
+      phones: [phone],
+      urls: urls,
+      note: note,
+      categories: [Railsdav.caller_group_name]
+    )
+  end
+
   def user_modified?
     written_etag.present? && contact.etag != written_etag
+  end
+
+  # The user gave the caller a name of their own, on a phone or in the web form,
+  # without having pressed Keep yet.
+  def edited_by_user?
+    caller? && user_modified? && !contact.cached_display_name.to_s.start_with?(UNVERIFIED_PREFIX)
+  end
+
+  # A capture the user has neither edited nor decided on: a family member's
+  # contact may take its place, and a spam verdict removes it.
+  def replaceable?
+    caller? && !user_modified? && contact.call_screening_policy == "screen"
+  end
+
+  # A worker killed mid-lookup, or a job that never reached the queue, leaves
+  # "pending" behind for good; after an hour it no longer counts as running.
+  def lookup_in_progress?
+    enrichment_status == "pending" && updated_at > 1.hour.ago
+  end
+
+  # Replaces the contact's card on the server's behalf. Call it with this row
+  # locked, and save the row afterwards.
+  def write_card!(vcard)
+    contact.update!(vcard_data: vcard)
+    contact.addressbook.record_sync_change!(uri: contact.uri, change_type: "modified")
+    self.written_etag = contact.etag
   end
 
   # Callscreen reports one call several times (one event per status change), so
@@ -62,6 +115,7 @@ class AutoContact < ApplicationRecord
       if self.declared_organization.blank? && declared_organization.present?
         self.declared_organization = declared_organization
       end
+      write_stated_identity! if declared_name_changed? || declared_organization_changed?
       save!
     end
     self
@@ -72,11 +126,12 @@ class AutoContact < ApplicationRecord
       confirmed = contact
       unless confirmed.encrypted?
         remove_group_category(confirmed)
-        confirmed.vcard_data = confirmed.vcard_data.sub(FN_MARKER, '\1')
+        confirmed.vcard_data = verified_vcard(confirmed)
       end
       # Both kinds are created with an explicit "screen"; keeping the contact
-      # hands the decision back to the addressbook's own policy.
-      confirmed.call_screening_policy = nil
+      # hands the decision back to the addressbook's own policy. A block or allow
+      # is the user's own decision and stays.
+      confirmed.call_screening_policy = nil if confirmed.call_screening_policy == "screen"
       confirmed.save!
       confirmed.addressbook.record_sync_change!(uri: confirmed.uri, change_type: "modified")
       destroy!
@@ -99,6 +154,47 @@ class AutoContact < ApplicationRecord
   end
 
   private
+
+  def named_after_number?
+    contact.cached_display_name == phone
+  end
+
+  # A caller who said nothing usable the first time and introduces themselves on
+  # a later call; the note keeps the date of the first one.
+  def write_stated_identity!
+    return unless caller? && named_after_number? && !user_modified?
+
+    write_card!(self.class.caller_vcard(
+      uid: contact.uid,
+      phone: phone,
+      name: declared_name,
+      organization: declared_organization,
+      note: Vcard::Parser.parse(contact.vcard_data)&.note
+    ))
+  end
+
+  def verified_vcard(record)
+    card = record.vcard_data
+    card = name_card(card, declared_name) if caller? && declared_name.present? && named_after_number?
+    drop_unverified_note(Vcard::Parser.remove_name_prefix(card, UNVERIFIED_PREFIX))
+  end
+
+  # N follows only when it holds nothing but the number; parts of a name the
+  # user typed are theirs.
+  def name_card(card, name)
+    Vcard::Parser.update_full_name(card, name).sub(/^((?:[A-Za-z0-9-]+\.)?N(?:;[^:\r\n]*)?:)([^\r\n]*)/i) do |line|
+      $2.delete(";").strip.in?(["", phone]) ? "#{$1};#{Vcard::Parser.escape_text(name)};;;" : line
+    end
+  end
+
+  def drop_unverified_note(card)
+    lines = Vcard::Parser.logical_lines(card)
+    index = lines.index { |line| line.match?(UNVERIFIED_NOTE) }
+    return card if index.nil?
+
+    lines[index] = lines[index].gsub(UNVERIFIED_NOTE, '\1')
+    lines.join("\r\n") + "\r\n"
+  end
 
   def remove_group_category(record)
     categories = Vcard::Parser.parse(record.vcard_data)&.categories || []

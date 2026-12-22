@@ -1,11 +1,22 @@
-require "cgi"
-
 module CardDav
   class RequestContext
     attr_reader :env, :method, :path, :depth, :body, :content_type,
                 :if_match, :if_none_match, :e2ee_uid
     attr_accessor :user, :share, :shared_addressbook, :public_token, :authenticated_addressbooks
     attr_writer :path_segments, :resource_type
+
+    # The one way a path segment becomes a stored name, for request paths and
+    # for hrefs in a request body; nil when it is not text. Path decoding, not
+    # form decoding: "a+b.vcf" keeps its "+". Puma hands the path over as
+    # binary, and the database refuses a binary string with non-ASCII bytes.
+    def self.decode_segment(segment)
+      decoded = Rack::Utils.unescape_path(segment.dup.force_encoding(Encoding::UTF_8))
+      decoded if decoded.valid_encoding?
+    end
+
+    def self.split_path(path)
+      path.split("/").reject(&:empty?).map { |segment| decode_segment(segment) || raise(InvalidPath) }
+    end
 
     def initialize(env)
       @env = env
@@ -21,11 +32,7 @@ module CardDav
     end
 
     def path_segments
-      @path_segments ||= begin
-        segments = path.sub(%r{^/dav/?}, "").split("/").reject(&:empty?)
-        # Path decoding, not form decoding: "a+b.vcf" keeps its "+".
-        segments.map { |s| Rack::Utils.unescape_path(s) }
-      end
+      @path_segments ||= self.class.split_path(path).drop(1)
     end
 
     def resource_type
@@ -92,16 +99,12 @@ module CardDav
       input.rewind
       raise RequestBodyTooLarge if data && data.bytesize > MAX_BODY_BYTES
       return nil if data.nil? || data.empty?
-      # Only force UTF-8 for plaintext vCards; leave encrypted binary as-is
-      if data.encoding == Encoding::ASCII_8BIT && data.b.start_with?("BEGIN:VCARD".b)
-        data.force_encoding("UTF-8")
-        # A card in a legacy encoding would raise on the first regex; store it
-        # with the unreadable bytes replaced rather than answer 500.
-        data = data.scrub("\uFFFD") unless data.valid_encoding?
-      end
+      # The bytes stay as sent: PutHandler decodes a card once it knows that the
+      # card is not encrypted.
       data
     end
 
+    class InvalidPath < StandardError; end
     class RequestBodyTooLarge < StandardError; end
 
     MAX_BODY_BYTES = 1.megabyte

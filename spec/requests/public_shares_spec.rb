@@ -15,6 +15,14 @@ RSpec.describe "PublicShares", type: :request do
       expect(response.body).to include("Test Person")
     end
 
+    it "says so when the address book is empty" do
+      share = create(:addressbook_share, :public_link, addressbook: addressbook)
+
+      get public_share_path(share.token)
+
+      expect(response.parsed_body.at_css(".card").text).to include("No contacts in this address book.")
+    end
+
     it "returns 404 for invalid token" do
       get public_share_path("invalid-token")
       expect(response).to have_http_status(:not_found)

@@ -7,7 +7,21 @@ RSpec.describe "Registration", type: :request do
     it "renders the registration form" do
       get register_path
       expect(response).to have_http_status(200)
-      expect(response.body).to include("Create Account")
+      expect(response.body).to include("Create account")
+    end
+
+    it "states a password rule that matches what is accepted" do
+      get register_path
+      expect(response.body).to include("At least 8 characters, 72 at most.")
+
+      { 7 => false, 8 => true, 72 => true, 73 => false }.each do |length, accepted|
+        password = "x" * length
+        post register_path, params: { user: {
+          email: "len#{length}@example.com", password: password, password_confirmation: password
+        } }
+        expect(User.exists?(email: "len#{length}@example.com")).to be(accepted)
+        delete logout_path
+      end
     end
   end
 
@@ -127,6 +141,28 @@ RSpec.describe "Registration", type: :request do
       share.reload
       expect(share.status).to eq("accepted")
       expect(share.user_id).to eq(user.id)
+    end
+
+    it "forwards the link of an older mail to the invitation once the account exists" do
+      share = create(:addressbook_share, :pending_new_user, addressbook: addressbook, invited_email: "invited@example.com")
+      create(:user, email: "invited@example.com")
+
+      get register_path(invitation: share.invitation_token)
+      expect(response).to redirect_to(accept_invitation_path(token: share.invitation_token))
+
+      post register_path(invitation: share.invitation_token), params: { user: {
+        email: "invited@example.com", password: "password123", password_confirmation: "password123"
+      } }
+      expect(response).to redirect_to(accept_invitation_path(token: share.invitation_token))
+    end
+
+    it "does not tell from an expired link whether the account exists" do
+      share = create(:addressbook_share, :pending_new_user, addressbook: addressbook, invited_email: "invited@example.com")
+      share.update_columns(invitation_expires_at: 1.day.ago)
+      create(:user, email: "invited@example.com")
+
+      get register_path(invitation: share.invitation_token)
+      expect(response).to redirect_to(login_path)
     end
 
     it "rejects invalid invitation token" do

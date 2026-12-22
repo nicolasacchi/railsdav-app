@@ -24,13 +24,34 @@ module Contacts
 
     # Never a book that is shared with someone or has a public link: a capture
     # or a family copy would become readable by people outside the household.
+    def self.private_addressbooks(user)
+      user.addressbooks.where(encryption_enabled: false).where.missing(:shares)
+    end
+
+    # nil when the user has any encrypted book: the server cannot see who is in
+    # it, and would file people the user chose to encrypt in the clear.
     def self.target_addressbook(user)
-      user.addressbooks
-        .where(encryption_enabled: false)
-        .where.missing(:shares)
+      return nil if encrypted_addressbook?(user)
+
+      private_addressbooks(user)
         .order(Arel.sql("CASE WHEN addressbooks.uri = 'default' THEN 0 ELSE 1 END"), :id)
         .first
     end
+
+    # Why neither callers nor family copies can be filed for the user; nil when
+    # they can.
+    def self.unavailable_reason(user)
+      if encrypted_addressbook?(user)
+        "encrypted_addressbook"
+      elsif target_addressbook(user).nil?
+        "no_target_addressbook"
+      end
+    end
+
+    def self.encrypted_addressbook?(user)
+      user.addressbooks.exists?(encryption_enabled: true)
+    end
+    private_class_method :encrypted_addressbook?
 
     # Whitespace controls (tab, CR, LF) become a single space so words stay
     # apart; every other control character is removed outright.
@@ -52,12 +73,17 @@ module Contacts
       e164 = SpamNumber.normalize_e164(phone)
       return skipped("invalid_phone") if e164.nil?
 
-      existing = existing_result(e164)
-      return existing if existing
+      own = PhoneLookup.own_contacts(e164, user: @user)
+      if own.any?
+        result = (replace_capture(e164) if PhoneLookup.only_replaceable_capture?(own)) || existing_result(e164, own)
+        return result if result
+      end
       return skipped("spam") if @status == "spam"
       # A call nobody understood (hung up, unclear) proves nothing about the
       # caller, so it neither captures nor copies a family contact.
-      return skipped("status") unless CAPTURE_STATUSES.include?(@status)
+      return skipped("status") unless understood?
+      # Already saved by the person who shares that book with the user.
+      return skipped("in_shared_addressbook") if PhoneLookup.in_shared_addressbook?(e164, user: @user)
 
       match = PhoneLookup.family_match(e164, user: @user)
       return share(match, e164) if match
@@ -69,64 +95,105 @@ module Contacts
 
     private
 
-    def skipped(reason)
-      Result.new(action: :skipped, reason: reason)
+    def skipped(reason, contact: nil)
+      Result.new(action: :skipped, contact: contact, reason: reason)
+    end
+
+    def understood?
+      CAPTURE_STATUSES.include?(@status)
     end
 
     # nil when the user holds no contact with the number. An auto contact among
     # the holders takes the call (so its review entry stays current) even when
     # an ordinary contact shares the number.
-    def existing_result(e164)
-      contacts = PhoneLookup.own_contacts(e164, user: @user)
+    def existing_result(e164, contacts = PhoneLookup.own_contacts(e164, user: @user))
       return nil if contacts.empty?
 
-      auto = AutoContact.where(contact_id: contacts.map(&:id)).order(:contact_id).first
-      return retract(auto) if auto && retract?(auto)
-
+      auto = contacts.filter_map(&:auto_contact).min_by(&:contact_id)
       if auto
+        removed = retract(auto) if @status == "spam"
+        return removed if removed
+
         auto.record_call!(
           status: @status, ref: @ref, summary: @summary, declared_name: @declared_name,
           declared_organization: @declared_organization, at: @occurred_at
         )
-        return Result.new(action: :touched, contact: contacts.find { |c| c.id == auto.contact_id }, auto_contact: auto)
+        return Result.new(action: :touched, contact: auto.contact, auto_contact: auto)
       end
 
-      best = contacts.min_by { |c| PhoneLookup::POLICY_RANK.fetch(c.effective_screening_policy, 99) }
-      Result.new(action: :known, contact: best)
+      Result.new(action: :known, contact: PhoneLookup.strictest(contacts))
+    rescue ActiveRecord::RecordNotFound
+      # The review entry vanished before it could be locked: the contact was
+      # kept or removed at this very moment. Look again.
+      existing_result(e164)
     end
 
     # The operator marked the call spam after it had been captured: the number
     # and the name the caller gave must not stay in the book. A contact the
-    # user has edited since is theirs and stays.
-    def retract?(auto)
-      @status == "spam" && auto.caller? && !auto.user_modified?
-    end
-
+    # user has edited, blocked or allowed since is theirs and stays.
     def retract(auto)
-      auto.discard!
-      Result.new(action: :removed, reason: "spam")
+      auto.with_lock do
+        next unless auto.replaceable?
+
+        auto.discard!
+        Result.new(action: :removed, reason: "spam")
+      end
     end
 
-    def family_limit_reached?
-      AutoContact.family.for_user(@user).where(created_at: 24.hours.ago..).count >= FAMILY_COPIES_PER_DAY
+    # Keep and Remove delete the row of a copy, so the rows alone would let a
+    # client empty a relative's book by keeping every copy; the counter holds the
+    # copies made. A cache store without counters answers nil.
+    def reserve_family_copy
+      return false if AutoContact.family.for_user(@user).where(created_at: 24.hours.ago..).count >= FAMILY_COPIES_PER_DAY
+
+      made = Rails.cache.increment(family_copies_key, 1, expires_in: 2.days)
+      made.nil? || made <= FAMILY_COPIES_PER_DAY
+    end
+
+    def release_family_copy
+      Rails.cache.decrement(family_copies_key, 1, expires_in: 2.days)
+    end
+
+    def family_copies_key
+      @family_copies_key ||= "family-copies:#{@user.id}:#{Date.current.iso8601}"
+    end
+
+    # The number was captured before a family member saved it. nil when no copy
+    # can be made: the call then counts on the capture as usual.
+    def replace_capture(e164)
+      return nil if !understood? || PhoneLookup.in_shared_addressbook?(e164, user: @user)
+
+      match = PhoneLookup.family_match(e164, user: @user)
+      result = share(match, e164) if match
+      result unless result&.action == :skipped
     end
 
     def share(match, e164)
-      return skipped("family_limit") if family_limit_reached?
+      return skipped("family_limit") unless reserve_family_copy
 
       auto = Families::ContactSharer.share!(
         source: match.contact, to: @user, phone: e164,
-        status: @status, ref: @ref, occurred_at: @occurred_at
+        status: @status, ref: @ref, summary: @summary, occurred_at: @occurred_at
       )
-      # nil also means a concurrent event for the same number won the lock.
-      return existing_result(e164) || skipped("no_target_addressbook") if auto.nil?
+      return Result.new(action: :shared, contact: auto.contact, auto_contact: auto) if auto
 
-      Result.new(action: :shared, contact: auto.contact, auto_contact: auto)
+      release_family_copy
+      # A concurrent event for the same number may have won the lock.
+      existing_result(e164) || not_shared(match.contact)
+    end
+
+    def not_shared(source)
+      unavailable = self.class.unavailable_reason(@user)
+      return skipped(unavailable) if unavailable
+
+      # The user has the person under another of their numbers.
+      held = PhoneLookup.own_contacts(source.contact_phone_numbers.pluck(:e164), user: @user)
+      skipped("already_have_contact", contact: PhoneLookup.strictest(held))
     end
 
     def capture(e164)
       book = self.class.target_addressbook(@user)
-      return skipped("no_target_addressbook") if book.nil?
+      return skipped(self.class.unavailable_reason(@user) || "no_target_addressbook") if book.nil?
 
       # Two events for one number must not create two contacts: the holder check
       # is repeated once the book row is locked.
@@ -139,12 +206,11 @@ module Contacts
     end
 
     def create_caller(book, e164)
-      vcard = Vcard::Parser.generate(
-        full_name: AutoContact.unverified_name(@declared_name) || e164,
+      vcard = AutoContact.caller_vcard(
+        phone: e164,
+        name: @declared_name,
         organization: @declared_organization,
-        phones: [ e164 ],
-        note: "Added automatically after a call on #{@occurred_at.to_date.iso8601}. Unverified.",
-        categories: [ Railsdav.caller_group_name ]
+        note: AutoContact.capture_note(@occurred_at.in_time_zone.to_date)
       )
       # Explicit "screen": an addressbook default of "allow" must never let an
       # unverified, auto-captured number ring through.

@@ -36,10 +36,15 @@ class Contact < ApplicationRecord
   before_validation :compute_etag, if: -> { vcard_data.present? && vcard_data_changed? }
   before_validation :extract_uid, if: -> { vcard_data.present? && vcard_data_changed? && !encrypted? }
   before_validation :cache_display_name, if: -> { vcard_data.present? && vcard_data_changed? }
+  before_validation :drop_automatic_policy, if: -> { encrypted? && encrypted_changed? && persisted? }
   before_validation :build_search_projections, if: -> { vcard_data_changed? || encrypted_changed? || kind_changed? || uid_changed? }
+  after_save :release_owned_groups, if: -> { saved_change_to_kind? && kind_before_last_save == "group" }
   after_save :sync_groups_from_vcard, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
   after_save :sync_phone_numbers, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
   after_save :clear_plaintext_index, if: -> { saved_change_to_encrypted? && encrypted? }
+  # Ahead of the dependent: options above, which would cut the link to the
+  # group first. A book that is being deleted removes its groups itself.
+  before_destroy :release_owned_groups, prepend: true, if: -> { kind == "group" && !destroyed_by_association }
 
   def effective_screening_policy
     call_screening_policy.presence || addressbook&.call_screening_policy || "screen"
@@ -71,6 +76,53 @@ class Contact < ApplicationRecord
     read_attribute(:vcard_data)
   end
 
+  # For a change the server makes itself (a renamed group): a card stored
+  # before the size limit existed must not block it by growing a few bytes.
+  def rewrite_vcard!(vcard)
+    @size_limit_waived = true
+    update!(vcard_data: vcard)
+  ensure
+    @size_limit_waived = false
+  end
+
+  # The three methods below rebuild what is derived from the stored card, for
+  # rows written by an older version. They leave the card, its etag and the
+  # sync log alone.
+  def rebuild_cached_columns!
+    cache_display_name
+    build_search_projections
+    columns = changes_to_save.transform_values(&:last)
+    update_columns(columns) if columns.any?
+  end
+
+  def rebuild_phone_numbers!
+    sync_phone_numbers unless encrypted? || bootstrap_vcard?
+  end
+
+  # Adds the memberships the card calls for and removes none: a row that is not
+  # backed by this card may be backed by another one.
+  def add_group_memberships!
+    return if encrypted? || bootstrap_vcard? || parsed_vcard.nil?
+
+    pairs = if kind == "group"
+      group = group_of_card
+      group ? listed_member_ids.map { |member_id| [member_id, group.id] } : []
+    else
+      category_names.map { |name| [id, addressbook.contact_groups.find_or_create_by!(name: name).id] }
+    end
+    rows = pairs.map { |contact_id, group_id| { contact_id: contact_id, contact_group_id: group_id } }
+    ContactGroupMembership.insert_all(rows) if rows.any?
+  end
+
+  # An encrypted row must hold nothing of what the contact said in the clear.
+  def clear_leftover_plaintext!
+    return unless encrypted?
+
+    release_owned_groups
+    contact_phone_numbers.delete_all
+    contact_group_memberships.delete_all
+  end
+
   private
 
   # One parse per stored body, shared by the four callbacks of a save.
@@ -78,9 +130,27 @@ class Contact < ApplicationRecord
     raw = raw_vcard_data
     unless defined?(@parsed_vcard_source) && @parsed_vcard_source == raw
       @parsed_vcard = Vcard::Parser.parse(raw)
+      @phone_entries = nil
       @parsed_vcard_source = raw
     end
     @parsed_vcard
+  end
+
+  # The card's numbers, each with its E.164 form (nil when it is not a valid
+  # number); shared by the search text and the lookup rows.
+  def phone_entries
+    phones = parsed_vcard&.phones || []
+    @phone_entries ||= phones.filter_map do |phone|
+      next if phone[:value].blank?
+
+      number = Phonelib.parse(dialable(phone[:value]), Railsdav.phone_default_country)
+      { raw: phone[:value], phone_type: phone[:type], e164: (number.e164 if number.valid?) }
+    end
+  end
+
+  # vCard 4.0 writes numbers as URIs: "tel:+1-415-555-2671;ext=12" (RFC 3966).
+  def dialable(value)
+    value.match?(/\Atel:/i) ? value.sub(/\Atel:/i, "").sub(/;.*\z/m, "") : value
   end
 
   def build_search_projections
@@ -100,9 +170,10 @@ class Contact < ApplicationRecord
     self.search_content_text = ContactSearchNormalization.normalize([
       parsed.organization, *parsed.emails.map { |email| email[:value] }, *parsed.categories
     ].compact.join(" "))
-    self.search_phone_digits = parsed.phones.map do |phone|
-      ContactSearchNormalization.phone_digits(phone[:value])
-    end.reject(&:empty?).join(" ")
+    # As written and in full, so "+39 333…" and "333…" find each other.
+    self.search_phone_digits = phone_entries.flat_map do |phone|
+      [phone[:raw], phone[:e164]].map { |number| ContactSearchNormalization.phone_digits(number) }
+    end.reject(&:empty?).uniq.join(" ")
   end
 
   def compute_etag
@@ -115,15 +186,26 @@ class Contact < ApplicationRecord
   end
 
   def vcard_data_within_size_limit
-    return if vcard_data.to_s.bytesize <= MAX_VCARD_BYTES
+    size = vcard_data.to_s.bytesize
+    # A card that is over the limit already may stay so, but not grow.
+    return if size <= MAX_VCARD_BYTES || size <= vcard_data_was.to_s.bytesize || @size_limit_waived
     errors.add(:vcard_data, "is too large (maximum is 1 MB)")
   end
 
+  # The "screen" on an auto contact was put there by the server, so it must not
+  # stop the user from encrypting; a "block" or "allow" is the user's own.
+  def drop_automatic_policy
+    self.call_screening_policy = nil if call_screening_policy == "screen" && auto_contact
+  end
+
   # A contact that has just become ciphertext must stop answering phone lookups
-  # and group listings with what it used to say in the clear.
+  # and group listings with what it used to say in the clear. The auto contact
+  # row holds the caller's name and the call summary.
   def clear_plaintext_index
     contact_phone_numbers.delete_all
     contact_group_memberships.delete_all
+    auto_contact&.destroy!
+    association(:auto_contact).reset
   end
 
   def extract_uid
@@ -145,33 +227,17 @@ class Contact < ApplicationRecord
   end
 
   def sync_groups_from_vcard
-    parsed = parsed_vcard
-    return unless parsed
+    return if encrypted? || bootstrap_vcard? || parsed_vcard.nil?
 
     if kind == "group"
-      sync_group_vcard(parsed)
+      sync_group_vcard
     else
-      sync_categories(parsed)
+      sync_categories
     end
   end
 
   def sync_phone_numbers
-    raw_entries = Array(parsed_vcard&.phones)
-
-    default_country = ENV.fetch("PHONE_DEFAULT_COUNTRY", "IT")
-    rows = raw_entries.filter_map do |entry|
-      raw_value = entry.is_a?(Hash) ? entry[:value] : entry.to_s
-      next if raw_value.blank?
-
-      parsed_phone = Phonelib.parse(raw_value, default_country)
-      next unless parsed_phone.valid?
-
-      {
-        e164: parsed_phone.e164,
-        raw: raw_value,
-        phone_type: entry.is_a?(Hash) ? entry[:type] : nil
-      }
-    end.uniq { |row| row[:e164] }
+    rows = phone_entries.select { |entry| entry[:e164] }.uniq { |entry| entry[:e164] }
 
     # Most saves do not touch the numbers; leave the rows (and their ids) alone.
     wanted = rows.map { |row| row.values_at(:e164, :raw, :phone_type) }
@@ -184,25 +250,84 @@ class Contact < ApplicationRecord
     contact_phone_numbers.reset
   end
 
-  def sync_group_vcard(parsed)
-    group_name = group_label(parsed.full_name).presence || "Unnamed Group"
-    group = addressbook.contact_groups.find_or_create_by!(name: group_name)
+  # A person belongs to a group when their CATEGORIES name it or when the
+  # group's own card lists their UID; the two sync methods below each keep what
+  # the other source says.
+  def sync_group_vcard
+    name = card_group_name
+    renamed = owned_groups.where.not(name: name).map { |group| group.rename_or_merge!(name) }
+    group = renamed.last || addressbook.contact_groups.find_or_create_by!(name: name)
     group.update!(group_contact_id: id) unless group.group_contact_id == id
 
-    member_uids = parsed.member_uids || []
-    member_contacts = addressbook.contacts.where(uid: member_uids).where.not(id: id)
-    group.contact_ids = member_contacts.pluck(:id)
+    group.contact_ids = listed_member_ids | group.category_member_ids
   end
 
-  def sync_categories(parsed)
-    names = (parsed.categories || []).map { |name| group_label(name) }.reject(&:blank?).uniq
-    groups = names.map { |name| addressbook.contact_groups.find_or_create_by!(name: name) }
-    self.contact_group_ids = groups.map(&:id)
+  def card_group_name
+    ContactGroup.label(parsed_vcard.full_name).presence || "Unnamed Group"
   end
 
-  # A group name is written back into every member's CATEGORIES line, so a
-  # name from a client's card never carries a line break or control character.
-  def group_label(raw)
-    raw.to_s.gsub(/[\x00-\x1F\x7F]/, " ").squish
+  # The group this card stands for, created if missing; nil when another card
+  # already owns the group of that name.
+  def group_of_card
+    name = card_group_name
+    group = owned_groups.find_by(name: name) || owned_groups.first ||
+            addressbook.contact_groups.find_or_create_by!(name: name)
+    group.update_column(:group_contact_id, id) if group.group_contact_id.nil?
+    group if group.group_contact_id == id
+  end
+
+  def listed_member_ids
+    uids = parsed_vcard.member_uids.flat_map { |uid| [uid, "#{UID_URN}#{uid}"] }
+    addressbook.contacts.unencrypted.where(uid: uids).where.not(id: id).ids
+  end
+
+  def category_names
+    parsed_vcard.categories.map { |name| ContactGroup.label(name) }.reject(&:empty?).uniq
+  end
+
+  # A group card names its members as "urn:uuid:<uid>"; a vCard 4.0 UID may
+  # carry that prefix itself.
+  UID_URN = "urn:uuid:".freeze
+  # The body of a joined group card with its folded lines joined.
+  UNFOLDED_CARD = "replace(replace(replace(contacts.vcard_data, char(13), ''), " \
+                  "char(10) || ' ', ''), char(10) || char(9), '')".freeze
+  private_constant :UID_URN, :UNFOLDED_CARD
+
+  # One query finds both the named groups and the ones whose card mentions this
+  # UID; only the latter have their card read, to tell a MEMBER line from any
+  # other mention.
+  def sync_categories
+    names = category_names
+    member_uid = uid.delete_prefix(UID_URN)
+
+    with_card = addressbook.contact_groups.left_joins(:group_contact)
+    mentioning = with_card.merge(Contact.group_vcards.unencrypted).where("instr(#{UNFOLDED_CARD}, ?) > 0", member_uid)
+    groups = with_card.where(name: names).or(mentioning).preload(:group_contact).select do |group|
+      names.include?(group.name) || Vcard::Parser.member_uids(group.group_contact.vcard_data).include?(member_uid)
+    end
+    (names - groups.map(&:name)).each { |name| groups << addressbook.contact_groups.create!(name: name) }
+
+    # Group cards change memberships without going through this instance.
+    association(:contact_groups).reset
+    self.contact_groups = groups
+  end
+
+  # Not the has_one: a card can own several groups left behind by renames that
+  # used to create a new group each time.
+  def owned_groups
+    ContactGroup.where(group_contact_id: id)
+  end
+
+  # The card is gone (deleted, encrypted or no longer a group card): its group
+  # goes too, unless members still name it in their own CATEGORIES.
+  def release_owned_groups
+    owned_groups.each do |group|
+      remaining = group.category_member_ids
+      next group.destroy! if remaining.empty?
+
+      group.update_column(:group_contact_id, nil)
+      group.contact_ids = remaining
+    end
+    association(:owned_group).reset
   end
 end

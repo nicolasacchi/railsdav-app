@@ -74,8 +74,8 @@ RSpec.describe Contact, type: :model do
       create(:contact, addressbook: addressbook, uid: "ind-1", uri: "ind.vcf")
       group_vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:grp-1\r\nKIND:group\r\nFN:Family\r\nN:Family;;;;\r\nEND:VCARD\r\n"
       create(:contact, addressbook: addressbook, uid: "grp-1", uri: "grp.vcf", vcard_data: group_vcard)
-      expect(addressbook.contacts.individuals.count).to eq(1)
-      expect(addressbook.contacts.group_vcards.count).to eq(1)
+      expect(addressbook.contacts.individuals.pluck(:uid)).to eq(["ind-1"])
+      expect(addressbook.contacts.group_vcards.pluck(:uid)).to eq(["grp-1"])
     end
   end
 
@@ -125,6 +125,185 @@ RSpec.describe Contact, type: :model do
     end
   end
 
+  describe "a group fed by both a group card and CATEGORIES" do
+    def person(uid, categories: nil, note: nil)
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:#{uid}\r\nFN:Person #{uid}\r\n" \
+        "#{"CATEGORIES:#{categories}\r\n" if categories}#{"NOTE:#{note}\r\n" if note}END:VCARD\r\n"
+    end
+
+    def group_card(name, *member_uids, uid: "card-1")
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:#{uid}\r\nKIND:group\r\nFN:#{name}\r\n" \
+        "#{member_uids.map { |member| "MEMBER:urn:uuid:#{member}\r\n" }.join}END:VCARD\r\n"
+    end
+
+    def save_card(uri, vcard)
+      contact = addressbook.contacts.find_or_initialize_by(uri: uri)
+      contact.update!(vcard_data: vcard)
+      contact
+    end
+
+    def groups
+      addressbook.contact_groups.reload.to_h { |group| [group.name, group.contacts.pluck(:uid).sort] }
+    end
+
+    it "links a member uploaded after the card" do
+      save_card("team.vcf", group_card("Team", "ann"))
+      save_card("ann.vcf", person("ann"))
+      save_card("bob.vcf", person("bob"))
+
+      expect(groups).to eq("Team" => ["ann"])
+    end
+
+    it "links by the whole UID, not by any mention of it in the card" do
+      save_card("team.vcf", group_card("Team ann", "ann-2"))
+      save_card("ann.vcf", person("ann"))
+
+      expect(groups).to eq("Team ann" => [])
+    end
+
+    it "links members whose UID is long enough to be folded, or is itself a URN" do
+      long_uid = "#{'x' * 60}@contacts.example.com"
+      card = group_card("Team", long_uid, "ann").sub("@contacts", "@con\r\n tacts")
+      save_card("ann.vcf", person("urn:uuid:ann"))
+      save_card("team.vcf", card)
+      save_card("long.vcf", person(long_uid))
+      save_card("ann.vcf", person("urn:uuid:ann", note: "edited"))
+
+      expect(groups["Team"]).to contain_exactly(long_uid, "urn:uuid:ann")
+    end
+
+    it "keeps a member that only the card lists when that member is saved" do
+      save_card("ann.vcf", person("ann"))
+      save_card("team.vcf", group_card("Team", "ann"))
+      save_card("ann.vcf", person("ann", categories: "Friends"))
+
+      expect(groups).to eq("Team" => ["ann"], "Friends" => ["ann"])
+    end
+
+    it "keeps a member that only CATEGORIES names when the card is saved" do
+      save_card("ann.vcf", person("ann", categories: "Team"))
+      save_card("bob.vcf", person("bob"))
+      save_card("team.vcf", group_card("Team", "bob"))
+
+      expect(groups).to eq("Team" => %w[ann bob])
+    end
+
+    it "ends a membership only when neither side has it, in either order" do
+      save_card("ann.vcf", person("ann", categories: "Team"))
+      save_card("bob.vcf", person("bob", categories: "Team"))
+      save_card("team.vcf", group_card("Team", "ann", "bob"))
+
+      save_card("ann.vcf", person("ann"))
+      expect(groups["Team"]).to eq(%w[ann bob])
+      save_card("team.vcf", group_card("Team"))
+      expect(groups["Team"]).to eq(["bob"])
+      save_card("bob.vcf", person("bob"))
+      expect(groups["Team"]).to eq([])
+    end
+
+    it "renames the one group, for members of both kinds and for good" do
+      save_card("ann.vcf", person("ann", categories: "Team,Friends"))
+      save_card("bob.vcf", person("bob"))
+      save_card("team.vcf", group_card("Team", "bob"))
+      group_id = addressbook.contact_groups.find_by!(name: "Team").id
+      token = addressbook.reload.sync_token
+
+      save_card("team.vcf", group_card("Crew", "bob"))
+
+      expect(groups).to eq("Crew" => %w[ann bob], "Friends" => ["ann"])
+      expect(addressbook.contact_groups.find_by!(name: "Crew").id).to eq(group_id)
+      expect(addressbook.sync_changes.where("sync_token > ?", token).pluck(:uri)).to eq(["ann.vcf"])
+
+      ann = addressbook.contacts.find_by!(uri: "ann.vcf")
+      ann.update!(vcard_data: ann.vcard_data.sub("FN:Person ann", "FN:Ann"))
+      expect(groups).to eq("Crew" => %w[ann bob], "Friends" => ["ann"])
+    end
+
+    it "does not count a rename by the card as an edit of a contact the server added" do
+      ann = save_card("ann.vcf", person("ann", categories: "Team"))
+      auto_contact = AutoContact.create!(contact: ann, kind: "caller", phone: "+393331234567", written_etag: ann.etag)
+      save_card("team.vcf", group_card("Team"))
+      save_card("team.vcf", group_card("Crew"))
+
+      expect(groups).to eq("Crew" => ["ann"])
+      expect(AutoContact.find(auto_contact.id)).not_to be_user_modified
+    end
+
+    it "merges into the group that already has the new name" do
+      save_card("ann.vcf", person("ann", categories: "Team"))
+      save_card("bob.vcf", person("bob"))
+      save_card("eve.vcf", person("eve", categories: "Crew"))
+      card = save_card("team.vcf", group_card("Team", "bob"))
+
+      save_card("team.vcf", group_card("Crew", "bob"))
+
+      expect(groups).to eq("Crew" => %w[ann bob eve])
+      expect(addressbook.contact_groups.find_by!(name: "Crew").group_contact).to eq(card)
+    end
+
+    it "deletes the group with its card" do
+      ann = save_card("ann.vcf", person("ann"))
+      save_card("team.vcf", group_card("Team", "ann")).destroy!
+
+      expect(groups).to be_empty
+      expect(ann.reload).to be_persisted
+    end
+
+    it "keeps the group, without a card, for members that name it themselves" do
+      save_card("ann.vcf", person("ann", categories: "Team"))
+      save_card("bob.vcf", person("bob"))
+      save_card("team.vcf", group_card("Team", "bob")).destroy!
+
+      expect(groups).to eq("Team" => ["ann"])
+      expect(addressbook.contact_groups.find_by!(name: "Team").group_contact).to be_nil
+    end
+
+    it "treats a card that stops being a group card as deleted" do
+      save_card("ann.vcf", person("ann"))
+      save_card("team.vcf", group_card("Team", "ann"))
+      save_card("team.vcf", person("card-1"))
+
+      expect(groups).to be_empty
+    end
+
+    it "leaves encrypted contacts out" do
+      encrypted = addressbook.contacts.create!(uri: "enc.vcf", uid: "enc", encrypted: true, vcard_data: "\x01secret".b)
+      save_card("team.vcf", group_card("Team", "enc"))
+      encrypted.send(:sync_groups_from_vcard)
+
+      expect(groups).to eq("Team" => [])
+    end
+
+    it "can be deleted together with its address book" do
+      save_card("ann.vcf", person("ann", categories: "Team"))
+      save_card("team.vcf", group_card("Team", "ann"))
+
+      expect { Addressbook.find(addressbook.id).destroy! }.to change(ContactGroup, :count).by(-1)
+    end
+
+    it "costs a person without groups a single lookup of the book's groups" do
+      save_card("ann.vcf", person("ann"))
+      queries = []
+      subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+        queries << payload[:sql] if payload[:sql].match?(/FROM "contact_groups"/) && !payload[:sql].match?(/INNER JOIN/)
+      end
+      save_card("ann.vcf", person("ann", note: "edited"))
+
+      expect(queries.size).to eq(1)
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
+
+    it "looks all the named groups up at once and creates only the missing ones" do
+      save_card("ann.vcf", person("ann", categories: "One,Two"))
+      ids = addressbook.contact_groups.pluck(:name, :id).to_h
+      save_card("bob.vcf", person("bob", categories: "One,Two,Three"))
+
+      expect(groups).to eq("One" => %w[ann bob], "Two" => %w[ann bob], "Three" => ["bob"])
+      expect(addressbook.contact_groups.pluck(:name, :id).to_h).to include(ids)
+    end
+  end
+
   describe "saving" do
     let(:card) { "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:save-1\r\nFN:Ann\r\nTEL:+393331234567\r\nCATEGORIES:Friends\r\nEND:VCARD\r\n" }
 
@@ -148,6 +327,20 @@ RSpec.describe Contact, type: :model do
 
       expect(contact).not_to be_valid
       expect(contact.errors[:vcard_data]).to include("is too large (maximum is 1 MB)")
+    end
+  end
+
+  describe "a stored card over the size limit" do
+    let(:contact) do
+      create(:contact).tap do |contact|
+        body = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:big\r\nFN:Big\r\nNOTE:#{"x" * Contact::MAX_VCARD_BYTES}\r\nEND:VCARD\r\n"
+        contact.update_columns(uid: "big", vcard_data: body)
+      end.reload
+    end
+
+    it "may be saved smaller but not larger" do
+      expect(contact.update(vcard_data: contact.vcard_data.sub("FN:Big", "FN:B"))).to be true
+      expect(contact.update(vcard_data: contact.vcard_data.sub("FN:B", "FN:Bigger"))).to be false
     end
   end
 
@@ -186,6 +379,13 @@ RSpec.describe Contact, type: :model do
       new_vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:phone-1\r\nFN:Phone Test\r\nN:Test;Phone;;;\r\nTEL:+393331234567\r\nEND:VCARD\r\n"
       contact.update!(vcard_data: new_vcard)
       expect(contact.contact_phone_numbers.pluck(:e164)).to eq(["+393331234567"])
+    end
+
+    it "indexes numbers in any property group and in URI form" do
+      vcard = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:uri-phone\r\nFN:Uri\r\nhome.TEL:+390591234567\r\n" \
+              "TEL;VALUE=uri:tel:+1-415-555-2671\r\nTEL;VALUE=uri:tel:+39-333-1234567;ext=12\r\nEND:VCARD\r\n"
+      contact = Contact.create!(addressbook: addressbook, uri: "uri-phone.vcf", vcard_data: vcard)
+      expect(contact.contact_phone_numbers.pluck(:e164)).to contain_exactly("+390591234567", "+14155552671", "+393331234567")
     end
 
     it "skips invalid phone numbers" do

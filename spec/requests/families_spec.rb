@@ -227,6 +227,34 @@ RSpec.describe "Families", type: :request do
       expect(family.members).to contain_exactly(owner)
     end
 
+    it "tells the owner of another family to delete it first, since an owner cannot leave" do
+      Family.create_for!(owner: invitee, name: "Bianchi")
+
+      get family_path
+
+      expect(response.body).to include("Delete your current family to accept")
+    end
+
+    it "says so when it is withdrawn while being accepted" do
+      allow_any_instance_of(FamilyMembership).to receive(:accept!).and_wrap_original do |accept|
+        FamilyMembership.where(id: invitation.id).delete_all
+        accept.call
+      end
+
+      post accept_family_membership_path(invitation)
+
+      expect(response).to redirect_to(family_path)
+      expect(flash[:alert]).to eq("This invitation is no longer valid.")
+      expect(flash[:notice].to_s).not_to include("You joined the family")
+      expect(invitee.reload.family).to be_nil
+    end
+
+    it "is a 404 for an id that does not exist" do
+      post accept_family_membership_path(FamilyMembership.maximum(:id) + 1000)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
     it "is gone once declined" do
       delete family_membership_path(invitation)
 
@@ -417,6 +445,31 @@ RSpec.describe "Families", type: :request do
       expect(owner.reload.family).to be_nil
       expect(member.reload.family).to be_nil
       expect(invitee.pending_family_invitations).to be_empty
+    end
+  end
+
+  describe "what the page says about sharing" do
+    before { login_as(owner) }
+
+    it "states the limits of what is copied" do
+      get family_path
+
+      text = doc.at_css(".family-explainer").text.squish
+      expect(text).to include("Only calls that were understood count")
+      expect(text).to include("Contacts you have blocked are never shared")
+      expect(text).to include("at most #{Contacts::CallerCapture::FAMILY_COPIES_PER_DAY} copies in 24 hours")
+    end
+
+    it "warns a user whose only address book is shared, and offers a way out" do
+      get family_path
+      expect(doc.at_css(".auto-unavailable")).to be_nil
+
+      create(:addressbook_share, addressbook: owner.addressbooks.first, user: member)
+      get family_path
+
+      notice = doc.at_css(".auto-unavailable")
+      expect(notice.text.squish).to include("cannot be added")
+      expect(notice.at_css(%(a[href="#{new_addressbook_path}"]))).to be_present
     end
   end
 

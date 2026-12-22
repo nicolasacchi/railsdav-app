@@ -77,7 +77,7 @@ class SpamNumber < ApplicationRecord
 
   def self.normalize_e164(raw)
     return nil if raw.blank?
-    parsed = Phonelib.parse(raw.to_s, ENV.fetch("PHONE_DEFAULT_COUNTRY", "IT"))
+    parsed = Phonelib.parse(raw.to_s, Railsdav.phone_default_country)
     parsed.valid? ? parsed.e164 : nil
   end
 
@@ -91,7 +91,7 @@ class SpamNumber < ApplicationRecord
 
   def phone_is_valid_e164
     return if phone.blank?
-    parsed = Phonelib.parse(phone.to_s, ENV.fetch("PHONE_DEFAULT_COUNTRY", "IT"))
+    parsed = Phonelib.parse(phone.to_s, Railsdav.phone_default_country)
     errors.add(:phone, "is not a valid phone number") unless parsed.valid?
   end
 

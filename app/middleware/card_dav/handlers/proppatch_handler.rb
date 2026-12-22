@@ -27,7 +27,9 @@ module CardDav
           end
         end
 
-        addressbook.update!(updates) if updates.any?
+        if updates.any? && !addressbook.update(updates)
+          return text_response(409, "Conflict: #{addressbook.errors.full_messages.to_sentence}")
+        end
 
         ms = Xml::MultiStatus.new
         href = "/dav/#{context.user.username}/contacts/#{addressbook.uri}/"

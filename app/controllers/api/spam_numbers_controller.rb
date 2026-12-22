@@ -12,11 +12,15 @@ module Api
       scope = SpamNumber.all
       scope = scope.active if truthy?(params[:active_only])
 
-      if params[:since].present? && (since = parse_time(params[:since]))
+      if params[:since].present?
+        since = parse_time(params[:since])
+        # A mistyped timestamp must not quietly turn into "send everything".
+        return render(json: { ok: false, error: "invalid_since" }, status: :bad_request) if since.nil?
         scope = scope.where("last_seen_at >= ?", since)
       end
 
-      scope = scope.recent
+      # id as tie-break: rows seen in the same second must not swap between pages.
+      scope = scope.order(last_seen_at: :desc, id: :desc)
       total = scope.count
 
       records = scope.offset((page - 1) * per_page).limit(per_page)
@@ -47,8 +51,8 @@ module Api
     end
 
     def parse_time(value)
-      Time.zone.parse(value.to_s)
-    rescue ArgumentError, TypeError
+      Time.iso8601(value.to_s)
+    rescue ArgumentError
       nil
     end
 

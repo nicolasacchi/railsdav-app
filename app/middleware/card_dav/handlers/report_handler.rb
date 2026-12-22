@@ -65,7 +65,7 @@ module CardDav
         if parsed[:sync_token].nil? || parsed[:sync_token].strip.empty?
           # Initial sync: return all contacts
           contacts_for_props(addressbook.contacts, parsed[:props]).each do |contact|
-            href = "/dav/#{owner.username}/contacts/#{addressbook.uri}/#{encode_uri_segment(contact.uri)}"
+            href = contact_href(context, addressbook, contact.uri)
             ms.add_response(href: href) do |resp|
               resolve_props(resp, parsed[:props], :contact, contact, context)
             end
@@ -87,7 +87,7 @@ module CardDav
           contacts = contacts_by_uri(addressbook, live_uris, parsed[:props])
 
           latest_changes.each do |uri, change|
-            href = "/dav/#{owner.username}/contacts/#{addressbook.uri}/#{encode_uri_segment(uri)}"
+            href = contact_href(context, addressbook, uri)
 
             if change.change_type == "deleted"
               ms.add_response(href: href, status: "404 Not Found")
@@ -122,7 +122,7 @@ module CardDav
         end
 
         contacts.each do |contact|
-          href = "/dav/#{owner.username}/contacts/#{addressbook.uri}/#{encode_uri_segment(contact.uri)}"
+          href = contact_href(context, addressbook, contact.uri)
           ms.add_response(href: href) do |resp|
             resolve_props(resp, parsed[:props], :contact, contact, context)
           end

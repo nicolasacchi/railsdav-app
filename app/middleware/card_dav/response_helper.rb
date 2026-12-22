@@ -14,8 +14,21 @@ module CardDav
 
     # Inverse of the request path decoding in RequestContext#path_segments, so a
     # multiget href resolves to the same stored uri regardless of escaping.
+    # Path decoding, not form decoding: a literal "+" in a card name stays a "+".
     def decode_uri_segment(segment)
-      CGI.unescape(segment.to_s)
+      Rack::Utils.unescape_path(segment.to_s)
+    end
+
+    # Where a client that asked for this addressbook must look for it and its
+    # cards. Someone who came in through a public link has no access to the
+    # owner's own path, so every href stays under the link.
+    def collection_href(context, addressbook)
+      return "/dav/public/#{context.public_token}/" if context.public_token
+      "/dav/#{addressbook.user.username}/contacts/#{addressbook.uri}/"
+    end
+
+    def contact_href(context, addressbook, uri)
+      "#{collection_href(context, addressbook)}#{encode_uri_segment(uri)}"
     end
 
     def xml_response(status, body)

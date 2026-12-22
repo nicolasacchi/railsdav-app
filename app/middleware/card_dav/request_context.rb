@@ -23,7 +23,8 @@ module CardDav
     def path_segments
       @path_segments ||= begin
         segments = path.sub(%r{^/dav/?}, "").split("/").reject(&:empty?)
-        segments.map { |s| CGI.unescape(s) }
+        # Path decoding, not form decoding: "a+b.vcf" keeps its "+".
+        segments.map { |s| Rack::Utils.unescape_path(s) }
       end
     end
 
@@ -94,6 +95,9 @@ module CardDav
       # Only force UTF-8 for plaintext vCards; leave encrypted binary as-is
       if data.encoding == Encoding::ASCII_8BIT && data.b.start_with?("BEGIN:VCARD".b)
         data.force_encoding("UTF-8")
+        # A card in a legacy encoding would raise on the first regex; store it
+        # with the unreadable bytes replaced rather than answer 500.
+        data = data.scrub("\uFFFD") unless data.valid_encoding?
       end
       data
     end

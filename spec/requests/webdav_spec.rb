@@ -20,7 +20,7 @@ RSpec.describe "WebDAV Foundation", type: :request do
     it "returns 200 with DAV compliance header" do
       dav_options "/dav/alice/contacts/default/", user: user
       expect(response).to have_http_status(200)
-      expect(response.headers["DAV"]).to eq("1, 2, 3, addressbook")
+      expect(response.headers["DAV"]).to eq("1, 3, addressbook")
     end
 
     it "returns Allow header with supported methods" do

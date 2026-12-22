@@ -65,7 +65,8 @@ module CardDav
           return precondition_failed
         end
 
-        if context.if_match && !context.if_match.include?(contact.etag)
+        # "If-Match: *" means "only if it exists" — and it does.
+        if context.if_match && context.if_match != ["*"] && !context.if_match.include?(contact.etag)
           return precondition_failed
         end
 

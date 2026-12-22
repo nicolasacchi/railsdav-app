@@ -15,8 +15,10 @@ module Contacts
     ].freeze
 
     def self.to_vcf(contacts)
+      # Joined as bytes: an encrypted card is binary, and joining it with UTF-8
+      # text raises as soon as a name has an accent.
       contacts.select { |c| (c.kind == "individual" || c.encrypted?) && !c.bootstrap_vcard? }
-              .map(&:vcard_data).join("\r\n")
+              .map { |c| c.vcard_data.b }.join("\r\n".b)
     end
 
     # Characters that spreadsheet apps (Excel, Sheets, LibreOffice) treat as the

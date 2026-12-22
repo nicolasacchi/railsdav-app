@@ -1,6 +1,16 @@
 require "rails_helper"
 
 RSpec.describe AddressbookShare, type: :model do
+  it "gives a re-sent invitation a full week again" do
+    share = create(:addressbook_share, :pending_new_user, addressbook: create(:addressbook))
+    share.update_columns(invitation_expires_at: 1.hour.ago)
+    expect(share).to be_invitation_expired
+
+    share.regenerate_invitation_token!
+
+    expect(share).not_to be_invitation_expired
+    expect(share.invitation_expires_at).to be_within(1.minute).of(7.days.from_now)
+  end
   describe "validations" do
     it "requires a valid permission" do
       share = build(:addressbook_share, permission: "invalid")

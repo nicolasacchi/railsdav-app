@@ -1,5 +1,88 @@
 require "rails_helper"
 
+RSpec.describe "CardDAV robustness", type: :request do
+  let!(:user) { create(:user, username: "robust", password: "password123") }
+  let(:base) { "/dav/robust/contacts/default" }
+
+  def multiget(*names)
+    body = <<~XML
+      <?xml version="1.0" encoding="utf-8"?>
+      <card:addressbook-multiget xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">
+        <d:prop><d:getetag/><card:address-data/></d:prop>
+        #{names.map { |name| "<d:href>#{base}/#{name}</d:href>" }.join}
+      </card:addressbook-multiget>
+    XML
+    dav_report "#{base}/", body: body, user: user
+  end
+
+  it "keeps a sync answer parseable when one card holds a control character" do
+    dav_put "#{base}/good.vcf", body: simple_vcard(uid: "good", fn: "Good Card"), user: user
+    bad = user.addressbooks.first.contacts.create!(uri: "bad.vcf", vcard_data: simple_vcard(uid: "bad", fn: "Bad Card"))
+    bad.update_columns(vcard_data: bad.vcard_data.sub("Bad Card", "Bad\u000BCard\u0001"))
+
+    multiget("good.vcf", "bad.vcf")
+
+    doc = Nokogiri::XML(response.body) { |config| config.strict }
+    data = doc.xpath("//card:address-data", "card" => "urn:ietf:params:xml:ns:carddav").map(&:text)
+    expect(data.size).to eq(2)
+    expect(data.join).to include("Good Card", "BadCard")
+  end
+
+  it "accepts If-Match: * as \"only if it exists\" on a card that does" do
+    dav_put "#{base}/star.vcf", body: simple_vcard(uid: "star", fn: "Before"), user: user
+
+    dav_put "#{base}/star.vcf", body: simple_vcard(uid: "star", fn: "After"), user: user, if_match: "*"
+
+    expect(response).to have_http_status(204)
+    expect(user.addressbooks.first.contacts.find_by!(uri: "star.vcf").cached_display_name).to eq("After")
+  end
+
+  it "keeps a plus sign in a card name" do
+    dav_put "#{base}/a+b.vcf", body: simple_vcard(uid: "plus", fn: "Plus"), user: user
+
+    expect(user.addressbooks.first.contacts.pluck(:uri)).to eq([ "a+b.vcf" ])
+    dav_get "#{base}/a+b.vcf", user: user
+    expect(response).to have_http_status(200)
+  end
+
+  it "stores a card sent in a legacy encoding instead of answering 500" do
+    latin1 = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:latin\r\nFN:Jos\xE9\r\nEND:VCARD\r\n".b
+
+    dav_put "#{base}/latin.vcf", body: latin1, user: user
+
+    expect(response).to have_http_status(201)
+  end
+
+  it "refuses a collection name an address book cannot have, without a server error" do
+    dav_mkcol "/dav/robust/contacts/not%20allowed!/", user: user
+
+    expect(response).to have_http_status(403)
+    expect(user.addressbooks.count).to eq(1)
+  end
+
+  it "accepts a sync token with whitespace around it" do
+    book = user.addressbooks.first
+    dav_put "#{base}/first.vcf", body: simple_vcard(uid: "first", fn: "First"), user: user
+    token = book.reload.sync_token_url
+    dav_put "#{base}/second.vcf", body: simple_vcard(uid: "second", fn: "Second"), user: user
+
+    body = <<~XML
+      <?xml version="1.0" encoding="utf-8"?>
+      <d:sync-collection xmlns:d="DAV:">
+        <d:sync-token>
+          #{token}
+        </d:sync-token>
+        <d:sync-level>1</d:sync-level>
+        <d:prop><d:getetag/></d:prop>
+      </d:sync-collection>
+    XML
+    dav_report "#{base}/", body: body, user: user
+
+    expect(response).to have_http_status(207)
+    expect(extract_hrefs(parse_multistatus(response.body)).grep(/\.vcf\z/)).to eq([ "#{base}/second.vcf" ])
+  end
+end
+
 RSpec.describe "CardDAV Edge Cases", type: :request do
   let!(:user) { create(:user, username: "alice", password: "password123") }
   let(:ab) { user.addressbooks.first }

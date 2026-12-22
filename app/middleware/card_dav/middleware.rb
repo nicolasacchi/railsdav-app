@@ -50,7 +50,7 @@ module CardDav
         context.resource_type = :addressbook
       elsif segments.length == 2
         # /dav/public/{token}/{card}.vcf → contact
-        context.path_segments = [ owner.username, "contacts", addressbook.uri, segments[1] ]
+        context.path_segments = [ owner.username, "contacts", addressbook.uri, Rack::Utils.unescape_path(segments[1]) ]
         context.resource_type = :contact
       else
         return [404, { "Content-Type" => "text/plain", "Content-Length" => "9" }, ["Not Found"]]

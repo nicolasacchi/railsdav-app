@@ -35,8 +35,9 @@ module CardDav
           { type: :multiget, props: props, hrefs: hrefs }
         when :sync_collection
           token_el = doc.at_xpath("//d:sync-token", ns)
-          sync_token = token_el&.text
-          sync_token = nil if sync_token&.strip&.empty?
+          # Pretty-printed requests carry the token with whitespace around it.
+          sync_token = token_el&.text&.strip
+          sync_token = nil if sync_token&.empty?
           { type: :sync_collection, props: props, sync_token: sync_token }
         when :query
           filter = parse_addressbook_filter(doc, ns)

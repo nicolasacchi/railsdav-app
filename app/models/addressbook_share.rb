@@ -55,7 +55,8 @@ class AddressbookShare < ApplicationRecord
   end
 
   def regenerate_invitation_token!
-    update!(invitation_token: SecureRandom.urlsafe_base64(24))
+    # A link that is sent again is valid for a full week again.
+    update!(invitation_token: SecureRandom.urlsafe_base64(24), invitation_expires_at: 7.days.from_now)
   end
 
   private

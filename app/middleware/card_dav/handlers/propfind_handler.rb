@@ -110,9 +110,8 @@ module CardDav
           end
         when :addressbook
           addressbook = resource
-          owner = addressbook.user
           contacts_for_props(addressbook.contacts, props).each do |contact|
-            href = "/dav/#{owner.username}/contacts/#{addressbook.uri}/#{encode_uri_segment(contact.uri)}"
+            href = contact_href(context, addressbook, contact.uri)
             ms.add_response(href: href) do |resp|
               resolve_props(resp, props, :contact, contact, context)
             end
@@ -152,11 +151,9 @@ module CardDav
         when :home_set
           "/dav/#{context.username_from_path}/contacts/"
         when :addressbook
-          owner = resource.user
-          "/dav/#{owner.username}/contacts/#{resource.uri}/"
+          collection_href(context, resource)
         when :contact
-          owner = resource.addressbook.user
-          "/dav/#{owner.username}/contacts/#{resource.addressbook.uri}/#{encode_uri_segment(resource.uri)}"
+          contact_href(context, resource.addressbook, resource.uri)
         end
       end
     end

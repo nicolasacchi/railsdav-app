@@ -90,7 +90,9 @@ class AddressbooksController < ApplicationController
     ).call
 
     notice = "Imported #{result.imported} new, updated #{result.updated} existing."
-    notice += " #{result.failed} failed." if result.failed > 0
+    if result.failed > 0
+      notice += " #{result.failed} failed: #{result.errors.uniq.first(3).join('; ')}"
+    end
     redirect_to addressbook_path(@addressbook.uri), notice: notice
   rescue Contacts::Importer::UnsupportedFormat
     redirect_to addressbook_path(@addressbook.uri), alert: "Unsupported file format. Please use .vcf, .csv, or .json."

@@ -27,10 +27,29 @@ module CardDav
         when "addressbook-description"
           resource_type == :addressbook ? { found: true, value: resource.description || "" } : { found: false }
         when "address-data"
-          resource_type == :contact ? { found: true, value: resource.vcard_data } : { found: false }
+          resource_type == :contact ? address_data(resource) : { found: false }
         else
           { found: false }
         end
+      end
+
+      private
+
+      # Everything XML 1.0 cannot carry: most control characters, lone
+      # surrogates, U+FFFE/U+FFFF.
+      XML_INVALID = /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/
+
+      # One card with a stray control character would make the whole multistatus
+      # unparseable, failing the sync for every card in it. A binary (encrypted)
+      # body cannot be embedded in XML at all: it is reported as not found, and
+      # the client fetches that card with GET.
+      def address_data(contact)
+        text = contact.vcard_data.to_s.dup.force_encoding(Encoding::UTF_8)
+        unless text.valid_encoding?
+          return { found: false } if contact.encrypted?
+          text = text.scrub("")
+        end
+        { found: true, value: text.gsub(XML_INVALID, "") }
       end
     end
   end

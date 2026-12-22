@@ -36,12 +36,14 @@ module CardDav
         end
 
         source = Array(context.authenticated_addressbooks).first
-        context.user.addressbooks.create!(
+        book = context.user.addressbooks.new(
           uri: uri,
           displayname: displayname,
           description: description,
           dav_password_digest: source&.dav_password_digest
         )
+        # E.g. a collection name with characters an addressbook uri cannot have.
+        return text_response(403, "Forbidden: #{book.errors.full_messages.to_sentence}") unless book.save
 
         empty_response(201)
       end

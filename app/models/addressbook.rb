@@ -54,9 +54,13 @@ class Addressbook < ApplicationRecord
     end
   end
 
+  # One transaction: a client that reads the new token between the bump and
+  # the row would ask for "changes after N" and never be told about this one.
   def record_sync_change!(uri:, change_type:)
-    increment_sync!
-    sync_changes.create!(uri: uri, sync_token: sync_token, change_type: change_type)
+    transaction do
+      increment_sync!
+      sync_changes.create!(uri: uri, sync_token: sync_token, change_type: change_type)
+    end
   end
 
   def update_encryption_status!
@@ -71,8 +75,8 @@ class Addressbook < ApplicationRecord
   end
 
   def sync_token_url
-    host = Railsdav.site_url || "localhost"
-    "http://#{host}/ns/sync/#{sync_token}"
+    # Opaque to clients; only the trailing number is read back.
+    "#{(Railsdav.site_url || 'http://localhost').chomp('/')}/ns/sync/#{sync_token}"
   end
 
   def self.parse_sync_token(token_url)

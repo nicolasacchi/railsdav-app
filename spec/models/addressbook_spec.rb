@@ -80,7 +80,7 @@ RSpec.describe Addressbook, type: :model do
       user = create(:user)
       ab = user.addressbooks.first
       host = Railsdav.site_url
-      expect(ab.sync_token_url).to eq("http://#{host}/ns/sync/0")
+      expect(ab.sync_token_url).to eq("#{host}/ns/sync/0")
     end
   end
 

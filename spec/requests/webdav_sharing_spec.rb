@@ -138,6 +138,19 @@ RSpec.describe "WebDAV Sharing", type: :request do
       expect(response.body).to include("Shared Contact")
     end
 
+    it "lists the cards under the link itself, so an anonymous client can fetch every one it is told about" do
+      dav_propfind "/dav/public/#{public_share.token}/", body: propfind_xml("getetag"), depth: 1
+      hrefs = extract_hrefs(parse_multistatus(response.body))
+
+      expect(hrefs).to include("/dav/public/#{public_share.token}/", "/dav/public/#{public_share.token}/shared-contact.vcf")
+      expect(hrefs.grep(%r{\A/dav/alice/})).to be_empty
+
+      hrefs.grep(/\.vcf\z/).each do |href|
+        dav_get href
+        expect(response).to have_http_status(200), href
+      end
+    end
+
     it "blocks PUT on public endpoint" do
       vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:new\r\nFN:New\r\nEND:VCARD\r\n"
       dav_put "/dav/public/#{public_share.token}/new.vcf", body: vcard

@@ -40,6 +40,10 @@ module Contacts
 
       @content = file.respond_to?(:read) ? file.read : file.to_s
       @content = @content.force_encoding("UTF-8")
+      # Exports from older phones and Outlook are often Windows-1252.
+      unless @content.valid_encoding?
+        @content = @content.encode("UTF-8", "Windows-1252", invalid: :replace, undef: :replace)
+      end
       @filename = filename
     end
 
@@ -107,9 +111,12 @@ module Contacts
       cards.map { |card| ensure_uid(card) }
     end
 
+    # A card without a UID gets one derived from its content, so importing the
+    # same file twice updates the contacts instead of duplicating every one.
     def ensure_uid(vcard_data)
       return vcard_data if vcard_data.match?(/^UID(?:;[^:]*)?:/mi)
-      vcard_data.sub(/^(END:VCARD)/mi, "UID:#{SecureRandom.uuid}\n\\1")
+      uid = Digest::UUID.uuid_v5(Digest::UUID::OID_NAMESPACE, vcard_data.gsub(/\r\n?/, "\n").strip)
+      vcard_data.sub(/^(END:VCARD)/mi, "UID:#{uid}\r\n\\1")
     end
 
     def parse_csv
@@ -121,7 +128,7 @@ module Contacts
       table.filter_map do |row|
         data = {}
         headers.each_with_index do |header, i|
-          data[header] = row[i]&.strip if header
+          data[header] = csv_cell(row[i]) if header
         end
 
         full_name = data["full_name"]
@@ -182,6 +189,7 @@ module Contacts
       raise ParseError, "JSON file has no contacts" if data.empty?
 
       data.filter_map do |obj|
+        next unless obj.is_a?(Hash)
         obj = obj.transform_keys(&:to_s)
         full_name = obj["full_name"]
         first_name = obj["first_name"]
@@ -220,6 +228,15 @@ module Contacts
       end
     rescue JSON::ParserError => e
       raise ParseError, "Invalid JSON: #{e.message}"
+    end
+
+    # The exporter puts an apostrophe in front of cells a spreadsheet would run
+    # as a formula — which is every "+39…" number. Take it off again, or a
+    # re-imported export writes TEL:'+39… to every phone.
+    def csv_cell(value)
+      cell = value&.strip
+      return cell unless cell&.start_with?("'") && Exporter::CSV_FORMULA_PREFIXES.include?(cell[1])
+      cell[1..]
     end
 
     def normalize_headers(headers)

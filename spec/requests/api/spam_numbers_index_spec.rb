@@ -40,6 +40,15 @@ RSpec.describe "Api::SpamNumbers index", type: :request do
       expect(phones).not_to include("+393330000002")
     end
 
+    it "refuses a malformed since instead of answering with the whole list" do
+      create(:spam_number, phone: "+393330000009")
+
+      get "/api/spam_numbers", params: { since: "last tuesday" }, headers: auth_header
+
+      expect(response).to have_http_status(:bad_request)
+      expect(JSON.parse(response.body)).to eq("ok" => false, "error" => "invalid_since")
+    end
+
     it "supports incremental pulls via ?since=" do
       old = create(:spam_number, phone: "+393330000004", last_seen_at: 10.days.ago, first_reported_at: 10.days.ago)
       fresh = create(:spam_number, phone: "+393330000005", last_seen_at: 1.hour.ago)

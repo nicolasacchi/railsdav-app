@@ -47,6 +47,51 @@ RSpec.describe Contacts::Importer do
     end
   end
 
+  describe "files as people actually have them" do
+    def import(content, filename = "contacts.vcf")
+      described_class.new(addressbook: addressbook, file: make_file(content, filename), filename: filename).call
+    end
+
+    it "updates instead of duplicating when a file without UIDs is imported twice" do
+      file = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:No Uid One\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:No Uid Two\r\nEND:VCARD\r\n"
+
+      first = import(file)
+      second = import(file)
+
+      expect(first.imported).to eq(2)
+      expect(second.imported).to eq(0)
+      expect(second.updated).to eq(2)
+      expect(addressbook.contacts.count).to eq(2)
+    end
+
+    it "reads a Windows-1252 export instead of failing" do
+      latin1 = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:latin-1\r\nFN:Jos\xE9 Mu\xF1oz\r\nEND:VCARD\r\n".b
+
+      result = import(latin1)
+
+      expect(result.imported).to eq(1)
+      expect(addressbook.contacts.first.cached_display_name).to eq("José Muñoz")
+    end
+
+    it "does not carry the exporter's formula guard back into phone numbers" do
+      contact = create(:contact, addressbook: addressbook,
+                                 vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:csv-rt\r\nFN:Round Trip\r\nTEL:+393331234567\r\nEND:VCARD\r\n")
+      csv = Contacts::Exporter.to_csv([ contact ])
+      contact.destroy!
+
+      import(csv, "contacts.csv")
+
+      phones = Vcard::Parser.parse(addressbook.contacts.first.vcard_data).phones.map { |phone| phone[:value] }
+      expect(phones).to eq([ "+393331234567" ])
+    end
+
+    it "skips JSON entries that are not contacts" do
+      result = import([ "just a string", { "full_name" => "Real One" } ].to_json, "contacts.json")
+
+      expect(result.imported).to eq(1)
+    end
+  end
+
   describe "limits" do
     def vcf_with(count)
       Array.new(count) { |i| "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:bulk-#{i}\r\nFN:Bulk #{i}\r\nEND:VCARD\r\n" }.join

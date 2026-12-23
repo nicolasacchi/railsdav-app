@@ -61,18 +61,18 @@ RSpec.describe SpamNumber, type: :model do
     it "creates a new row on first report" do
       expect {
         SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report",
-                                  submitted_by_username: "nicola")
+                                  submitted_by_username: "reporter")
       }.to change(SpamNumber, :count).by(1)
 
       sn = SpamNumber.find_by!(phone: "+393331234567")
       expect(sn.report_count).to eq(1)
       expect(sn.source).to eq("ntfy_report")
-      expect(sn.submitted_by_username).to eq("nicola")
+      expect(sn.submitted_by_username).to eq("reporter")
     end
 
     it "is idempotent: bumps report_count and last_seen_at on re-report" do
       first  = SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report",
-                                         submitted_by_username: "nicola")
+                                         submitted_by_username: "reporter")
       original_first_reported_at = first.first_reported_at
       original_username          = first.submitted_by_username
       sleep 0.01
@@ -87,8 +87,8 @@ RSpec.describe SpamNumber, type: :model do
     end
 
     it "does not count the first reporter saying it again as a second report" do
-      SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report", submitted_by_username: "nicola")
-      sn = SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report", submitted_by_username: "nicola")
+      SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report", submitted_by_username: "reporter")
+      sn = SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report", submitted_by_username: "reporter")
 
       expect(sn.report_count).to eq(1)
       expect(sn.last_seen_at).to be >= sn.first_reported_at

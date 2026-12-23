@@ -37,7 +37,7 @@ RSpec.describe "Api::SpamReports", type: :request do
     it "creates a SpamNumber on first report and returns 200" do
       expect {
         post "/api/spam_reports",
-             params: { phone: phone, source: "ntfy_report", submitted_by_username: "nicola" },
+             params: { phone: phone, source: "ntfy_report", submitted_by_username: "reporter" },
              headers: auth_header
       }.to change(SpamNumber, :count).by(1)
 
@@ -46,7 +46,7 @@ RSpec.describe "Api::SpamReports", type: :request do
 
       sn = SpamNumber.find_by!(phone: phone)
       expect(sn.source).to eq("ntfy_report")
-      expect(sn.submitted_by_username).to eq("nicola")
+      expect(sn.submitted_by_username).to eq("reporter")
       expect(sn.report_count).to eq(1)
     end
 

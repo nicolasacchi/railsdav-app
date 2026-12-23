@@ -172,7 +172,7 @@ RSpec.describe "Api::ContactLookups", type: :request do
     context "spam_numbers integration" do
       it "returns spam_global: true and spam_metadata when number is in spam_numbers (match: false branch)" do
         SpamNumber.upsert_report!(phone: "+393331234567", source: "ntfy_report",
-                                  submitted_by_username: "nicola")
+                                  submitted_by_username: "reporter")
 
         get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
         expect(response).to have_http_status(:ok)

@@ -31,8 +31,10 @@ Rails.application.configure do
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr
 
-  # Raises error for missing translations.
-  # config.i18n.raise_on_missing_translations = true
+  # A missing translation raises, and an Italian text that is missing is not
+  # hidden behind the English one.
+  config.i18n.raise_on_missing_translations = true
+  config.i18n.fallbacks = false
 
   # Annotate rendered view with file names.
   # config.action_view.annotate_rendered_view_with_filenames = true

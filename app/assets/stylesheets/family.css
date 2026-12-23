@@ -26,6 +26,10 @@
 }
 .family-explainer li { margin-bottom: 0.35rem; }
 
+.family-details { margin-bottom: 0.75rem; }
+.family-details summary { cursor: pointer; font-weight: 600; font-size: 0.95rem; }
+.family-details[open] summary { margin-bottom: 0.75rem; }
+
 .family-row { flex-wrap: wrap; }
 .family-row .share-username { min-width: 0; overflow-wrap: anywhere; }
 .family-row-actions {

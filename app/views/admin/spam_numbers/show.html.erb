@@ -7,28 +7,28 @@
   </div>
 
   <div class="card">
-    <h2>Spam number details</h2>
+    <h2><%= t(".details") %></h2>
     <dl class="detail-list">
-      <dt>Phone</dt>
+      <dt><%= t(".phone") %></dt>
       <dd><%= @spam_number.phone %></dd>
-      <dt>Source</dt>
+      <dt><%= t(".source") %></dt>
       <dd><%= @spam_number.source %></dd>
-      <dt>Report count</dt>
+      <dt><%= t(".report_count") %></dt>
       <dd><%= @spam_number.report_count %></dd>
-      <dt>First reported</dt>
+      <dt><%= t(".first_reported") %></dt>
       <dd><%= admin_time(@spam_number.first_reported_at) %></dd>
-      <dt>Last seen</dt>
+      <dt><%= t(".last_seen") %></dt>
       <dd><%= admin_time(@spam_number.last_seen_at) %></dd>
-      <dt>Submitted by</dt>
+      <dt><%= t(".submitted_by") %></dt>
       <dd><%= @spam_number.submitted_by_username || "-" %></dd>
-      <dt>Notes</dt>
+      <dt><%= t(".notes") %></dt>
       <dd><%= @spam_number.notes.presence || "-" %></dd>
     </dl>
   </div>
 
   <div class="admin-actions" style="margin-top: 1.5rem;">
-    <%= link_to "Edit notes", edit_admin_spam_number_path(@spam_number), class: "btn" %>
-    <%= button_to "Remove from Spam DB", admin_spam_number_path(@spam_number), method: :delete, class: "btn btn-danger", form: { data: { turbo_confirm: "Remove #{@spam_number.phone} from the spam database? Future calls from this number will go through normal screening." } } %>
-    <%= link_to "Back to Spam DB", admin_spam_numbers_path, class: "btn" %>
+    <%= link_to t(".edit"), edit_admin_spam_number_path(@spam_number), class: "btn" %>
+    <%= button_to t(".remove"), admin_spam_number_path(@spam_number), method: :delete, class: "btn btn-danger", form: { data: { turbo_confirm: t(".remove_confirm", phone: @spam_number.phone) } } %>
+    <%= link_to t(".back"), admin_spam_numbers_path, class: "btn" %>
   </div>
 </div>

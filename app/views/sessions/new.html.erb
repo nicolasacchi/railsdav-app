@@ -1,24 +1,24 @@
-<% content_for :title, "Log in" %>
+<% content_for :title, t(".title") %>
 <div class="auth-form">
-  <h1>Log in</h1>
-  <p class="auth-subtitle">Welcome back.</p>
+  <h1><%= t(".title") %></h1>
+  <p class="auth-subtitle"><%= t(".subtitle") %></p>
 
   <%= form_with url: login_path, method: :post, local: true, class: "form" do |f| %>
     <div class="form-group">
-      <%= f.label :email %>
-      <%= f.email_field :email, value: params[:email], autofocus: true, autocomplete: "email", placeholder: "you@example.com" %>
+      <%= f.label :email, t(".email") %>
+      <%= f.email_field :email, value: params[:email], autofocus: true, autocomplete: "email", placeholder: t(".email_placeholder") %>
     </div>
     <div class="form-group">
-      <%= f.label :password %>
-      <%= f.password_field :password, autocomplete: "current-password", placeholder: "Your password" %>
+      <%= f.label :password, t(".password") %>
+      <%= f.password_field :password, autocomplete: "current-password", placeholder: t(".password_placeholder") %>
     </div>
     <p style="text-align: right; margin-top: -0.5rem; margin-bottom: 0.5rem;">
-      <%= link_to "Forgot password?", forgot_password_path, style: "font-size: 0.85rem;" %>
+      <%= link_to t(".forgot_password"), forgot_password_path, style: "font-size: 0.85rem;" %>
     </p>
-    <%= f.submit "Log in", class: "btn btn-primary btn-block" %>
+    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
   <% end %>
 
   <% if Railsdav.allow_registration? %>
-    <p class="auth-footer">Don't have an account? <%= link_to "Sign up", register_path %></p>
+    <p class="auth-footer"><%= t(".no_account") %> <%= link_to t(".sign_up"), register_path %></p>
   <% end %>
 </div>

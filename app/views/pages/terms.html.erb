@@ -1,74 +1,69 @@
-<% content_for :title, "Terms of Service" %>
+<% content_for :title, t(".title") %>
 <section class="page-hero">
   <div class="container">
-    <h1>Terms of Service</h1>
+    <h1><%= t(".title") %></h1>
   </div>
 </section>
 
 <div class="legal-content">
-  <p class="last-updated">Last updated: 8 September 2026</p>
+  <p class="last-updated"><%= t(".last_updated") %></p>
 
-  <p>By accessing or using <%= Railsdav.site_name %> (<%= Railsdav.site_url %>), you agree to these Terms of Service. If you do not agree, do not use the service.</p>
+  <p><%= t(".intro", site: Railsdav.site_name, url: Railsdav.site_url) %></p>
 
-  <h2>1. Service Description</h2>
-  <p><%= Railsdav.site_name %> is a CardDAV-based contact synchronization service. We provide a server that stores your contact data (vCards) and synchronizes it with compatible clients such as DAVx5, Apple Contacts, and Thunderbird.</p>
+  <h2><%= t(".service.heading") %></h2>
+  <p><%= t(".service.text", site: Railsdav.site_name) %></p>
 
-  <h2>2. Accounts</h2>
+  <h2><%= t(".accounts.heading") %></h2>
   <ul>
-    <li>You must provide a valid email address and a password to create an account.</li>
-    <li>You are responsible for keeping your credentials secure.</li>
-    <li>You are responsible for all activity under your account.</li>
-    <li>You must be at least 16 years old to use this service.</li>
+    <% t(".accounts.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>3. Self-Hosted Service</h2>
+  <h2><%= t(".self_hosted.heading") %></h2>
   <ul>
-    <li>This software is provided as a self-hosted, open-source application. There is no paid subscription and no payment processor.</li>
-    <li>You run and operate your own instance. There is no Subscription page, no billing cycle, and no fees charged by the project.</li>
-    <li>CardDAV sync is available on the instance you host; access is not gated on a paid plan.</li>
+    <% t(".self_hosted.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>4. Acceptable Use</h2>
-  <p>You agree not to:</p>
+  <h2><%= t(".acceptable_use.heading") %></h2>
+  <p><%= t(".acceptable_use.intro") %></p>
   <ul>
-    <li>Use the service for any unlawful purpose.</li>
-    <li>Attempt to gain unauthorized access to other accounts or systems.</li>
-    <li>Abuse, overload, or interfere with the service or its infrastructure.</li>
-    <li>Use automated tools to scrape or extract data from the service.</li>
-    <li>Store content that violates applicable laws.</li>
+    <% t(".acceptable_use.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>5. Your Data</h2>
+  <h2><%= t(".your_data.heading") %></h2>
   <ul>
-    <li>You retain ownership of all contact data you store on the service.</li>
-    <li>You can export your data at any time in vCard, CSV, or JSON format.</li>
-    <li>You can delete your contacts and address books at any time.</li>
+    <% t(".your_data.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>6. Disclaimer of Warranties</h2>
-  <p><strong>The service is provided "as is" and "as available" without warranties of any kind, whether express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, or non-infringement.</strong></p>
-  <p>We do not warrant that the service will be uninterrupted, error-free, or secure. We do not warrant that any data stored on the service will be preserved, accurate, or available at any time.</p>
+  <h2><%= t(".warranties.heading") %></h2>
+  <p><strong><%= t(".warranties.disclaimer") %></strong></p>
+  <p><%= t(".warranties.text") %></p>
 
-  <h2>7. Limitation of Liability</h2>
-  <p><strong>To the maximum extent permitted by applicable law, in no event shall the operator of this service be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of data, profits, or revenue, whether incurred directly or indirectly, arising from:</strong></p>
+  <h2><%= t(".liability.heading") %></h2>
+  <p><strong><%= t(".liability.intro") %></strong></p>
   <ul>
-    <li>Your use of, or inability to use, the service.</li>
-    <li>Any loss or corruption of data.</li>
-    <li>Any interruption or cessation of the service.</li>
-    <li>Any unauthorized access to your account or data.</li>
-    <li>Any other matter relating to the service.</li>
+    <% t(".liability.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
-  <p><strong>Because the software is provided free of charge for self-hosting, our total aggregate liability for any claims arising from or related to the service is limited to the greatest extent permitted by applicable law.</strong></p>
+  <p><strong><%= t(".liability.cap") %></strong></p>
 
-  <h2>8. Modifications</h2>
-  <p>We reserve the right to modify or discontinue the service at any time, with or without notice. We may also update these Terms at any time. Continued use of the service after changes constitutes acceptance of the new Terms.</p>
+  <h2><%= t(".modifications.heading") %></h2>
+  <p><%= t(".modifications.text") %></p>
 
-  <h2>9. Termination</h2>
-  <p>We may suspend or terminate your account at any time, for any reason, including violation of these Terms. Upon termination, your right to use the service ceases immediately.</p>
+  <h2><%= t(".termination.heading") %></h2>
+  <p><%= t(".termination.text") %></p>
 
-  <h2>10. Governing Law</h2>
-  <p>These Terms are governed by the laws of Italy. Any disputes shall be resolved in the courts of Italy.</p>
+  <h2><%= t(".law.heading") %></h2>
+  <p><%= t(".law.text") %></p>
 
-  <h2>11. Contact</h2>
-  <p>For questions about these Terms, contact us at <strong><%= Railsdav.contact_email %></strong>.</p>
+  <h2><%= t(".contact.heading") %></h2>
+  <p><%= t(".contact.text_html", email: Railsdav.contact_email) %></p>
 </div>

@@ -1,7 +1,7 @@
-<%= @owner.username %> invited you to join their family on <%= Railsdav.site_name %>.
+<%= t(".intro", owner: @owner.username, site: Railsdav.site_name) %>
 
-Family members automatically receive a copy of each other's contacts when one of those contacts calls them. Nothing is shared unless you accept.
+<%= t(".explanation") %>
 
-Review the invitation: <%= @family_url %>
+<%= t(".review") %> <%= @family_url %>
 
-If you weren't expecting this, you can ignore this email or decline the invitation on your Family page.
+<%= t(".unexpected") %>

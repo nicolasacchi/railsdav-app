@@ -1,7 +1,7 @@
-<%= @owner.username %> invited you to <%= Railsdav.site_name %> and shared the address book "<%= @addressbook.displayname %>" with you.
+<%= t(".intro", owner: @owner.username, site: Railsdav.site_name, addressbook: @addressbook.displayname) %>
 
-Accept the invitation: <%= @accept_url %>
+<%= t(".accept_link") %> <%= @accept_url %>
 
-If you don't have an account yet, you will be asked to create one.
+<%= t(".no_account") %>
 
-This invitation expires in 7 days. If you weren't expecting this, you can ignore this email.
+<%= t(".expiry") %>

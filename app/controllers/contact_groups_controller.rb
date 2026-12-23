@@ -1,20 +1,24 @@
 class ContactGroupsController < ApplicationController
   before_action :set_addressbook
   before_action :set_group, only: [:update, :destroy]
-  before_action :refuse_managed_group, only: [:update, :destroy]
+  before_action :refuse_managed_group, only: [:update, :destroy], unless: :call_choice?
 
   def create
     @addressbook.contact_groups.create!(name: params[:name])
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: "Group created."
+    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: t(".created")
   rescue ActiveRecord::RecordInvalid => e
     redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: e.message
   end
 
+  # The call choice and the name have a form each: saving one never submits an
+  # outdated value of the other.
   def update
+    return save_call_choice if call_choice?
+
     old_name = @group.name
     new_name = params[:name]
     if new_name.blank?
-      return redirect_back(fallback_location: addressbook_path(@addressbook.uri), alert: "Group name can't be blank.")
+      return redirect_back(fallback_location: addressbook_path(@addressbook.uri), alert: t(".blank_name"))
     end
 
     ActiveRecord::Base.transaction do
@@ -33,7 +37,7 @@ class ContactGroupsController < ApplicationController
       end
     end
 
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: "Group renamed."
+    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: t(".renamed")
   rescue ActiveRecord::RecordInvalid => e
     redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: e.message
   end
@@ -51,7 +55,7 @@ class ContactGroupsController < ApplicationController
       @group.destroy!
     end
 
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: "Group deleted. Contacts were not removed."
+    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: t(".deleted")
   rescue ActiveRecord::RecordInvalid => e
     redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: e.message
   end
@@ -69,8 +73,19 @@ class ContactGroupsController < ApplicationController
   def refuse_managed_group
     return unless @group.holds_auto_contacts?
 
-    redirect_back fallback_location: addressbook_path(@addressbook.uri),
-                  alert: "The group \"#{@group.name}\" is managed by the server while it holds contacts waiting for review. " \
-                         "Keep or remove them on the Callers page first."
+    redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: t("contact_groups.managed", name: @group.name)
+  end
+
+  def call_choice?
+    action_name == "update" && params.key?(:call_screening_policy)
+  end
+
+  def save_call_choice
+    if @group.server_managed?
+      return redirect_back(fallback_location: addressbook_path(@addressbook.uri), alert: t(".no_choice_allowed", name: @group.name))
+    end
+
+    @group.update!(call_screening_policy: params[:call_screening_policy].presence)
+    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: t(".choice_saved")
   end
 end

@@ -32,7 +32,8 @@ module Api
         summary: text_param(:summary),
         declared_name: text_param(:caller_name),
         declared_organization: text_param(:caller_organization),
-        occurred_at: occurred_at
+        occurred_at: occurred_at,
+        call_url: text_param(:call_url)
       )
 
       render json: {

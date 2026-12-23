@@ -9,6 +9,8 @@ module Contacts
   # sanitizers below, and callers must still treat it as unverified.
   class NumberLookup
     class Error < StandardError; end
+    # The account has no credit left. Asking again only helps once it is topped up.
+    class CreditError < Error; end
 
     Result = Data.define(:found, :name, :organization, :category, :website, :address, :confidence, :sources, :summary)
 
@@ -23,6 +25,9 @@ module Contacts
     SUMMARY_LIMIT = 300
     URL_LIMIT = 500
     MAX_SOURCES = 5
+
+    # Languages other than English that the free-text answers can be asked in.
+    ANSWER_LANGUAGES = { it: "Italian" }.freeze
 
     CONTROL_CHARS = /[\x00-\x1F\x7F]/
     PRINTABLE_ASCII = /\A[\x21-\x7E]+\z/
@@ -80,6 +85,8 @@ module Contacts
         "- confidence: how sure you are that this number belongs to that owner; sources: the pages you relied on (at most 5).",
         "- summary: one sentence. Use null for anything unknown, and found=false when no owner can be identified."
       )
+      language = ANSWER_LANGUAGES[I18n.locale]
+      lines << "- Write category and summary in #{language}." if language
       lines.join("\n")
     end
 
@@ -97,6 +104,7 @@ module Contacts
       request.body = body
 
       response = http.request(request)
+      raise CreditError, "number lookup returned HTTP 402" if response.is_a?(Net::HTTPPaymentRequired)
       raise Error, "number lookup returned HTTP #{response.code}" unless response.is_a?(Net::HTTPSuccess)
 
       response.body.to_s

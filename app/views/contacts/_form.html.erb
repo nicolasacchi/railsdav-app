@@ -8,15 +8,15 @@
         <p><%= msg %></p>
       <% end %>
       <% if @unsaved_fields.present? || @unsaved_raw %>
-        <p>What you had entered:</p>
+        <p><%= t(".entered") %></p>
         <dl id="unsaved-input">
           <% @unsaved_fields.each do |label, text| %>
             <dt><strong><%= label %></strong></dt>
-            <dd style="white-space: pre-wrap;"><%= text.presence || "(empty)" %></dd>
+            <dd style="white-space: pre-wrap;"><%= text.presence || t(".empty") %></dd>
           <% end %>
           <% if @unsaved_raw %>
-            <dt><strong>Raw vCard</strong></dt>
-            <dd class="form-group"><textarea readonly rows="8" aria-label="Raw vCard you had entered"><%= "\n#{@unsaved_raw}" %></textarea></dd>
+            <dt><strong><%= t("contacts.raw_vcard") %></strong></dt>
+            <dd class="form-group"><textarea readonly rows="8" aria-label="<%= t(".entered_raw") %>"><%= "\n#{@unsaved_raw}" %></textarea></dd>
           <% end %>
         </dl>
       <% end %>
@@ -30,111 +30,111 @@
 
   <% if editing && display && nameless_card?(display) %>
     <div class="form-group">
-      <%= f.label :full_name, "Name" %>
+      <%= f.label :full_name, t("contacts.fields.full_name") %>
       <%= f.text_field :full_name, value: editable_name(display), placeholder: display.full_name %>
     </div>
   <% else %>
     <div class="form-group">
-      <%= f.label :first_name, "First Name" %>
+      <%= f.label :first_name, t(".first_name") %>
       <%= f.text_field :first_name, value: display&.first_name %>
     </div>
     <div class="form-group">
-      <%= f.label :last_name, "Last Name" %>
+      <%= f.label :last_name, t(".last_name") %>
       <%= f.text_field :last_name, value: display&.last_name %>
     </div>
 
     <details>
-      <summary>Name details</summary>
+      <summary><%= t(".name_details") %></summary>
       <div class="form-group">
-        <%= f.label :name_prefix, "Prefix (Dr., Mr.)" %>
+        <%= f.label :name_prefix, t(".name_prefix") %>
         <%= f.text_field :name_prefix, value: display&.name_prefix %>
       </div>
       <div class="form-group">
-        <%= f.label :middle_name, "Middle Name" %>
+        <%= f.label :middle_name, t(".middle_name") %>
         <%= f.text_field :middle_name, value: display&.middle_name %>
       </div>
       <div class="form-group">
-        <%= f.label :name_suffix, "Suffix (Jr., III)" %>
+        <%= f.label :name_suffix, t(".name_suffix") %>
         <%= f.text_field :name_suffix, value: display&.name_suffix %>
       </div>
     </details>
   <% end %>
 
   <div class="form-group">
-    <%= f.label :nickname %>
+    <%= f.label :nickname, t("contacts.fields.nickname") %>
     <%= f.text_field :nickname, value: display&.nickname %>
   </div>
   <div class="form-group">
-    <%= f.label :pronouns, "Pronouns" %>
-    <%= f.text_field :pronouns, value: display&.pronouns, placeholder: "e.g. they/them" %>
+    <%= f.label :pronouns, t("contacts.fields.pronouns") %>
+    <%= f.text_field :pronouns, value: display&.pronouns, placeholder: t(".pronouns_example") %>
   </div>
 
   <%# Each repeatable field always ends with one empty input, so a second
       e-mail, phone or website can be added without touching the raw vCard. %>
   <div class="form-group">
-    <label for="email_1">Email</label>
+    <label for="email_1"><%= t("contacts.fields.emails") %></label>
     <% ((display&.emails || []).map { |e| e[:value] } + [nil]).each_with_index do |value, i| %>
       <%= text_field_tag "emails[]", value, id: "email_#{i + 1}", inputmode: "email", autocomplete: "off",
-                         "aria-label": "Email #{i + 1}" %>
+                         "aria-label": t(".email_number", number: i + 1) %>
     <% end %>
   </div>
   <div class="form-group">
-    <label for="phone_1">Phone</label>
+    <label for="phone_1"><%= t("contacts.fields.phones") %></label>
     <% ((display&.phones || []).map { |p| p[:value] } + [nil]).each_with_index do |value, i| %>
       <%= text_field_tag "phones[]", value, id: "phone_#{i + 1}", type: "tel", autocomplete: "off",
-                         "aria-label": "Phone #{i + 1}" %>
+                         "aria-label": t(".phone_number", number: i + 1) %>
     <% end %>
   </div>
   <div class="form-group">
-    <%= f.label :organization %>
+    <%= f.label :organization, t("contacts.fields.organization") %>
     <%= f.text_field :organization, value: display&.organization %>
   </div>
   <div class="form-group">
-    <%= f.label :title %>
+    <%= f.label :title, t("contacts.fields.title") %>
     <%= f.text_field :title, value: display&.title %>
   </div>
   <div class="form-group">
-    <%= f.label :role, "Role" %>
+    <%= f.label :role, t("contacts.fields.role") %>
     <%= f.text_field :role, value: display&.role %>
   </div>
   <div class="form-group">
-    <%= f.label :note, "Notes" %>
+    <%= f.label :note, t("contacts.fields.note") %>
     <%= f.text_area :note, rows: 3, value: display&.note %>
   </div>
 
   <div class="form-group">
-    <%= f.label :birthday, "Birthday" %>
+    <%= f.label :birthday, t("contacts.fields.birthday") %>
     <%= f.date_field :birthday, value: display&.birthday %>
   </div>
   <div class="form-group">
-    <%= f.label :anniversary, "Anniversary" %>
+    <%= f.label :anniversary, t("contacts.fields.anniversary") %>
     <%= f.date_field :anniversary, value: display&.anniversary %>
   </div>
 
   <div class="form-group">
-    <label for="url_1">Website</label>
+    <label for="url_1"><%= t("contacts.fields.urls") %></label>
     <% ((display&.urls || []).map { |u| u[:value] } + [nil]).each_with_index do |value, i| %>
       <%= text_field_tag "urls[]", value, id: "url_#{i + 1}", placeholder: "https://...",
-                         "aria-label": "Website #{i + 1}" %>
+                         "aria-label": t(".website_number", number: i + 1) %>
     <% end %>
   </div>
 
   <details>
-    <summary>Addresses</summary>
+    <summary><%= t("contacts.fields.addresses") %></summary>
     <% ((display&.addresses || []) + [{}]).each_with_index do |a, i| %>
       <fieldset class="form-fieldset">
-        <legend>Address <%= i + 1 %></legend>
+        <legend><%= t(".address_number", number: i + 1) %></legend>
         <div class="form-group">
-          <label for="address_<%= i + 1 %>_type">Type</label>
+          <label for="address_<%= i + 1 %>_type"><%= t(".address_type") %></label>
           <select name="addresses[][type]" id="address_<%= i + 1 %>_type">
-            <option value="HOME" <%= 'selected' if a[:type]&.upcase == 'HOME' %>>Home</option>
-            <option value="WORK" <%= 'selected' if a[:type]&.upcase == 'WORK' %>>Work</option>
-            <option value="OTHER" <%= 'selected' if !%w[HOME WORK].include?(a[:type]&.upcase) && a[:type].present? %>>Other</option>
+            <option value="HOME" <%= 'selected' if a[:type]&.upcase == 'HOME' %>><%= t("contacts.address_types.home") %></option>
+            <option value="WORK" <%= 'selected' if a[:type]&.upcase == 'WORK' %>><%= t("contacts.address_types.work") %></option>
+            <option value="OTHER" <%= 'selected' if !%w[HOME WORK].include?(a[:type]&.upcase) && a[:type].present? %>><%= t("contacts.address_types.other") %></option>
           </select>
         </div>
-        <% { street: "Street", city: "City", state: "State", zip: "ZIP", country: "Country" }.each do |key, label| %>
+        <% %i[street city state zip country].each do |key| %>
           <div class="form-group">
-            <label for="address_<%= i + 1 %>_<%= key %>"><%= label %></label>
+            <label for="address_<%= i + 1 %>_<%= key %>"><%= t(".#{key}") %></label>
             <input type="text" name="addresses[][<%= key %>]" id="address_<%= i + 1 %>_<%= key %>" value="<%= a[key] %>">
           </div>
         <% end %>
@@ -143,37 +143,37 @@
   </details>
 
   <details>
-    <summary>Social &amp; Messaging</summary>
+    <summary><%= t(".social_and_messaging") %></summary>
     <div class="form-group">
-      <span class="form-label">Instant Messaging</span>
+      <span class="form-label"><%= t(".instant_messaging") %></span>
       <% ((display&.impp || []) + [{}]).each_with_index do |im, i| %>
         <div class="form-pair">
-          <input type="text" name="impp[][type]" value="<%= im[:type] %>" placeholder="Type" aria-label="Messaging service <%= i + 1 %>">
-          <input type="text" name="impp[][value]" value="<%= im[:value] %>" placeholder="Handle or URI" aria-label="Messaging handle <%= i + 1 %>">
+          <input type="text" name="impp[][type]" value="<%= im[:type] %>" placeholder="<%= t(".messaging_type") %>" aria-label="<%= t(".messaging_service_number", number: i + 1) %>">
+          <input type="text" name="impp[][value]" value="<%= im[:value] %>" placeholder="<%= t(".messaging_handle") %>" aria-label="<%= t(".messaging_handle_number", number: i + 1) %>">
         </div>
       <% end %>
     </div>
     <div class="form-group">
-      <span class="form-label">Social Profiles</span>
+      <span class="form-label"><%= t(".social_profiles") %></span>
       <% ((display&.social_profiles || []) + [{}]).each_with_index do |sp, i| %>
         <div class="form-pair">
-          <input type="text" name="social_profiles[][type]" value="<%= sp[:type] %>" placeholder="Service" aria-label="Social service <%= i + 1 %>">
-          <input type="text" name="social_profiles[][value]" value="<%= sp[:value] %>" placeholder="URL or handle" aria-label="Social profile <%= i + 1 %>">
+          <input type="text" name="social_profiles[][type]" value="<%= sp[:type] %>" placeholder="<%= t(".social_service") %>" aria-label="<%= t(".social_service_number", number: i + 1) %>">
+          <input type="text" name="social_profiles[][value]" value="<%= sp[:value] %>" placeholder="<%= t(".social_handle") %>" aria-label="<%= t(".social_profile_number", number: i + 1) %>">
         </div>
       <% end %>
     </div>
     <div class="form-group">
-      <%= f.label :gender, "Gender" %>
+      <%= f.label :gender, t("contacts.fields.gender") %>
       <%= f.text_field :gender, value: display&.gender %>
     </div>
   </details>
 
   <% if @groups.any? %>
     <fieldset class="form-group form-fieldset-plain">
-      <legend class="form-label">Groups</legend>
+      <legend class="form-label"><%= t("contacts.fields.groups") %></legend>
       <%# Sent even when every box is unticked, so groups can be cleared. %>
       <%= hidden_field_tag "group_ids[]", "", id: nil %>
-      <% selected_groups = editing ? @contact.contact_group_ids : Array(params[:group_ids]).map(&:to_i) %>
+      <% selected_groups = editing ? @groups.map(&:id) & @contact.contact_group_ids : Array(params[:group_ids]).map(&:to_i) %>
       <% if editing %>
         <%# Tells #update which boxes this page showed ticked. %>
         <%= hidden_field_tag :shown_group_ids, selected_groups.join(","), id: nil %>
@@ -191,23 +191,22 @@
 
   <% if @addressbook.user_id == current_user.id %>
     <div class="form-group">
-      <%= label_tag :call_screening_policy, "Call screening" %>
-      <%= select_tag :call_screening_policy, options_for_select([
-            ["Inherit from address book (#{@addressbook.call_screening_policy})", "inherit"],
-            ["Default screening", "screen"],
-            ["Auto-allow (skip spam check)", "allow"],
-            ["Auto-block (reject as spam)", "block"]
-          ], @contact.call_screening_policy.presence || "inherit") %>
+      <% if editing %>
+        <%# Tells #update which choice this page showed. %>
+        <%= hidden_field_tag :shown_call_choice, call_choice(@contact), id: nil %>
+      <% end %>
+      <%= label_tag :call_screening_policy, t("calling.heading") %>
+      <%= select_tag :call_screening_policy, call_choice_options(@call_choice || call_choice(@contact)) %>
       <small class="text-muted form-hint">
-        How an external call screener (e.g. callscreen) should handle inbound calls from this contact.
+        <%= t(".calls_hint") %>
       </small>
     </div>
   <% end %>
 
   <details class="raw-vcard">
-    <summary><%= editing ? "Edit raw vCard instead (overrides the fields above)" : "Paste raw vCard instead" %></summary>
+    <summary><%= editing ? t(".edit_raw") : t(".paste_raw") %></summary>
     <div class="form-group">
-      <%= f.label :raw_vcard, "Raw vCard" %>
+      <%= f.label :raw_vcard, t("contacts.raw_vcard") %>
       <%= f.text_area :raw_vcard, value: (editing ? @raw_vcard || @contact.vcard_data_in_database : params[:raw_vcard]),
                       placeholder: "BEGIN:VCARD\nVERSION:3.0\n...", rows: 8 %>
     </div>
@@ -215,6 +214,6 @@
 
   <div class="actions">
     <%= f.submit submit_label, class: "btn btn-primary" %>
-    <%= link_to "Cancel", cancel_path, class: "btn", data: { panel_link: editing || nil } %>
+    <%= link_to t(".cancel"), cancel_path, class: "btn", data: { panel_link: editing || nil } %>
   </div>
 <% end %>

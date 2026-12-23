@@ -25,6 +25,12 @@ Rails.application.routes.draw do
   # Profile
   resource :profile, only: [:edit, :update, :destroy]
 
+  # Connecting a phone over CardDAV
+  resource :phone_setup, only: [:show] do
+    post :password
+    get :apple_profile
+  end
+
   # Public share viewer
   get "s/:token", to: "public_shares#show", as: :public_share
 
@@ -60,7 +66,10 @@ Rails.application.routes.draw do
   # Family: users who auto-share a contact when that contact calls another member
   resource :family, only: [:show, :create, :update, :destroy] do
     delete :leave
+    resource :link, only: [:create, :destroy], controller: "family_links"
   end
+  get "join/:token", to: "family_links#show", as: :family_join
+  post "join/:token", to: "family_links#join"
   resources :family_memberships, only: [:create, :destroy] do
     member { post :accept }
   end
@@ -69,6 +78,7 @@ Rails.application.routes.draw do
   resources :auto_contacts, only: [:index, :destroy] do
     member do
       post :confirm
+      post :block
       post :retry_enrichment
     end
   end
@@ -81,6 +91,7 @@ Rails.application.routes.draw do
     resources :contacts, param: :uri, except: [:index], constraints: { uri: /[^\/]+/ } do
       member do
         get :export
+        patch :call_policy
       end
     end
 
@@ -91,6 +102,7 @@ Rails.application.routes.draw do
       get :export
       post :import
       post :regenerate_dav_password
+      post :create_call_lists
       post :create_public_link, controller: "addressbook_shares"
       delete :destroy_public_link, controller: "addressbook_shares"
     end

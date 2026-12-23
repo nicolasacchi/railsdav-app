@@ -1,0 +1,151 @@
+en:
+  auto_contacts:
+    not_waiting: "This caller is no longer waiting for review."
+    too_many_lookups: "Too many lookups. Please try again later."
+
+    # Go into the note of the contact card. AutoContact::UNVERIFIED_NOTE must
+    # recognise the first two in every language.
+    notes:
+      captured: "Added automatically after a call on %{date}. Unverified."
+      looked_up: "Filled in automatically from an online lookup on %{date}. Unverified."
+      stated: "Stated by the caller: %{stated}"
+      sources: "Sources:"
+      family: "Shared automatically from %{username}'s contacts."
+
+    confirm:
+      kept: "Contact kept. It is now an ordinary contact."
+      kept_allow: "Contact kept. From now on your phone rings when they call."
+      kept_screen: "Contact kept. Their calls are still screened."
+    block:
+      blocked: "Blocked. Their calls are rejected from now on. The contact stays here until you keep or remove it."
+    destroy:
+      removed: "Contact removed."
+    retry_enrichment:
+      callers_only: "Only unknown callers can be looked up online."
+      turned_off: "Online lookup is turned off."
+      already_running: "A lookup is already running."
+      queued: "Lookup queued. Reload this page in a minute to see the result."
+
+    unavailable:
+      encrypted_title: "Unknown callers and family copies are not added to your contacts."
+      encrypted_text: "You have an encrypted address book, and the server cannot see who is already in it, so it cannot tell whether a caller is new to you. It stays this way until you choose where to save them."
+      encrypted_link: "Choose the address book"
+      shared_title: "Unknown callers and family copies cannot be added to your contacts."
+      shared_text_html: "Every address book you have is shared, has an open invitation or has a public link, and other people would see who calls you. %{link} that you share with nobody, and new callers will be saved there."
+      shared_link: "Create an address book"
+
+    index:
+      title: "Callers"
+      intro: "People who called you and were added to your contacts automatically. Decide here which ones stay."
+      filter_label: "Filter by origin"
+      tabs:
+        caller: "Unknown callers"
+        family: "From family"
+        all: "All"
+
+      help:
+        summary: "What Keep and Remove do, and what the “%{mark}” means"
+        keep_html: "<strong>Keep</strong> makes it an ordinary contact. It leaves this page and its “%{caller_group}” or “%{family_group}” group."
+        keep_choice_html: "<strong>Keep and let through</strong> makes your phone ring when they call. <strong>Keep and screen</strong> has the assistant ask who it is and why, every time."
+        block_html: "<strong>Block</strong> rejects their calls from now on. The contact stays here until you keep or remove it."
+        remove_html: "<strong>Remove</strong> deletes it from your address book and from every synced device. If the number calls again, it can be added again."
+        waiting: "Until you choose, the contact stays on your devices and its calls are still screened, unless its entry says otherwise."
+        unverified: "A name starting with “%{mark}” is unverified: it is what the caller said or what an online lookup found. The “%{mark}” goes away when you keep the contact."
+        edited_html: "<strong>Edited by you</strong> means you corrected the contact yourself. It still waits here until you keep it."
+
+      empty:
+        title: "Nothing to review here."
+        callers: "When a call screening service is connected to your account and someone calls from a number that is not in your contacts, they are added to the “%{group}” group and listed here with what they said and what an online lookup of the number found. You then keep or remove each one. Names start with “%{mark}” until you keep them, because nobody has verified them."
+        capture_enabled: "Adding unknown callers is on."
+        capture_disabled: "Adding unknown callers is off."
+        switch_html: "The switch for unknown callers is in your %{link}."
+        switch_link: "profile"
+        family_html: "When someone saved in a family member's contacts calls you, you get a copy of that contact and it is listed here. See the %{link} for what is shared with whom."
+        family_link: "Family page"
+
+      edited: "Edited by you"
+      unverified: "Unverified"
+      own_choice:
+        allow: "Set to allow: its calls come through without screening."
+        screen: "Set to screen: its calls are screened, also after you keep it."
+        voicemail: "Set to voicemail: its calls go straight to a message."
+        block: "Set to block: its calls are rejected."
+      group_choice:
+        allow: "In the group “%{group}”: its calls come through without screening."
+        screen: "In the group “%{group}”: its calls are screened."
+        voicemail: "In the group “%{group}”: its calls go straight to a message."
+        block: "In the group “%{group}”: its calls are rejected."
+      shared_from: "Shared from %{username}"
+      shared_from_former: "Shared from a former member"
+
+      calls:
+        one: "1 call"
+        other: "%{count} calls"
+      last_call_html: "last call %{time}"
+      ago: "%{time} ago"
+      call_outcomes:
+        legit: "looked genuine"
+        voicemail: "left a voicemail"
+        completed: "completed"
+        uncertain: "uncertain"
+        unknown: "unknown"
+        spam: "spam"
+        failed: "failed"
+
+      stated:
+        heading: "In the caller's own words — not verified"
+        name: "Name"
+        organization: "Organization"
+        call: "About the call"
+
+      lookup:
+        heading: "Online lookup"
+        status:
+          none: "Not looked up yet"
+          pending: "Looking up…"
+          unfinished: "The lookup did not finish"
+          found: "Found online"
+          not_found: "Nothing found online"
+          failed: "Lookup failed"
+          no_credit: "The online lookup is paused: no credit left"
+        no_credit_hint: "It is tried again by itself when there is credit."
+        skipped:
+          daily_limit: "Not looked up: the server's daily limit was reached"
+          disabled_by_user: "Not looked up: online lookup is switched off in your profile"
+          lookup_disabled: "Not looked up: online lookup is not available on this server"
+          encrypted: "Not looked up: the address book is encrypted"
+          other: "Not looked up: online lookup was switched off"
+        earlier_result: "%{status}. The earlier result is shown."
+        last_attempt: "Last attempt: %{outcome}. The earlier result is shown."
+        last_attempt_at: "Last attempt on %{time}: %{outcome}. The earlier result is shown."
+        attempt_outcomes:
+          not_found: "nothing found"
+          daily_limit: "daily limit reached"
+          disabled_by_user: "switched off in your profile"
+          lookup_disabled: "not available on this server"
+          encrypted: "the address book is encrypted"
+        not_applied:
+          low_confidence: "Not added to the contact: the result is too uncertain."
+          edited: "Not added to the contact: you edited this contact."
+          other: "Not added to the contact."
+        facts:
+          name: "Name"
+          organization: "Organization"
+          category: "Category"
+          address: "Address"
+          summary: "Summary"
+          website: "Website"
+          confidence: "Confidence"
+        sources: "Sources"
+
+      keep_and_allow: "Keep and let through"
+      keep_and_screen: "Keep and screen"
+      keep_blocked: "Keep blocked"
+      look_up: "Look up online"
+      look_up_again: "Look up again"
+      remove: "Remove"
+      remove_confirm: "Remove this contact? It is deleted from your address book and from every synced device."
+
+      previous: "« Prev"
+      next: "Next »"
+      page_of: "Page %{page} of %{pages}"

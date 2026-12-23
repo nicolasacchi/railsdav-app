@@ -5,11 +5,11 @@ class AddressbookSharesController < ApplicationController
     email = params[:email].to_s.strip.downcase
 
     unless email.present? && email.match?(URI::MailTo::EMAIL_REGEXP)
-      return redirect_to addressbook_path(@addressbook.uri), alert: "Please enter a valid email address."
+      return redirect_to addressbook_path(@addressbook.uri), alert: t(".invalid_email")
     end
 
     if current_user.email == email
-      return redirect_to addressbook_path(@addressbook.uri), alert: "Cannot share with yourself."
+      return redirect_to addressbook_path(@addressbook.uri), alert: t(".yourself")
     end
 
     permission = %w[read write].include?(params[:permission]) ? params[:permission] : "read"
@@ -25,19 +25,19 @@ class AddressbookSharesController < ApplicationController
   def destroy
     share = @addressbook.shares.find(params[:id])
     share.destroy
-    redirect_to addressbook_path(@addressbook.uri), notice: "Share removed."
+    redirect_to addressbook_path(@addressbook.uri), notice: t(".removed")
   end
 
   def create_public_link
     unless @addressbook.shares.public_links.exists?
       @addressbook.shares.create!(permission: "read")
     end
-    redirect_to addressbook_path(@addressbook.uri), notice: "Public link created."
+    redirect_to addressbook_path(@addressbook.uri), notice: t(".created")
   end
 
   def destroy_public_link
     @addressbook.shares.public_links.destroy_all
-    redirect_to addressbook_path(@addressbook.uri), notice: "Public link removed."
+    redirect_to addressbook_path(@addressbook.uri), notice: t(".removed")
   end
 
   private
@@ -50,7 +50,7 @@ class AddressbookSharesController < ApplicationController
     existing_share = @addressbook.shares.find_by(user: user, status: "accepted")
     if existing_share
       existing_share.update!(permission: permission)
-      return redirect_to addressbook_path(@addressbook.uri), notice: "Updated permissions for #{email}."
+      return redirect_to addressbook_path(@addressbook.uri), notice: t(".permission_updated", email: email)
     end
 
     pending = @addressbook.shares.find_by(invited_email: email, status: "pending")
@@ -58,7 +58,7 @@ class AddressbookSharesController < ApplicationController
       pending.update!(permission: permission, invitation_sent_at: Time.current)
       pending.regenerate_invitation_token!
       ShareMailer.invitation_existing_user(pending).deliver_later
-      return redirect_to addressbook_path(@addressbook.uri), notice: "Re-sent invitation to #{email}."
+      return redirect_to addressbook_path(@addressbook.uri), notice: t(".sent_again", email: email)
     end
 
     share = @addressbook.shares.create!(
@@ -69,7 +69,7 @@ class AddressbookSharesController < ApplicationController
       invitation_sent_at: Time.current
     )
     ShareMailer.invitation_existing_user(share).deliver_later
-    redirect_to addressbook_path(@addressbook.uri), notice: "Invitation sent to #{email}."
+    redirect_to addressbook_path(@addressbook.uri), notice: t(".sent", email: email)
   end
 
   def invite_new_user(email, permission)
@@ -78,7 +78,7 @@ class AddressbookSharesController < ApplicationController
       pending.update!(permission: permission, invitation_sent_at: Time.current)
       pending.regenerate_invitation_token!
       ShareMailer.invitation_new_user(pending).deliver_later
-      return redirect_to addressbook_path(@addressbook.uri), notice: "Re-sent invitation to #{email}."
+      return redirect_to addressbook_path(@addressbook.uri), notice: t(".sent_again", email: email)
     end
 
     share = @addressbook.shares.create!(
@@ -88,6 +88,6 @@ class AddressbookSharesController < ApplicationController
       invitation_sent_at: Time.current
     )
     ShareMailer.invitation_new_user(share).deliver_later
-    redirect_to addressbook_path(@addressbook.uri), notice: "Invitation sent to #{email}."
+    redirect_to addressbook_path(@addressbook.uri), notice: t(".sent", email: email)
   end
 end

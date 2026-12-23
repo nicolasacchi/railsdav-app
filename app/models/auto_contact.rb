@@ -7,7 +7,18 @@ class AutoContact < ApplicationRecord
   UNVERIFIED_PREFIX = "? ".freeze
   # First note line of a card the server wrote (.capture_note, .lookup_note), as it
   # stands in the vCard: a line break inside the note is a literal "\n" there.
-  UNVERIFIED_NOTE = /(?<=:|\\n)((?:Added automatically after a call|Filled in automatically from an online lookup) on \d{4}-\d{2}-\d{2}\.) Unverified\.(?=\\n|\s*\z)/i
+  # Every language, because a card outlives a change of its owner's language.
+  UNVERIFIED_NOTE = /
+    (?<=:|\\n)
+    ((?:
+      Added\ automatically\ after\ a\ call\ on |
+      Filled\ in\ automatically\ from\ an\ online\ lookup\ on |
+      Aggiunto\ automaticamente\ dopo\ una\ chiamata\ il |
+      Completato\ automaticamente\ con\ una\ ricerca\ online\ il
+    )\ \d{4}-\d{2}-\d{2}\.)
+    \ (?:Unverified|Non\ verificato)\.
+    (?=\\n|\s*\z)
+  /ix
 
   belongs_to :contact
   belongs_to :source_user, class_name: "User", optional: true
@@ -42,13 +53,13 @@ class AutoContact < ApplicationRecord
     name.to_s.delete_prefix(UNVERIFIED_PREFIX)
   end
 
-  # confirm! takes the last word back (see UNVERIFIED_NOTE).
+  # In the current locale. confirm! takes the last sentence back (see UNVERIFIED_NOTE).
   def self.capture_note(date)
-    "Added automatically after a call on #{date.iso8601}. Unverified."
+    I18n.t("auto_contacts.notes.captured", date: date.iso8601)
   end
 
   def self.lookup_note(date)
-    "Filled in automatically from an online lookup on #{date.iso8601}. Unverified."
+    I18n.t("auto_contacts.notes.looked_up", date: date.iso8601)
   end
 
   # The card of an unverified caller. The marked name goes into N as well as FN:
@@ -77,10 +88,10 @@ class AutoContact < ApplicationRecord
     caller? && user_modified? && !named_after_number? && !contact.cached_display_name.to_s.start_with?(UNVERIFIED_PREFIX)
   end
 
-  # A capture the user has neither edited nor decided on: a family member's
-  # contact may take its place, and a spam verdict removes it.
+  # A capture the user has neither edited, decided on nor put in a group:
+  # a family member's contact may take its place, and a spam verdict removes it.
   def replaceable?
-    caller? && !user_modified? && contact.call_screening_policy == "screen"
+    caller? && !user_modified? && contact.effective_screening.automatic? && contact.contact_groups.all?(&:server_managed?)
   end
 
   # A worker killed mid-lookup, or a job that never reached the queue, leaves
@@ -131,9 +142,9 @@ class AutoContact < ApplicationRecord
         confirmed.vcard_data = verified_vcard(confirmed)
       end
       # Both kinds are created with an explicit "screen"; keeping the contact
-      # hands the decision back to the addressbook's own policy. A block or allow
-      # is the user's own decision and stays.
-      confirmed.call_screening_policy = nil if confirmed.call_screening_policy == "screen"
+      # hands the decision back to its groups and its addressbook. Any other
+      # policy is the user's own decision and stays.
+      confirmed.call_screening_policy = nil if confirmed.automatic_policy?
       confirmed.save!
       confirmed.addressbook.record_sync_change!(uri: confirmed.uri, change_type: "modified")
       destroy!

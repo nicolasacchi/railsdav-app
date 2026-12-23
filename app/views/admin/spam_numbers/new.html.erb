@@ -1,18 +1,18 @@
-<% content_for :title, "Add spam numbers" %>
+<% content_for :title, t(".title") %>
 <%= render "admin/nav" %>
 
 <div class="container">
   <div class="page-header">
-    <h1>Add spam numbers</h1>
+    <h1><%= t(".title") %></h1>
   </div>
 
   <div class="card">
-    <h2>Single number</h2>
+    <h2><%= t(".single") %></h2>
     <%= form_with model: @spam_number, url: admin_spam_numbers_path, method: :post, local: true do |f| %>
       <%= render "shared/form_errors", record: @spam_number %>
 
       <div class="form-group">
-        <%= f.label :phone, "Phone (E.164 or national format)" %>
+        <%= f.label :phone, t(".phone") %>
         <%= f.text_field :phone, autofocus: true, placeholder: "+393331234567" %>
       </div>
       <div class="form-group">
@@ -21,24 +21,24 @@
       </div>
 
       <div class="actions">
-        <%= f.submit "Add number", class: "btn btn-primary" %>
-        <%= link_to "Cancel", admin_spam_numbers_path, class: "btn" %>
+        <%= f.submit t(".submit"), class: "btn btn-primary" %>
+        <%= link_to t(".cancel"), admin_spam_numbers_path, class: "btn" %>
       </div>
     <% end %>
   </div>
 
   <div class="card" style="margin-top: 1.5rem;">
-    <h2>Bulk paste</h2>
-    <p class="text-muted" id="bulk-hint">One number per line, or comma/space-separated. Numbers are normalized to E.164.</p>
+    <h2><%= t(".bulk") %></h2>
+    <p class="text-muted" id="bulk-hint"><%= t(".bulk_hint") %></p>
     <%= form_tag admin_spam_numbers_path, method: :post, local: true do %>
       <div class="form-group">
-        <label for="bulk_phones">Phone numbers</label>
+        <label for="bulk_phones"><%= t(".bulk_phones") %></label>
         <textarea name="bulk_phones" id="bulk_phones" required aria-describedby="bulk-hint" rows="8" style="width: 100%; font-family: monospace;"
                   placeholder="+393331111111&#10;+393332222222&#10;..."></textarea>
       </div>
       <div class="actions">
-        <button type="submit" class="btn btn-primary">Import</button>
-        <%= link_to "Cancel", admin_spam_numbers_path, class: "btn" %>
+        <button type="submit" class="btn btn-primary"><%= t(".import") %></button>
+        <%= link_to t(".cancel"), admin_spam_numbers_path, class: "btn" %>
       </div>
     <% end %>
   </div>

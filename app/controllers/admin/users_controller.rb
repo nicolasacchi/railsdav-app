@@ -28,7 +28,7 @@ module Admin
     def create
       @user = User.new(create_user_params)
       if @user.save
-        redirect_to admin_user_path(@user), notice: "User created."
+        redirect_to admin_user_path(@user), notice: t(".created")
       else
         render :new, status: :unprocessable_content
       end
@@ -41,7 +41,7 @@ module Admin
       if @user.update(user_params)
         # A new password ends that user's sessions; keep the admin's own alive.
         session[:auth] = session_stamp(@user) if @user.id == current_user.id
-        redirect_to admin_user_path(@user), notice: "User updated."
+        redirect_to admin_user_path(@user), notice: t(".updated")
       else
         render :edit, status: :unprocessable_content
       end
@@ -49,12 +49,12 @@ module Admin
 
     def destroy
       if @user == current_user
-        return redirect_to admin_user_path(@user), alert: "You cannot delete your own account here."
+        return redirect_to admin_user_path(@user), alert: t(".own_account")
       end
 
       Rails.logger.info("[ADMIN] #{current_user.username} deleted user #{@user.username} (id=#{@user.id})")
       @user.destroy
-      redirect_to admin_users_path, notice: "User deleted."
+      redirect_to admin_users_path, notice: t(".deleted")
     end
 
     # Issues (or rotates) a per-tenant callscreen API token. The plaintext is
@@ -65,13 +65,13 @@ module Admin
       # Shown once on the user page, in its own copyable field — not buried in
       # the sentence of a flash message.
       flash[:api_token] = token
-      redirect_to admin_user_path(@user), notice: "API token for #{@user.username} issued."
+      redirect_to admin_user_path(@user), notice: t(".issued", username: @user.username)
     end
 
     def revoke_api_token
       @user.revoke_api_token!
       Rails.logger.info("[ADMIN] #{current_user.username} revoked API token for #{@user.username} (id=#{@user.id})")
-      redirect_to admin_user_path(@user), notice: "API token revoked."
+      redirect_to admin_user_path(@user), notice: t(".revoked")
     end
 
     private

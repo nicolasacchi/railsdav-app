@@ -1,33 +1,27 @@
-<% content_for :title, "Address books" %>
+<% content_for :title, t(".title") %>
 <div class="container">
 <div class="page-header">
-  <h1>Address books</h1>
-  <%= link_to "New address book", new_addressbook_path, class: "btn btn-primary" %>
+  <h1><%= t(".title") %></h1>
+  <%= link_to t(".new"), new_addressbook_path, class: "btn btn-primary" %>
 </div>
 
 <% if @addressbooks.any? %>
   <% dav_base = "#{Railsdav.site_url}/dav/#{current_user.username}/contacts/" %>
   <% dav_login = current_user.email.presence || current_user.username %>
   <div class="card">
-    <h2>CardDAV connection</h2>
+    <h2><%= t(".connection") %></h2>
     <div class="dav-url">
-      <span>URL: <code><%= dav_base %></code></span>
-      <button class="copy-btn" data-copy="<%= dav_base %>" title="Copy URL">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-      </button>
+      <span><%= t(".url") %> <code><%= dav_base %></code></span>
+      <%= render "shared/copy_button", text: dav_base, label: t(".copy_url") %>
     </div>
     <div class="dav-url">
-      <span>Username: <code><%= dav_login %></code></span>
-      <button class="copy-btn" data-copy="<%= dav_login %>" title="Copy username">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-      </button>
+      <span><%= t(".username") %> <code><%= dav_login %></code></span>
+      <%= render "shared/copy_button", text: dav_login, label: t(".copy_username") %>
     </div>
     <div class="dav-url">
-      <span>Password: one per address book — open the book and generate it there</span>
+      <span><%= t(".password") %></span>
     </div>
-    <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.85rem;">Each address book has its own password, and that password only opens that book. In your CardDAV client (e.g. DAVx5) add one account per book.</p>
+    <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.85rem;"><%= t(".password_hint") %></p>
   </div>
 <% end %>
 
@@ -35,26 +29,25 @@
   <div class="card">
     <h2>
       <%= link_to ab.displayname, addressbook_path(ab.uri) %>
-      <% if ab.encryption_enabled? %><span class="status-badge" title="This address book contains end-to-end encrypted contacts">🔒 Encrypted</span><% end %>
+      <% if ab.encryption_enabled? %><span class="status-badge" title="<%= t(".encrypted_title") %>">🔒 <%= t("addressbooks.encrypted") %></span><% end %>
     </h2>
     <p><%= ab.description %></p>
-    <p><%= pluralize(@contact_counts[ab.id].to_i, "contact") %></p>
+    <p><%= t("addressbooks.contact_count", count: @contact_counts[ab.id].to_i) %></p>
   </div>
 <% end %>
 
 <% shared = current_user.addressbook_shares.accepted.includes(addressbook: :user) %>
 <% if shared.any? %>
   <div class="page-header" style="margin-top: 2rem;">
-    <h2>Shared with me</h2>
+    <h2><%= t(".shared_with_me") %></h2>
   </div>
 
   <% shared.each do |share| %>
     <% ab = share.addressbook %>
-    <% owner = ab.user %>
     <div class="card">
       <h2><%= link_to ab.displayname, all_contacts_path(addressbook_id: ab.id) %></h2>
-      <p>Shared by <strong><%= owner.username %></strong> &mdash; <span class="status-badge <%= share.writable? ? 'status-active' : '' %>"><%= share.permission %></span></p>
-      <p><%= pluralize(@contact_counts[ab.id].to_i, "contact") %></p>
+      <p><%= t(".shared_by_html", owner: ab.user.username) %> &mdash; <span class="status-badge <%= share.writable? ? 'status-active' : '' %>"><%= t("addressbooks.show.permissions.#{share.permission}") %></span></p>
+      <p><%= t("addressbooks.contact_count", count: @contact_counts[ab.id].to_i) %></p>
     </div>
   <% end %>
 <% end %>

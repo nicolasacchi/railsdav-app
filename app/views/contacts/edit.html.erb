@@ -1,13 +1,14 @@
-<% content_for :title, "Edit #{@display&.full_name.presence || 'contact'}" %>
+<% name = @display&.full_name.presence %>
+<% content_for :title, name ? t(".title", name: name) : t(".title_unnamed") %>
 <div class="container">
-<h1 class="visually-hidden">Contacts</h1>
-<p class="back-link"><%= link_to "← All contacts", all_contacts_path %></p>
+<h1 class="visually-hidden"><%= t("contacts.heading") %></h1>
+<p class="back-link"><%= link_to t("contacts.back"), all_contacts_path %></p>
 <turbo-frame id="contact-detail">
 <div class="detail-header">
-  <h2>Edit: <%= @display&.full_name.presence || @contact.uri %></h2>
+  <h2><%= t(".heading", name: name || @contact.uri) %></h2>
 </div>
 
 <% here = addressbook_contact_path(@addressbook.uri, @contact.uri, **contact_route_params(@addressbook)) %>
-<%= render "contacts/form", url: here, http_method: :patch, submit_label: "Update Contact", cancel_path: here %>
+<%= render "contacts/form", url: here, http_method: :patch, submit_label: t(".submit"), cancel_path: here %>
 </turbo-frame>
 </div>

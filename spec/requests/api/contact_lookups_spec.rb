@@ -240,6 +240,49 @@ RSpec.describe "Api::ContactLookups", type: :request do
       end
     end
 
+    context "who decided the policy" do
+      def lookup
+        get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+        expect(response).to have_http_status(:ok)
+        JSON.parse(response.body)
+      end
+
+      def join_group(contact, name, policy = nil)
+        group = create(:contact_group, addressbook: contact.addressbook, name: name, call_screening_policy: policy)
+        create(:contact_group_membership, contact: contact, contact_group: group)
+      end
+
+      it "names the group, and otherwise the address book" do
+        contact = make_contact(phone: "+393331234567")
+        expect(lookup).to include("policy" => "screen", "policy_source" => "addressbook", "policy_group" => nil)
+
+        join_group(contact, "Doctors", "voicemail")
+        expect(lookup).to include("policy" => "voicemail", "policy_source" => "group", "policy_group" => "Doctors")
+      end
+
+      it "does not need more queries for a contact in many groups" do
+        contact = make_contact(phone: "+393331234567")
+        count = lambda do
+          queries = 0
+          counter = ->(*, payload) { queries += 1 unless payload[:name] == "SCHEMA" }
+          ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { lookup }
+          queries
+        end
+        join_group(contact, "Group 1", "allow")
+        lookup
+        with_one = count.call
+        (2..6).each { |i| join_group(contact, "Group #{i}", "voicemail") }
+
+        expect(count.call).to eq(with_one)
+      end
+
+      it "still answers for a contact whose name on the server cannot be part of a web address" do
+        make_contact(phone: "+393331234567", name: "Bob").update!(uri: "a/b.vcf")
+
+        expect(lookup).to include("match" => true, "name" => "Bob", "contact_url" => nil)
+      end
+    end
+
     context "contact provenance (own / auto-captured / family)" do
       it "reports an ordinary own contact as via own with no origin, existing keys unchanged" do
         vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:uid-own\r\nFN:Bob\r\nN:Bob;;;;\r\n" \
@@ -254,8 +297,11 @@ RSpec.describe "Api::ContactLookups", type: :request do
           "match" => true,
           "name" => "Bob",
           "policy" => "allow",
+          "policy_source" => "contact",
+          "policy_group" => nil,
           "addressbook" => "Family",
           "contact_id" => contact.id,
+          "contact_url" => "#{Railsdav.site_url}/addressbooks/#{addressbook.uri}/contacts/#{contact.uri}",
           "kind" => "individual",
           "groups" => [ "Doctors" ],
           "via" => "own",
@@ -302,7 +348,7 @@ RSpec.describe "Api::ContactLookups", type: :request do
         expect(JSON.parse(response.body)).to include("origin" => "caller", "policy" => "screen")
       end
 
-      it "answers with the contact the user saved for a captured number, and sets policies on it" do
+      it "answers with the contact the user saved for a captured number, also after a policy was set for the number" do
         captured = make_contact(phone: "+393331234567", name: "? Mario", policy: "screen")
         AutoContact.create!(contact: captured, kind: "caller", phone: "+393331234567", written_etag: captured.etag)
         saved = make_contact(phone: "+393331234567", name: "Marco Bianchi")
@@ -312,7 +358,23 @@ RSpec.describe "Api::ContactLookups", type: :request do
 
         post "/api/contacts/upsert_allow", params: { phone: "+393331234567" }, headers: auth_header
         expect(JSON.parse(response.body)["contact_id"]).to eq(saved.id)
-        expect(captured.reload.call_screening_policy).to eq("screen")
+        expect(captured.reload.cached_display_name).to eq("? Mario")
+        expect(captured.auto_contact).to be_present
+
+        get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+        expect(JSON.parse(response.body)).to include("name" => "Marco Bianchi", "policy" => "allow", "contact_id" => saved.id)
+      end
+
+      it "tells the screen the user chose for a captured caller from the server's own" do
+        captured = make_contact(phone: "+393331234567", name: "? Mario", policy: "screen")
+        AutoContact.create!(contact: captured, kind: "caller", phone: "+393331234567", written_etag: captured.etag)
+        sources = [ nil, "screen", "inherit" ].map do |choice|
+          Contacts::PolicyChange.call(contact: captured, policy: choice) if choice
+          get "/api/contact_lookup", params: { phone: "+393331234567" }, headers: auth_header
+          JSON.parse(response.body).values_at("policy", "policy_source")
+        end
+
+        expect(sources).to eq([ %w[screen automatic], %w[screen contact], %w[screen automatic] ])
       end
 
       it "flags an own copy of a family member's contact with origin family" do
@@ -351,6 +413,9 @@ RSpec.describe "Api::ContactLookups", type: :request do
             "origin" => nil,
             "family_member" => "sister",
             "policy" => "screen",
+            "policy_source" => nil,
+            "policy_group" => nil,
+            "contact_url" => nil,
             "contact_id" => nil,
             "addressbook" => nil,
             "groups" => []

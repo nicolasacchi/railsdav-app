@@ -180,12 +180,30 @@ RSpec.describe Contacts::CallerCapture do
       expect(first.auto_contact.reload.last_call_status).to eq("spam")
     end
 
+    it "stays when the user put it on a list of the phone before the call was marked spam" do
+      contact = capture(ref: "call-1").contact
+      create(:contact, addressbook: book, uri: "list.vcf",
+                       vcard_data: Vcard::Parser.generate(kind: "group", uid: "list", full_name: "Plumbers", member_uids: [ contact.uid ]))
+
+      expect(capture(ref: "call-1", status: "spam").action).to eq(:touched)
+      expect(Contact.exists?(contact.id)).to be(true)
+    end
+
     it "stays blocked when the user blocked it before the call was marked spam" do
       first = capture(ref: "call-1")
       first.contact.update!(call_screening_policy: "block")
 
       expect(capture(ref: "call-1", status: "spam").action).to eq(:touched)
       expect(first.contact.reload.call_screening_policy).to eq("block")
+    end
+
+    it "stays when the user filed it under a group that decides about its calls" do
+      first = capture(ref: "call-1")
+      group = create(:contact_group, addressbook: book, name: "Suppliers", call_screening_policy: "screen")
+      create(:contact_group_membership, contact: first.contact, contact_group: group)
+
+      expect(capture(ref: "call-1", status: "spam").action).to eq(:touched)
+      expect(Contact.exists?(first.contact.id)).to be true
     end
   end
 
@@ -406,6 +424,28 @@ RSpec.describe Contacts::CallerCapture do
       end
     end
 
+    it "files callers and family copies in the addressbook the user chose, also beside an encrypted one" do
+      book.update!(encryption_enabled: true)
+      create(:addressbook, user: user)
+      chosen = create(:addressbook, user: user)
+      user.update!(auto_contacts_addressbook_id: chosen.id)
+      family_member_with("+393330000001")
+
+      expect(capture.contact.addressbook).to eq(chosen)
+      expect(capture(phone: "+393330000001").contact.addressbook).to eq(chosen)
+      expect(described_class.unavailable_reason(user)).to be_nil
+    end
+
+    it "stops using the chosen addressbook once others can read it" do
+      chosen = create(:addressbook, user: user)
+      user.update!(auto_contacts_addressbook_id: chosen.id)
+      create(:addressbook_share, addressbook: chosen, user: create(:user))
+      expect(described_class.target_addressbook(user)).to eq(book)
+
+      book.update!(encryption_enabled: true)
+      expect(described_class.unavailable_reason(user)).to eq("encrypted_addressbook")
+    end
+
     it "says why nothing can be filed" do
       expect(described_class.unavailable_reason(user)).to be_nil
 
@@ -586,7 +626,7 @@ RSpec.describe Contacts::CallerCapture do
     end
 
     it "absorbs a capture of the person's other number instead of standing beside it" do
-      first = capture(ref: "call-1")
+      first = capture(ref: "call-1", summary: "First")
       second = capture(phone: other_phone, ref: "call-2")
       relative_saves_it
 
@@ -594,6 +634,8 @@ RSpec.describe Contacts::CallerCapture do
 
       expect(book.contacts.sole).to eq(second.contact)
       expect(AutoContact.sole.call_count).to eq(3)
+      expect(second.contact.contact_calls.pluck(:call_ref, :summary))
+        .to contain_exactly([ "call-1", "First" ], [ "call-2", nil ], [ "call-3", nil ])
       expect(book.sync_changes.where(uri: first.contact.uri).order(:id).pluck(:change_type)).to eq(%w[created deleted])
     end
 
@@ -630,6 +672,16 @@ RSpec.describe Contacts::CallerCapture do
 
       expect_only_counted
       expect(book.contacts.sole.call_screening_policy).to eq("block")
+    end
+
+    it "is left alone when the user filed the capture under a group that decides about its calls" do
+      contact = capture(ref: "call-1").contact
+      group = create(:contact_group, addressbook: book, name: "Suppliers", call_screening_policy: "allow")
+      create(:contact_group_membership, contact: contact, contact_group: group)
+      relative_saves_it
+
+      expect(Contacts::PhoneLookup.find_by_e164(phone, user: user)).to have_attributes(via: :own, contact: contact, policy: "allow")
+      expect_only_counted
     end
 
     it "is left alone when the call was not understood" do

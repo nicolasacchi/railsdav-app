@@ -1,0 +1,364 @@
+# Texts that belong to no single page, and the Italian counterpart of every text
+# that Rails itself brings in English.
+it:
+  language_name: "Italiano"
+
+  authentication:
+    login_required: "Accedi per continuare."
+    email_required: "Inserisci il tuo indirizzo email per continuare."
+
+  encryption_classification:
+    encrypted_blob: "Dati cifrati"
+    encrypted_vcard: "vCard cifrata"
+    bootstrap_vcard: "Scheda di avvio della cifratura"
+    plaintext_vcard: "vCard in chiaro"
+    unknown: "Sconosciuto"
+
+  users:
+    default_addressbook:
+      name: "Contatti"
+      description: "Rubrica predefinita"
+
+  errors:
+    format: "%{attribute} %{message}"
+    messages:
+      model_invalid: "Salvataggio non riuscito: %{errors}"
+      inclusion: "non è tra i valori ammessi"
+      exclusion: "ha un valore riservato"
+      invalid: "ha un valore non valido"
+      confirmation: "non coincide con %{attribute}"
+      accepted: "richiede la tua conferma"
+      empty: "non può essere vuoto"
+      blank: "non può essere vuoto"
+      present: "deve restare vuoto"
+      too_long:
+        one: "può avere al massimo 1 carattere"
+        other: "può avere al massimo %{count} caratteri"
+      password_too_long: "supera la lunghezza massima"
+      too_short:
+        one: "deve avere almeno 1 carattere"
+        other: "deve avere almeno %{count} caratteri"
+      wrong_length:
+        one: "deve avere esattamente 1 carattere"
+        other: "deve avere esattamente %{count} caratteri"
+      not_a_number: "deve essere un numero"
+      not_an_integer: "deve essere un numero intero"
+      greater_than: "deve essere maggiore di %{count}"
+      greater_than_or_equal_to: "deve essere maggiore o uguale a %{count}"
+      equal_to: "deve essere uguale a %{count}"
+      less_than: "deve essere minore di %{count}"
+      less_than_or_equal_to: "deve essere minore o uguale a %{count}"
+      other_than: "deve essere diverso da %{count}"
+      in: "deve essere compreso tra %{count}"
+      odd: "deve essere un numero dispari"
+      even: "deve essere un numero pari"
+      required: "deve esistere"
+      taken: "è già in uso"
+
+  activerecord:
+    models:
+      user:
+        one: "Utente"
+        other: "Utenti"
+      addressbook:
+        one: "Rubrica"
+        other: "Rubriche"
+      addressbook_share:
+        one: "Condivisione"
+        other: "Condivisioni"
+      contact:
+        one: "Contatto"
+        other: "Contatti"
+      contact_group:
+        one: "Gruppo"
+        other: "Gruppi"
+      contact_group_membership:
+        one: "Appartenenza al gruppo"
+        other: "Appartenenze ai gruppi"
+      contact_phone_number:
+        one: "Numero di telefono"
+        other: "Numeri di telefono"
+      contact_call:
+        one: "Chiamata"
+        other: "Chiamate"
+      auto_contact:
+        one: "Contatto automatico"
+        other: "Contatti automatici"
+      family:
+        one: "Famiglia"
+        other: "Famiglie"
+      family_membership:
+        one: "Membro della famiglia"
+        other: "Membri della famiglia"
+      spam_number:
+        one: "Numero spam"
+        other: "Numeri spam"
+      sync_change:
+        one: "Modifica da sincronizzare"
+        other: "Modifiche da sincronizzare"
+    attributes:
+      user:
+        username: "Nome utente"
+        email: "Email"
+        password: "Password"
+        password_confirmation: "Conferma password"
+        admin: "Amministratore"
+        locale: "Lingua"
+        auto_capture_callers: "Aggiunta automatica di chi chiama"
+        online_enrichment: "Ricerca online di chi chiama"
+        auto_contacts_addressbook_id: "La rubrica scelta"
+        addressbooks: "Rubriche"
+      addressbook:
+        user: "Utente"
+        uri: "Indirizzo della rubrica"
+        displayname: "Nome"
+        description: "Descrizione"
+        call_screening_policy: "Quando chiama"
+        family_sharing: "Condivisione in famiglia"
+        encryption_enabled: "Cifratura"
+        contacts: "Contatti"
+        contact_groups: "Gruppi"
+        shares: "Condivisioni"
+      addressbook_share:
+        addressbook: "Rubrica"
+        addressbook_id: "Rubrica"
+        user: "Utente"
+        invited_email: "Email dell'invitato"
+        permission: "Permesso"
+        status: "Stato"
+        token: "Link pubblico"
+        invitation_token: "Link di invito"
+      contact:
+        addressbook: "Rubrica"
+        uri: "Indirizzo del contatto"
+        uid: "UID"
+        etag: "Versione"
+        vcard_data: "Scheda del contatto"
+        call_screening_policy: "Quando chiama"
+      contact_group:
+        addressbook: "Rubrica"
+        name: "Nome"
+        call_screening_policy: "Quando chiama"
+      contact_group_membership:
+        contact: "Contatto"
+        contact_group: "Gruppo"
+        contact_group_id: "Gruppo"
+      contact_phone_number:
+        contact: "Contatto"
+        e164: "Numero di telefono"
+      contact_call:
+        contact: "Contatto"
+        call_ref: "Riferimento della chiamata"
+        occurred_at: "Data e ora"
+        status: "Esito"
+        summary: "Riassunto"
+        url: "Link alla chiamata"
+      auto_contact:
+        contact: "Contatto"
+        source_user: "Utente di origine"
+        kind: "Tipo"
+        phone: "Telefono"
+        enrichment_status: "Stato della ricerca online"
+      family:
+        name: "Nome"
+        owner: "Proprietario"
+      family_membership:
+        family: "Famiglia"
+        user: "Utente"
+        status: "Stato"
+      spam_number:
+        phone: "Telefono"
+        source: "Origine"
+        notes: "Note"
+        report_count: "Segnalazioni"
+        submitted_by_username: "Segnalato da"
+        first_reported_at: "Prima segnalazione"
+        last_seen_at: "Ultima segnalazione"
+      sync_change:
+        addressbook: "Rubrica"
+        uri: "Indirizzo"
+        sync_token: "Versione"
+        change_type: "Tipo di modifica"
+    errors:
+      messages:
+        record_invalid: "Salvataggio non riuscito: %{errors}"
+        restrict_dependent_destroy:
+          has_one: "Esistono ancora dati collegati (%{record})"
+          has_many: "Esistono ancora dati collegati (%{record})"
+      models:
+        user:
+          attributes:
+            username:
+              invalid: "può contenere solo lettere, cifre, punti, trattini e underscore"
+            auto_contacts_addressbook_id:
+              unusable: "non si può usare: è cifrata, condivisa o non esiste più"
+            email:
+              blank: "non può essere vuota"
+            password:
+              blank: "non può essere vuota"
+        addressbook_share:
+          attributes:
+            permission:
+              public_link_read_only: "deve essere di sola lettura per i link pubblici"
+        contact:
+          attributes:
+            call_screening_policy:
+              encrypted_contact: "non si può scegliere per i contatti cifrati"
+            vcard_data:
+              blank: "non può essere vuota"
+              too_large: "è troppo grande (al massimo 1 MB)"
+        contact_group:
+          attributes:
+            name:
+              invalid: "non può contenere caratteri di controllo"
+        spam_number:
+          attributes:
+            phone:
+              invalid: "non è un numero di telefono valido"
+            source:
+              unknown: "deve essere uno tra %{sources} oppure 'feed:<id>'"
+
+  helpers:
+    select:
+      prompt: "Seleziona"
+    submit:
+      create: "Crea %{model}"
+      update: "Aggiorna %{model}"
+      submit: "Salva %{model}"
+
+  support:
+    array:
+      words_connector: ", "
+      two_words_connector: " e "
+      last_word_connector: " e "
+
+  number:
+    format:
+      separator: ","
+      delimiter: "."
+      precision: 3
+      round_mode: default
+      significant: false
+      strip_insignificant_zeros: false
+    currency:
+      format:
+        format: "%n %u"
+        negative_format: "-%n %u"
+        unit: "€"
+        separator: ","
+        delimiter: "."
+        precision: 2
+        significant: false
+        strip_insignificant_zeros: false
+    percentage:
+      format:
+        delimiter: ""
+        format: "%n%"
+    precision:
+      format:
+        delimiter: ""
+    human:
+      format:
+        delimiter: ""
+        precision: 3
+        significant: true
+        strip_insignificant_zeros: true
+      storage_units:
+        format: "%n %u"
+        units:
+          byte:
+            one: "byte"
+            other: "byte"
+          kb: "KB"
+          mb: "MB"
+          gb: "GB"
+          tb: "TB"
+          pb: "PB"
+          eb: "EB"
+          zb: "ZB"
+      decimal_units:
+        format: "%n %u"
+        units:
+          unit: ""
+          thousand: "mila"
+          million:
+            one: "milione"
+            other: "milioni"
+          billion:
+            one: "miliardo"
+            other: "miliardi"
+          trillion:
+            one: "bilione"
+            other: "bilioni"
+          quadrillion:
+            one: "biliardo"
+            other: "biliardi"
+
+  date:
+    formats:
+      default: "%d/%m/%Y"
+      short: "%d %b"
+      long: "%d %B %Y"
+    day_names: [ domenica, lunedì, martedì, mercoledì, giovedì, venerdì, sabato ]
+    abbr_day_names: [ dom, lun, mar, mer, gio, ven, sab ]
+    month_names: [ ~, gennaio, febbraio, marzo, aprile, maggio, giugno, luglio, agosto, settembre, ottobre, novembre, dicembre ]
+    abbr_month_names: [ ~, gen, feb, mar, apr, mag, giu, lug, ago, set, ott, nov, dic ]
+    order:
+      - day
+      - month
+      - year
+
+  time:
+    formats:
+      default: "%d/%m/%Y %H:%M"
+      short: "%d %b %H:%M"
+      long: "%d %B %Y %H:%M"
+    am: "am"
+    pm: "pm"
+
+  datetime:
+    distance_in_words:
+      half_a_minute: "mezzo minuto"
+      less_than_x_seconds:
+        one: "meno di un secondo"
+        other: "meno di %{count} secondi"
+      x_seconds:
+        one: "1 secondo"
+        other: "%{count} secondi"
+      less_than_x_minutes:
+        one: "meno di un minuto"
+        other: "meno di %{count} minuti"
+      x_minutes:
+        one: "1 minuto"
+        other: "%{count} minuti"
+      about_x_hours:
+        one: "circa un'ora"
+        other: "circa %{count} ore"
+      x_days:
+        one: "1 giorno"
+        other: "%{count} giorni"
+      about_x_months:
+        one: "circa un mese"
+        other: "circa %{count} mesi"
+      x_months:
+        one: "1 mese"
+        other: "%{count} mesi"
+      about_x_years:
+        one: "circa un anno"
+        other: "circa %{count} anni"
+      over_x_years:
+        one: "oltre un anno"
+        other: "oltre %{count} anni"
+      almost_x_years:
+        one: "quasi un anno"
+        other: "quasi %{count} anni"
+    prompts:
+      year: "Anno"
+      month: "Mese"
+      day: "Giorno"
+      hour: "Ora"
+      minute: "Minuto"
+      second: "Secondi"
+    relative:
+      future: "tra %{time}"
+      past: "%{time} fa"

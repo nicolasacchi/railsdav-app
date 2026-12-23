@@ -1,0 +1,20 @@
+en:
+  imports:
+    # Shown after "Could not parse file:".
+    errors:
+      too_large: "the file is larger than %{size} MB"
+      too_many:
+        one: "the file has more than 1 contact"
+        other: "the file has more than %{count} contacts"
+      no_vcards: "No vCard entries found in file"
+      csv_empty: "CSV file has no data rows"
+      csv_invalid: "Invalid CSV: %{error}"
+      json_not_utf8: "the JSON file is not UTF-8 text"
+      json_not_array: "JSON must be an array of contacts"
+      json_empty: "JSON file has no contacts"
+      json_invalid: "Invalid JSON: %{error}"
+    # One line per contact that was left out.
+    failures:
+      contact: "Contact %{number}: %{error}"
+      encrypted_unchanged: "%{uri}: encrypted contact left unchanged"
+      encrypted_card: "encrypted card cannot be imported"

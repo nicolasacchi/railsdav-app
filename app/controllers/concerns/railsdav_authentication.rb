@@ -22,6 +22,8 @@ module RailsdavAuthentication
     reset_session
     session[:user_id] = user.id
     session[:auth] = session_stamp(user)
+    @current_user = user
+    refresh_locale
   end
 
   # Changes with the password, so a reset (or an admin setting a new one)
@@ -36,13 +38,13 @@ module RailsdavAuthentication
       # "//host/…" would be read as another site.
       path = request.fullpath
       session[:return_to] = path if request.get? && path.start_with?("/") && !path.start_with?("//")
-      redirect_to login_path, alert: "Please log in."
+      redirect_to login_path, alert: t("authentication.login_required")
     end
   end
 
   def require_email
     if current_user && current_user.email.blank?
-      redirect_to edit_profile_path, alert: "Please set your email address to continue."
+      redirect_to edit_profile_path, alert: t("authentication.email_required")
     end
   end
 end

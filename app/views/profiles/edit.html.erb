@@ -1,29 +1,35 @@
-<% content_for :title, "Profile" %>
+<% content_for :title, t(".title") %>
 <div class="auth-form">
   <% if @user.email.blank? %>
-    <h1>Profile</h1>
-    <p class="auth-subtitle">An email address is now required for your account.</p>
+    <h1><%= t(".title") %></h1>
+    <p class="auth-subtitle"><%= t(".email_required") %></p>
   <% else %>
-    <h1 style="margin-bottom: 1.5rem;">Profile</h1>
+    <h1 style="margin-bottom: 1.5rem;"><%= t(".title") %></h1>
   <% end %>
 
   <%= form_with model: @user, url: profile_path, method: :patch, class: "form" do |f| %>
     <%= render "shared/form_errors", record: @user %>
 
     <div class="form-group">
-      <%= f.label :email %>
-      <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: "you@example.com" %>
+      <%= f.label :email, t(".email") %>
+      <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: t(".email_placeholder") %>
     </div>
 
     <% if @user.email_was.present? %>
       <div class="form-group">
-        <%= label_tag :current_password, "Current password" %>
+        <%= label_tag :current_password, t(".current_password") %>
         <%= password_field_tag :current_password, nil, autocomplete: "current-password" %>
-        <small class="text-muted" style="display: block;">Only needed when you change the email address.</small>
+        <small class="text-muted" style="display: block;"><%= t(".current_password_hint") %></small>
       </div>
     <% end %>
 
-    <h2 style="font-size: 1.1rem; margin: 1.5rem 0 0.75rem;">Call automation</h2>
+    <div class="form-group">
+      <%= f.label :locale, t(".language") %>
+      <%= f.select :locale, language_options, { include_blank: t(".language_automatic") }, aria: { describedby: "language-hint" } %>
+      <small class="text-muted" id="language-hint" style="display: block;"><%= t(".language_hint") %></small>
+    </div>
+
+    <h2 style="font-size: 1.1rem; margin: 1.5rem 0 0.75rem;"><%= t(".automation_heading") %></h2>
 
     <% if (unavailable_reason = Contacts::CallerCapture.unavailable_reason(@user)) %>
       <%= render "auto_contacts/unavailable", reason: unavailable_reason %>
@@ -32,49 +38,60 @@
     <div class="form-group">
       <label class="checkbox-label" style="display: flex; padding-left: 0;">
         <%= f.check_box :auto_capture_callers %>
-        Add unknown callers to my contacts
+        <%= t(".auto_capture_callers") %>
       </label>
       <small class="text-muted" style="display: block;">
-        Numbers that call you and are not in your contacts are added to the "<%= Railsdav.caller_group_name %>" group for review, in an address book you share with nobody.
-        This switch covers unknown callers only: copies of your family's contacts are controlled on the <%= link_to "Family page", family_path %>.
+        <%= t(".auto_capture_callers_hint", group: Railsdav.caller_group_name) %>
+        <%= t(".family_copies_hint_html", family_page: link_to(t(".family_page"), family_path)) %>
       </small>
     </div>
+
+    <% private_books = Contacts::CallerCapture.private_addressbooks(@user).order(:displayname, :id).to_a %>
+    <% if private_books.any? %>
+      <div class="form-group" id="auto-contacts-book">
+        <%= f.label :auto_contacts_addressbook_id, t(".auto_contacts_book") %>
+        <%= f.select :auto_contacts_addressbook_id, private_books.map { |book| [book.displayname, book.id] },
+                     { include_blank: t(".auto_contacts_book_automatic") }, aria: { describedby: "auto-contacts-book-hint" } %>
+        <small class="text-muted" id="auto-contacts-book-hint" style="display: block;"><%= t(".auto_contacts_book_hint") %></small>
+      </div>
+    <% end %>
 
     <% lookup_enabled = Contacts::NumberLookup.enabled? %>
     <div class="form-group">
       <label class="checkbox-label" style="display: flex; padding-left: 0;">
         <%= f.check_box :online_enrichment, disabled: !lookup_enabled %>
-        Look up unknown callers online
+        <%= t(".online_enrichment") %>
       </label>
       <small class="text-muted" style="display: block;">
-        The caller's phone number, and the name they gave if any, is sent to a web-search service to find a public listing; nothing else about the call is sent.
+        <%= t(".online_enrichment_hint") %>
         <% unless lookup_enabled %>
-          <strong>Not configured on this server.</strong>
+          <strong><%= t(".online_enrichment_unavailable") %></strong>
         <% end %>
       </small>
     </div>
 
     <p class="text-muted" style="margin-bottom: 1rem;">
-      <%= link_to "Review callers", auto_contacts_path %> ·
-      <%= link_to "Family sharing", family_path %>
+      <%= link_to t(".review_callers"), auto_contacts_path %> ·
+      <%= link_to t(".family_sharing"), family_path %> ·
+      <%= link_to t(".phone_setup"), phone_setup_path %>
     </p>
 
-    <%= f.submit "Save", class: "btn btn-primary btn-block" %>
+    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
   <% end %>
 
   <hr style="margin: 2rem 0;">
 
-  <h2 style="color: var(--danger);">Delete account</h2>
-  <p class="auth-subtitle">This will permanently delete your account and all your data, including address books, contacts, and shares. This action cannot be undone.</p>
+  <h2 style="color: var(--danger);"><%= t(".delete_heading") %></h2>
+  <p class="auth-subtitle"><%= t(".delete_warning") %></p>
   <% @user.owned_families.each do |family| %>
-    <p class="auth-subtitle"><strong>You own the family “<%= family.name %>”. Deleting your account deletes that family for all its members.</strong> Contacts already copied stay with the people who received them.</p>
+    <p class="auth-subtitle"><%= t(".delete_family_warning_html", family: family.name) %></p>
   <% end %>
 
   <%= form_with url: profile_path, method: :delete, class: "form", data: { turbo: false } do |f| %>
     <div class="form-group">
-      <%= f.label :password, "Confirm your password" %>
-      <%= f.password_field :password, autocomplete: "current-password", placeholder: "Enter your password to confirm" %>
+      <%= f.label :password, t(".delete_password") %>
+      <%= f.password_field :password, autocomplete: "current-password", placeholder: t(".delete_password_placeholder") %>
     </div>
-    <%= f.submit "Delete my account", class: "btn btn-danger btn-block", data: { confirm: "Are you absolutely sure? This cannot be undone." } %>
+    <%= f.submit t(".delete_submit"), class: "btn btn-danger btn-block", data: { confirm: t(".delete_confirm") } %>
   <% end %>
 </div>

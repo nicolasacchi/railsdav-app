@@ -1,16 +1,15 @@
 class ContactsController < ApplicationController
   before_action :set_addressbook, except: [:index]
-  before_action :set_contact, only: [:show, :edit, :update, :destroy, :export]
+  before_action :set_contact, only: [:show, :edit, :update, :destroy, :export, :call_policy]
   before_action :require_writable_addressbook, only: [:new, :create, :edit, :update, :destroy]
-  helper_method :contact_route_params, :writable_addressbook?, :nameless_card?, :editable_name
+  before_action :require_own_addressbook, only: :call_policy
+  helper_method :contact_route_params, :writable_addressbook?, :nameless_card?, :editable_name, :call_choice
 
-  FORM_FIELDS = {
-    full_name: "Name", first_name: "First name", last_name: "Last name", name_prefix: "Prefix",
-    middle_name: "Middle name", name_suffix: "Suffix", nickname: "Nickname", pronouns: "Pronouns",
-    emails: "Email", phones: "Phone", organization: "Organization", title: "Title", role: "Role", note: "Notes",
-    birthday: "Birthday", anniversary: "Anniversary", urls: "Website", addresses: "Addresses",
-    impp: "Instant messaging", social_profiles: "Social profiles", gender: "Gender"
-  }.freeze
+  FORM_FIELDS = %i[
+    full_name first_name last_name name_prefix middle_name name_suffix nickname pronouns emails phones
+    organization title role note birthday anniversary urls addresses impp social_profiles gender
+  ].freeze
+  RECENT_CALLS = 20
 
   def index
     owned_addressbooks = current_user.addressbooks
@@ -33,15 +32,25 @@ class ContactsController < ApplicationController
     addressbook_ids = addressbooks_to_show.map(&:id)
     scope = Contact.individuals.non_bootstrap.where(addressbook_id: addressbook_ids).display_order.order(id: :asc)
 
+    # What happens when a contact calls is the business of the book's owner.
+    own_book_ids = addressbooks_to_show.filter_map { |ab| ab.id if ab.user_id == current_user.id }
+
     # Group filtering
-    @groups = ContactGroup.where(addressbook_id: addressbook_ids).ordered.to_a
+    groups = ContactGroup.where(addressbook_id: addressbook_ids)
+    @groups = groups.without_call_choice.or(groups.where(addressbook_id: own_book_ids)).ordered.to_a
     @group_counts = ContactGroupMembership.joins(:contact)
       .where(contact_group_id: @groups.map(&:id)).merge(Contact.individuals)
       .group(:contact_group_id).count
     @selected_group_id = params[:group_id]&.to_i
     if @selected_group_id && @selected_group_id > 0
       scope = scope.joins(:contact_group_memberships)
-                   .where(contact_group_memberships: { contact_group_id: @selected_group_id })
+                   .where(contact_group_memberships: { contact_group_id: @groups.map(&:id) & [@selected_group_id] })
+    end
+
+    @filters_calls = own_book_ids.any?
+    @selected_calls = params[:calls].presence_in(Addressbook::CALL_SCREENING_POLICIES) if @filters_calls
+    if @selected_calls
+      scope = scope.where(id: Contacts::CallFilter.call(book_ids: own_book_ids, groups: @groups, policy: @selected_calls))
     end
 
     @q = params[:q].to_s.strip
@@ -56,9 +65,10 @@ class ContactsController < ApplicationController
     @pagy, contacts = pagy(scope, count: @contact_count)
 
     ab_lookup = addressbooks_to_show.index_by(&:id)
-    @parsed_contacts = contacts.map do |c|
+    @parsed_contacts = contacts.preload(:addressbook, :auto_contact, :contact_groups).map do |c|
       display = c.encrypted? ? nil : Vcard::Parser.parse(c.vcard_data)
       { contact: c, display: display, addressbook: ab_lookup[c.addressbook_id],
+        call_mark: (call_mark(c) if own_book_ids.include?(c.addressbook_id)),
         search_context: matching_search_context(display, query_tokens, phone_queries) }
     end
 
@@ -70,45 +80,45 @@ class ContactsController < ApplicationController
 
   def show
     @display = @contact.encrypted? ? nil : Vcard::Parser.parse(@contact.vcard_data)
+    @calls = owner_of_addressbook? ? @contact.contact_calls.recent.limit(RECENT_CALLS).to_a : []
+    @group_names = group_names_shown
   end
 
   def new
     @contact = @addressbook.contacts.new
-    @groups = @addressbook.contact_groups.ordered
+    @groups = groups_shown.ordered
   end
 
   def create
     raw = raw_vcard_param
     vcard_data = raw ? with_uid(raw) : Vcard::Parser.generate(contact_form_params)
 
-    if raw.nil? && params[:group_ids].present?
-      group_names = @addressbook.contact_groups.where(id: params[:group_ids]).pluck(:name)
-      vcard_data = Vcard::Parser.update_categories(vcard_data, group_names) if group_names.any?
-    end
+    ticked = raw.nil? ? groups_shown.where(id: Array(params[:group_ids])).to_a : []
+    vcard_data = Vcard::Parser.update_categories(vcard_data, names_without_card(ticked)) if ticked.any?
+    vcard_data = with_hidden_groups_of(nil, vcard_data)
 
-    new_attrs = { uri: generate_uri, vcard_data: vcard_data }
-    new_attrs[:call_screening_policy] = screening_policy_param if owner_of_addressbook?
-    @contact = @addressbook.contacts.new(new_attrs)
+    @contact = @addressbook.contacts.new(uri: generate_uri, vcard_data: vcard_data)
 
-    if (problem = unusable_card_reason(raw, require_identity: true))
+    if (problem = unusable_card_reason(raw, require_identity: true) || unusable_call_choice_reason)
       @contact.errors.add(:base, problem)
-    elsif save_contact(@contact)
-      @addressbook.record_sync_change!(uri: @contact.uri, change_type: "created")
-      return redirect_to contact_page(@contact), notice: "Contact created."
+    elsif save_contact(@contact) { announce_creation(ticked) }
+      change_call_policy(submitted_call_choice)
+      return redirect_to contact_page(@contact), notice: t(".created")
     end
 
     @display = Vcard::Parser.parse(vcard_data)
-    @groups = @addressbook.contact_groups.ordered
+    @call_choice = submitted_call_choice.presence_in(CallingHelper::CHOICES)
+    @groups = groups_shown.ordered
     render :new, status: :unprocessable_content
   end
 
   def edit
     if @contact.encrypted?
       return redirect_to contact_page(@contact),
-                         alert: "Encrypted contacts can only be edited from the encrypting client."
+                         alert: t("contacts.errors.encrypted_edit")
     end
     @display = Vcard::Parser.parse(@contact.vcard_data)
-    @groups = @addressbook.contact_groups.ordered
+    @groups = groups_shown.ordered
   end
 
   def update
@@ -116,7 +126,7 @@ class ContactsController < ApplicationController
     # stays flagged encrypted — the original would be lost for every device.
     if @contact.encrypted?
       return redirect_to contact_page(@contact),
-                         alert: "Encrypted contacts can only be edited from the encrypting client."
+                         alert: t("contacts.errors.encrypted_edit")
     end
 
     return render_edit_conflict if params[:card_etag].present? && params[:card_etag] != @contact.etag
@@ -130,23 +140,27 @@ class ContactsController < ApplicationController
     ticked, unticked = raw.nil? ? group_changes : [[], []]
     if ticked.any? || unticked.any?
       kept = Vcard::Parser.categories(vcard_data).reject { |name| unticked.map(&:name).include?(ContactGroup.label(name)) }
-      vcard_data = Vcard::Parser.update_categories(vcard_data, kept | ticked.map(&:name))
+      vcard_data = Vcard::Parser.update_categories(vcard_data, kept | names_without_card(ticked))
     end
+    vcard_data = with_hidden_groups_of(@contact.vcard_data, vcard_data)
 
+    # Ticking a group can change what decides the calls, so this is read first.
+    choice = changed_call_choice
     @contact.assign_attributes(vcard_data: vcard_data)
-    @contact.call_screening_policy = screening_policy_param if owner_of_addressbook?
 
-    if (problem = unusable_card_reason(raw, require_identity: false))
+    if (problem = unusable_card_reason(raw, require_identity: false) || unusable_call_choice_reason)
       @contact.errors.add(:base, problem)
-    elsif save_contact(@contact) { announce_update(unticked) }
-      return redirect_to contact_page(@contact), notice: "Contact updated."
+    elsif save_contact(@contact) { announce_update(ticked, unticked) }
+      change_call_policy(choice)
+      return redirect_to contact_page(@contact), notice: t(".updated")
     end
 
     # Fields filled from a rejected raw card would overwrite the contact as
     # soon as the user empties the raw box and saves again.
     @raw_vcard = raw
     @display = Vcard::Parser.parse(raw ? @contact.vcard_data_in_database : vcard_data)
-    @groups = @addressbook.contact_groups.ordered
+    @call_choice = choice.presence_in(CallingHelper::CHOICES)
+    @groups = groups_shown.ordered
     render :edit, status: :unprocessable_content
   end
 
@@ -154,7 +168,21 @@ class ContactsController < ApplicationController
     uri = @contact.uri
     @contact.destroy!
     @addressbook.record_sync_change!(uri: uri, change_type: "deleted")
-    redirect_to all_contacts_path, notice: "Contact deleted."
+    redirect_to all_contacts_path, notice: t(".deleted")
+  end
+
+  def call_policy
+    choice = params[:policy].to_s
+    problem =
+      if @contact.encrypted?
+        t("contacts.errors.encrypted_calls")
+      elsif CallingHelper::CHOICES.exclude?(choice)
+        t("contacts.errors.unknown_call_choice")
+      end
+    return redirect_to contact_page(@contact), alert: problem if problem
+
+    change_call_policy(choice)
+    redirect_to contact_page(@contact), notice: t(".saved", choice: t("calling.policies.#{call_choice(@contact)}"))
   end
 
   def export
@@ -172,7 +200,7 @@ class ContactsController < ApplicationController
     when "json"
       send_data Contacts::Exporter.to_json([ @contact ]), filename: "#{@contact.uri.sub('.vcf', '')}.json", type: "application/json"
     else
-      redirect_to contact_page(@contact), alert: "Unknown export format."
+      redirect_to contact_page(@contact), alert: t(".unknown_format")
     end
   end
 
@@ -182,13 +210,12 @@ class ContactsController < ApplicationController
   # with the current one, next to whatever the user had entered.
   def render_edit_conflict
     @display = Vcard::Parser.parse(@contact.vcard_data)
-    @groups = @addressbook.contact_groups.ordered
+    @groups = groups_shown.ordered
     opened = opened_card
     @unsaved_fields = unsaved_fields(opened)
     raw = raw_vcard_param
     @unsaved_raw = raw unless opened
-    @contact.errors.add(:base, "This contact was changed elsewhere while you were editing it, so nothing was saved. " \
-                               "The form now shows the current version: make your changes again and save.")
+    @contact.errors.add(:base, t("contacts.errors.changed_elsewhere"))
     render :edit, status: :unprocessable_content
   end
 
@@ -206,22 +233,23 @@ class ContactsController < ApplicationController
   # says something else.
   def unsaved_fields(opened)
     submitted = contact_form_params.to_h.symbolize_keys
-    fields = FORM_FIELDS.filter_map do |name, label|
+    fields = FORM_FIELDS.filter_map do |name|
       next unless submitted.key?(name)
 
       text = field_text(name, submitted[name])
       next if [@display, opened].compact.any? { |card| text == field_text(name, shown_value(card, name)) }
 
-      [label, text]
+      [t("contacts.fields.#{name}"), text]
     end
 
-    if params.key?(:group_ids)
+    if group_changes.any?(&:any?)
       chosen = @groups.select { |group| Array(params[:group_ids]).include?(group.id.to_s) }
-      fields << ["Groups", chosen.map(&:name).join(", ")] if chosen.map(&:id).sort != @contact.contact_group_ids.sort
+      current = @groups.map(&:id) & @contact.contact_group_ids
+      fields << [t("contacts.fields.groups"), chosen.map(&:name).join(", ")] if chosen.map(&:id).sort != current.sort
     end
-    if owner_of_addressbook? && params.key?(:call_screening_policy) &&
-       screening_policy_param != @contact.call_screening_policy
-      fields << ["Call screening", (screening_policy_param || "inherit").humanize]
+    choice = changed_call_choice
+    if choice.in?(CallingHelper::CHOICES) && choice != call_choice(@contact)
+      fields << [t("calling.heading"), t("calling.policies.#{choice}")]
     end
     fields
   end
@@ -243,8 +271,8 @@ class ContactsController < ApplicationController
     when :addresses
       value.map(&:symbolize_keys).filter_map do |address|
         parts = address.values_at(:street, :city, :state, :zip, :country).map { |part| one_line(part) }.reject(&:empty?)
-        type = address[:type].presence&.upcase || "HOME"
-        "#{%w[HOME WORK].include?(type) ? type.capitalize : "Other"}: #{parts.join(", ")}" if parts.any?
+        type = Vcard::Parser.address_type_option(address[:type]).downcase
+        "#{t("contacts.address_types.#{type}")}: #{parts.join(", ")}" if parts.any?
       end.join("\n")
     when :impp, :social_profiles
       value.map { |entry| entry.symbolize_keys.values_at(:type, :value).map { |part| one_line(part) }.reject(&:empty?).join(": ") }
@@ -340,12 +368,53 @@ class ContactsController < ApplicationController
 
   def unusable_card_reason(raw, require_identity:)
     if raw
-      "Raw vCard must start with BEGIN:VCARD" unless raw.strip.match?(/\ABEGIN:VCARD/i)
+      t("contacts.errors.raw_vcard_start") unless raw.strip.match?(/\ABEGIN:VCARD/i)
     elsif require_identity &&
           contact_form_params.to_h.slice("full_name", "first_name", "last_name", "organization").values.all?(&:blank?) &&
           Array(params[:emails]).all?(&:blank?) && Array(params[:phones]).all?(&:blank?)
-      "Enter at least a name, an organization, an email or a phone number"
+      t("contacts.errors.nothing_entered")
     end
+  end
+
+  # The form's choice for calls; nil when it carries none, or when the book
+  # belongs to somebody else.
+  def submitted_call_choice
+    params[:call_screening_policy].to_s.presence if owner_of_addressbook?
+  end
+
+  # nil unless the user picked something else than the page showed: a decision
+  # made elsewhere since then must not be undone by saving the page.
+  def changed_call_choice
+    choice = submitted_call_choice
+    choice if choice != (params[:shown_call_choice].presence_in(CallingHelper::CHOICES) || call_choice(@contact))
+  end
+
+  def unusable_call_choice_reason
+    choice = submitted_call_choice
+    t("contacts.errors.unknown_call_choice") if choice && CallingHelper::CHOICES.exclude?(choice)
+  end
+
+  # The choice that is marked as the contact's own on its page and in the form.
+  def call_choice(contact)
+    screening = contact.effective_screening
+    screening.source == "contact" ? screening.policy : "inherit"
+  end
+
+  # What somebody chose for the contact or one of its groups (see
+  # Contacts::CallFilter).
+  def call_mark(contact)
+    screening = contact.effective_screening
+    screening.policy unless screening.automatic? || screening.source == "addressbook"
+  end
+
+  # Every change is pushed to callscreen, so an unchanged choice is left alone.
+  # Picking the "screen" the server gave a new caller is a change: it makes it
+  # the user's own.
+  def change_call_policy(choice)
+    return if choice.nil?
+    return if choice == call_choice(@contact) && !@contact.effective_screening.automatic?
+
+    Contacts::PolicyChange.call(contact: @contact, policy: choice)
   end
 
   # The groups the user ticked and unticked, against the boxes the page showed:
@@ -355,15 +424,60 @@ class ContactsController < ApplicationController
 
     chosen = Array(params[:group_ids]).map(&:to_i)
     shown = params.key?(:shown_group_ids) ? params[:shown_group_ids].to_s.split(",").map(&:to_i) : @contact.contact_group_ids
-    groups = @addressbook.contact_groups.where(id: chosen | shown).to_a
+    groups = groups_shown.where(id: chosen | shown).to_a
     [groups.select { |group| (chosen - shown).include?(group.id) }, groups.select { |group| (shown - chosen).include?(group.id) }]
   end
 
-  # Clients are told only when the card is another one than before. A group's
-  # own card can list the contact too; it would bring an unticked group back.
-  def announce_update(unticked)
+  def groups_shown
+    owner_of_addressbook? ? @addressbook.contact_groups : @addressbook.contact_groups.without_call_choice
+  end
+
+  def hidden_group_names
+    owner_of_addressbook? ? [] : @addressbook.contact_groups.with_call_choice.pluck(:name)
+  end
+
+  # The groups the contact's card names and those whose own card lists it.
+  def group_names_shown
+    named = @display ? ContactGroup.labels(@display.categories) : []
+    (named | @contact.contact_groups.ordered.pluck(:name)) - hidden_group_names
+  end
+
+  # A guest is not shown these groups, so a save of theirs neither takes the
+  # contact out of one nor puts it in.
+  def with_hidden_groups_of(stored, vcard_data)
+    hidden = hidden_group_names
+    return vcard_data if hidden.empty?
+
+    before, after = [stored, vcard_data].map do |card|
+      Vcard::Parser.categories(card.to_s).select { |name| hidden.include?(ContactGroup.label(name)) }
+    end
+    return vcard_data if before.sort == after.sort
+
+    Vcard::Parser.update_categories(vcard_data, (Vcard::Parser.categories(vcard_data) - after) | before)
+  end
+
+  # A group with a card of its own keeps its members there, where a phone reads
+  # and edits them; only the others are named in the contact's card.
+  def names_without_card(groups)
+    groups.reject { |group| group.cards.any? }.map(&:name)
+  end
+
+  def announce_creation(ticked)
+    @addressbook.record_sync_change!(uri: @contact.uri, change_type: "created")
+    update_group_cards(ticked, [])
+  end
+
+  # Clients are told only when the card is another one than before.
+  def announce_update(ticked, unticked)
     @addressbook.record_sync_change!(uri: @contact.uri, change_type: "modified") if @contact.saved_change_to_etag?
+    update_group_cards(ticked, unticked)
+  end
+
+  def update_group_cards(ticked, unticked)
+    ticked.each { |group| group.enlist!(@contact) }
+    # The save may have removed a group whose last member this was.
     unticked.each { |group| ContactGroup.find_by(id: group.id)&.unlist!(@contact) }
+    @contact.contact_groups.reset
   end
 
   # The block runs in the transaction of a successful save.
@@ -373,7 +487,7 @@ class ContactsController < ApplicationController
       contact.save.tap { |saved| yield if saved && block_given? }
     end
   rescue ActiveRecord::RecordNotUnique
-    contact.errors.add(:base, "Another contact in this address book already uses this UID")
+    contact.errors.add(:base, t("contacts.errors.duplicate_uid"))
     false
   end
 
@@ -410,13 +524,10 @@ class ContactsController < ApplicationController
     share = current_user.accepted_addressbook_shares.find_by(addressbook_id: @addressbook.id)
     return if share&.writable?
 
-    redirect_to all_contacts_path, alert: "You don't have permission to modify this address book."
+    redirect_to all_contacts_path, alert: t("contacts.errors.not_writable")
   end
 
-  def screening_policy_param
-    raw = params[:call_screening_policy].to_s
-    return nil if raw.blank? || raw == "inherit"
-    Addressbook::CALL_SCREENING_POLICIES.include?(raw) ? raw : nil
+  def require_own_addressbook
+    raise ActiveRecord::RecordNotFound unless owner_of_addressbook?
   end
-
 end

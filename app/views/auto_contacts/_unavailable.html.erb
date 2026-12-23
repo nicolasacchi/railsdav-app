@@ -2,16 +2,16 @@
 <div class="auto-banner auto-unavailable">
   <% if reason == "encrypted_addressbook" %>
     <span>
-      <strong>Unknown callers and family copies are not added to your contacts.</strong>
-      You have an encrypted address book, and the server cannot see who is already in it, so it cannot tell whether a
-      caller is new to you. This is deliberate, and it stays this way as long as you have an encrypted address book.
+      <strong><%= t(".encrypted_title") %></strong>
+      <%= t(".encrypted_text") %>
+      <% if Contacts::CallerCapture.private_addressbooks(current_user).exists? %>
+        <%= link_to t(".encrypted_link"), edit_profile_path(anchor: "auto-contacts-book") %>
+      <% end %>
     </span>
   <% else %>
     <span>
-      <strong>Unknown callers and family copies cannot be added to your contacts.</strong>
-      Every address book you have is shared, has an open invitation or has a public link, and other people would see who
-      calls you. <%= link_to "Create an address book", new_addressbook_path %> that you share with nobody, and new
-      callers will be saved there.
+      <strong><%= t(".shared_title") %></strong>
+      <%= t(".shared_text_html", link: link_to(t(".shared_link"), new_addressbook_path)) %>
     </span>
   <% end %>
 </div>

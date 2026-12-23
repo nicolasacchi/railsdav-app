@@ -5,12 +5,12 @@
     <h1><%= @addressbook.displayname %></h1>
   </div>
   <p style="color: var(--muted); margin-bottom: 1.5rem;">
-    Shared by <strong><%= @addressbook.user.username %></strong> &mdash; <%= pluralize(@total, "contact") %>
+    <%= t(".shared_by_html", username: @addressbook.user.username, contacts: t(".contacts", count: @total)) %>
   </p>
 
   <div class="card">
     <% if @contacts.empty? %>
-      <p>No contacts in this address book.</p>
+      <p><%= t(".empty") %></p>
     <% else %>
       <ul class="contact-list">
         <% @contacts.each_with_index do |contact, i| %>
@@ -18,7 +18,7 @@
           <li class="contact-item">
             <div>
               <% if contact.encrypted? %>
-                <div class="contact-name">[Encrypted Contact]</div>
+                <div class="contact-name"><%= t(".encrypted") %></div>
               <% else %>
                 <div class="contact-name"><%= display&.full_name || contact.uri %></div>
                 <% if display&.emails&.any? %>
@@ -34,17 +34,17 @@
       </ul>
 
       <% if @pagy.pages > 1 %>
-        <nav class="pagination" aria-label="Pages">
+        <nav class="pagination" aria-label="<%= t(".pages") %>">
           <% if @pagy.previous %>
-            <a href="<%= public_share_path(params[:token], page: @pagy.previous) %>" class="btn btn-sm">&laquo; Prev</a>
+            <a href="<%= public_share_path(params[:token], page: @pagy.previous) %>" class="btn btn-sm"><%= t(".previous") %></a>
           <% else %>
-            <span class="btn btn-sm disabled">&laquo; Prev</span>
+            <span class="btn btn-sm disabled"><%= t(".previous") %></span>
           <% end %>
-          <span class="pagination-info">Page <%= @pagy.page %> of <%= @pagy.pages %></span>
+          <span class="pagination-info"><%= t(".page_of", page: @pagy.page, pages: @pagy.pages) %></span>
           <% if @pagy.next %>
-            <a href="<%= public_share_path(params[:token], page: @pagy.next) %>" class="btn btn-sm">Next &raquo;</a>
+            <a href="<%= public_share_path(params[:token], page: @pagy.next) %>" class="btn btn-sm"><%= t(".next") %></a>
           <% else %>
-            <span class="btn btn-sm disabled">Next &raquo;</span>
+            <span class="btn btn-sm disabled"><%= t(".next") %></span>
           <% end %>
         </nav>
       <% end %>

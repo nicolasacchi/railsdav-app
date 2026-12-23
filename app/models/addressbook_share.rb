@@ -85,7 +85,7 @@ class AddressbookShare < ApplicationRecord
 
   def public_links_must_be_read_only
     if public_link? && permission != "read"
-      errors.add(:permission, "must be read for public links")
+      errors.add(:permission, :public_link_read_only)
     end
   end
 end

@@ -9,13 +9,20 @@ class ContactGroup < ApplicationRecord
   # left in place for the validation to refuse.
   normalizes :name, with: ->(name) { name.gsub(/[[:space:]&&[^\x00-\x1F]]+/, " ").strip }
   # The name is written into every member's CATEGORIES line.
-  validates :name, format: { without: /[\x00-\x1F\x7F]/, message: "cannot contain control characters" }
+  validates :name, format: { without: /[\x00-\x1F\x7F]/ }
+
+  # What happens when a member calls; nil leaves it to the address book.
+  validates :call_screening_policy, inclusion: { in: Addressbook::CALL_SCREENING_POLICIES }, allow_nil: true
 
   # Categories of one card that become groups. The card keeps all of them; each
   # new group is a write inside the save, which blocks every other writer.
   MAX_PER_CARD = 100
 
   scope :ordered, -> { order(:name) }
+  # Only the owner of the book is shown how calls of a group's members are
+  # handled, and a group with a choice says so by its name.
+  scope :with_call_choice, -> { where.not(call_screening_policy: nil) }
+  scope :without_call_choice, -> { where(call_screening_policy: nil) }
 
   # A group name as a client's card spells it. It is written back into every
   # member's CATEGORIES line, so it never carries a line break or control
@@ -56,9 +63,20 @@ class ContactGroup < ApplicationRecord
 
     owner = remaining.find { |card| card.id == group_contact_id } || remaining.first
     update_column(:group_contact_id, owner&.id) if owner&.id != group_contact_id
-    self.contact_ids = listed_member_ids(remaining) | named_by
+    replace_members!(listed_member_ids(remaining) | named_by)
     # Members saved later join without going through this instance.
     contacts.reset
+  end
+
+  # Puts a contact on the list of the group's card, where a phone looks for it.
+  # Nothing happens when the group has no card.
+  def enlist!(contact)
+    listing = cards
+    return if listing.empty? || listing.any? { |card| Vcard::Parser.lists_member?(card.vcard_data, contact.member_uid) }
+
+    card = listing.find { |candidate| candidate.id == group_contact_id } || listing.first
+    card.rewrite_vcard!(Vcard::Parser.add_member(card.vcard_data, contact.member_uid))
+    addressbook.record_sync_change!(uri: card.uri, change_type: "modified")
   end
 
   # Takes a contact off the lists of the group's cards.
@@ -89,12 +107,15 @@ class ContactGroup < ApplicationRecord
     target
   end
 
-  # One of the two groups the server files auto contacts under, while it holds
-  # any: Keep finds the group by its configured name, and the next capture
-  # would create it again.
+  # One of the two groups the server files auto contacts under.
+  def server_managed?
+    [Railsdav.caller_group_name, Railsdav.family_group_name].any? { |managed| name.casecmp?(self.class.label(managed)) }
+  end
+
+  # While it does, the group can be neither renamed nor deleted: Keep finds it
+  # by its configured name, and the next capture would create it again.
   def holds_auto_contacts?
-    [Railsdav.caller_group_name, Railsdav.family_group_name].any? { |managed| name.casecmp?(self.class.label(managed)) } &&
-      contacts.joins(:auto_contact).exists?
+    server_managed? && contacts.joins(:auto_contact).exists?
   end
 
   # Members whose own card names the group, as opposed to those that only its
@@ -126,6 +147,15 @@ class ContactGroup < ApplicationRecord
   end
 
   private
+
+  # Not contact_ids=, which compares every member that stays with every other.
+  def replace_members!(ids)
+    current = contact_group_memberships.pluck(:contact_id)
+    contact_group_memberships.where(contact_id: current - ids).delete_all
+    rows = (ids - current).map { |contact_id| { contact_id: contact_id, contact_group_id: id } }
+    ContactGroupMembership.insert_all(rows) if rows.any?
+    contact_group_memberships.reset
+  end
 
   # Everyone whose CATEGORIES count.
   def people

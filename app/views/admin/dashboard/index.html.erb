@@ -1,43 +1,43 @@
-<% content_for :title, "Admin dashboard" %>
+<% content_for :title, t(".title") %>
 <%= render "admin/nav" %>
 
 <div class="container">
   <div class="page-header">
-    <h1>Admin dashboard</h1>
+    <h1><%= t(".title") %></h1>
   </div>
 
   <div class="admin-stats">
     <div class="admin-stat-card">
       <div class="admin-stat-number"><%= @total_users %></div>
-      <div class="admin-stat-label">Total users</div>
+      <div class="admin-stat-label"><%= t(".total_users") %></div>
     </div>
     <div class="admin-stat-card">
       <div class="admin-stat-number"><%= @total_contacts %></div>
-      <div class="admin-stat-label">Total contacts</div>
+      <div class="admin-stat-label"><%= t(".total_contacts") %></div>
     </div>
     <div class="admin-stat-card">
       <div class="admin-stat-number"><%= @total_addressbooks %></div>
-      <div class="admin-stat-label">Total address books</div>
+      <div class="admin-stat-label"><%= t(".total_addressbooks") %></div>
     </div>
     <div class="admin-stat-card">
       <div class="admin-stat-number"><%= @recent_signups %></div>
-      <div class="admin-stat-label">Signups (7d)</div>
+      <div class="admin-stat-label"><%= t(".recent_signups") %></div>
     </div>
   </div>
 
   <div class="card" style="margin-top: 2rem;">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-      <h2 style="margin: 0;">Recent users</h2>
-      <%= link_to "View all users", admin_users_path, class: "btn btn-sm btn-primary" %>
+      <h2 style="margin: 0;"><%= t(".recent_users") %></h2>
+      <%= link_to t(".view_all"), admin_users_path, class: "btn btn-sm btn-primary" %>
     </div>
 
     <table class="admin-table">
       <thead>
         <tr>
-          <th>Username</th>
-          <th>Email</th>
-          <th>Admin</th>
-          <th>Joined</th>
+          <th><%= t("admin.user_table.username") %></th>
+          <th><%= t("admin.user_table.email") %></th>
+          <th><%= t("admin.user_table.admin") %></th>
+          <th><%= t("admin.user_table.joined") %></th>
           <th></th>
         </tr>
       </thead>
@@ -48,12 +48,12 @@
             <td><%= user.email || "-" %></td>
             <td>
               <% if user.admin? %>
-                <span class="status-badge status-active">Admin</span>
+                <span class="status-badge status-active"><%= t("admin.user_table.admin") %></span>
               <% end %>
             </td>
             <td><%= admin_time(user.created_at) %></td>
             <td class="admin-actions">
-              <%= link_to "View", admin_user_path(user), class: "btn btn-sm" %>
+              <%= link_to t("admin.user_table.view"), admin_user_path(user), class: "btn btn-sm" %>
             </td>
           </tr>
         <% end %>

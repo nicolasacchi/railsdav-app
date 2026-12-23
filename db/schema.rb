@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
   create_table "addressbook_shares", force: :cascade do |t|
     t.integer "addressbook_id", null: false
     t.datetime "created_at", null: false
@@ -71,6 +71,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
     t.index ["source_contact_id"], name: "index_auto_contacts_on_source_contact_id"
   end
 
+  create_table "contact_calls", force: :cascade do |t|
+    t.integer "contact_id", null: false
+    t.string "call_ref", null: false
+    t.datetime "occurred_at", null: false
+    t.string "status", null: false
+    t.text "summary"
+    t.string "url"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["contact_id", "call_ref"], name: "index_contact_calls_on_contact_id_and_call_ref", unique: true
+    t.index ["contact_id", "occurred_at"], name: "index_contact_calls_on_contact_id_and_occurred_at"
+  end
+
   create_table "contact_group_memberships", force: :cascade do |t|
     t.integer "contact_group_id", null: false
     t.integer "contact_id", null: false
@@ -86,6 +99,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
     t.integer "group_contact_id"
     t.string "name", null: false
     t.datetime "updated_at", null: false
+    t.string "call_screening_policy"
     t.index ["addressbook_id", "name"], name: "index_contact_groups_on_addressbook_id_and_name", unique: true
     t.index ["group_contact_id"], name: "index_contact_groups_on_group_contact_id"
   end
@@ -117,6 +131,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
     t.datetime "updated_at", null: false
     t.string "uri", null: false
     t.text "vcard_data", null: false
+    t.datetime "call_screening_policy_set_at"
     t.index "addressbook_id, CASE WHEN cached_display_name = '' THEN 1 ELSE 0 END, LOWER(cached_display_name)", name: "index_contacts_on_display_order"
     t.index ["addressbook_id", "encrypted"], name: "index_contacts_on_addressbook_id_and_encrypted"
     t.index ["addressbook_id", "uid"], name: "index_contacts_on_addressbook_id_and_uid", unique: true
@@ -128,6 +143,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
     t.string "name", null: false
     t.integer "owner_id", null: false
     t.datetime "updated_at", null: false
+    t.string "join_token_digest"
+    t.datetime "join_token_expires_at"
+    t.index ["join_token_digest"], name: "index_families_on_join_token_digest", unique: true
     t.index ["owner_id"], name: "index_families_on_owner_id"
   end
 
@@ -176,6 +194,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
     t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.string "username", null: false
+    t.string "locale"
+    t.integer "auto_contacts_addressbook_id"
     t.index ["api_token_digest"], name: "index_users_on_api_token_digest", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["username"], name: "index_users_on_username", unique: true
@@ -185,6 +205,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_000002) do
   add_foreign_key "addressbook_shares", "users"
   add_foreign_key "addressbooks", "users"
   add_foreign_key "auto_contacts", "contacts", on_delete: :cascade
+  add_foreign_key "contact_calls", "contacts", on_delete: :cascade
   add_foreign_key "contact_group_memberships", "contact_groups"
   add_foreign_key "contact_group_memberships", "contacts"
   add_foreign_key "contact_groups", "addressbooks"

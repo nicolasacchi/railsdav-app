@@ -1,27 +1,22 @@
 class FamilyMembershipsController < ApplicationController
-  INVITE_NOTICE = "If that address belongs to a registered user, they will see the invitation on their Family page."
+  include RequiresOwnedFamily
 
   # Each invitation mails a registered user, and cancel + re-invite can repeat it.
   rate_limit to: 20, within: 1.hour, only: :create,
              by: -> { current_user.id },
-             with: -> { redirect_to family_path, alert: "Too many invitations. Please try again later." }
+             with: -> { redirect_to family_path, alert: t("family_memberships.create.too_many") }
+
+  before_action :require_owned_family, only: :create
 
   def create
-    family = current_user.family
-    unless family&.owned_by?(current_user)
-      return redirect_to family_path, alert: "Only the family owner can do that."
-    end
-
     # Checked before the address is looked at, so this answer says nothing about it.
-    if family.memberships.count >= Family::MAX_MEMBERS
-      return redirect_to family_path, alert: "Family is full. Remove a member or cancel an invitation first."
-    end
+    return redirect_to family_path, alert: t(".full") unless @family.room_for?
 
     email = params[:email].to_s.strip.downcase
     invitee = User.find_by(email: email) if email.present?
-    invite(family, invitee) if invitee && !family.owned_by?(invitee)
+    invite(@family, invitee) if invitee && !@family.owned_by?(invitee)
 
-    redirect_to family_path, notice: INVITE_NOTICE
+    redirect_to family_path, notice: t(".notice")
   end
 
   def accept
@@ -31,23 +26,29 @@ class FamilyMembershipsController < ApplicationController
     rescue ActiveRecord::RecordNotFound
       # Withdrawn since it was loaded. An id that was never the user's to accept
       # fails in the find above and stays a 404.
-      return redirect_to family_path, alert: "This invitation is no longer valid."
+      return redirect_to family_path, alert: t(".withdrawn")
     end
-    redirect_to family_path, notice: "You joined the family."
+    redirect_to family_path, notice: t(".notice")
   rescue ActiveRecord::RecordInvalid
-    redirect_to family_path, alert: "Leave your current family before joining another."
+    redirect_to family_path, alert: t(".other_family")
   end
 
   def destroy
     membership = removable_memberships.find(params[:id])
+    # Whoever is removed may still have the link and could walk back in, so it
+    # goes off before they do.
+    link_off = membership.accepted? && membership.family.join_link?
+    membership.family.revoke_join_link! if link_off
     membership.destroy!
 
     notice = if membership.user_id == current_user.id
-      "Invitation declined."
+      t(".declined")
     elsif membership.pending?
-      "Invitation cancelled."
+      t(".cancelled")
+    elsif link_off
+      t(".removed_and_link_off")
     else
-      "Member removed."
+      t(".removed")
     end
     redirect_to family_path, notice: notice
   end

@@ -109,6 +109,55 @@ RSpec.describe Family, type: :model do
     end
   end
 
+  describe "the join link" do
+    include ActiveSupport::Testing::TimeHelpers
+
+    let(:user) { create(:user) }
+
+    it "is valid for a week and stored as a digest only" do
+      token = family.create_join_link!
+
+      expect(family.attributes.values).not_to include(token)
+      expect(Family.for_join_token(token)).to eq(family)
+      travel_to(6.days.from_now) { expect(Family.for_join_token(token)).to eq(family) }
+      travel_to(8.days.from_now) do
+        expect(Family.for_join_token(token)).to be_nil
+        expect(family.join_link?).to be(false)
+      end
+    end
+
+    it "is never found by a blank token" do
+      family
+
+      expect(Family.for_join_token(nil)).to be_nil
+      expect(Family.for_join_token("")).to be_nil
+    end
+
+    it "does not let anybody in once it is turned off or replaced, not even from a page opened before" do
+      token = family.create_join_link!
+      opened = Family.for_join_token(token)
+      family.create_join_link!
+
+      expect { opened.join!(user, token: token) }.to raise_error(ActiveRecord::RecordNotFound)
+
+      token = family.create_join_link!
+      opened = Family.for_join_token(token)
+      family.revoke_join_link!
+
+      expect { opened.join!(user, token: token) }.to raise_error(ActiveRecord::RecordNotFound)
+      expect(user.reload.family).to be_nil
+    end
+
+    it "leaves no invitation behind for a user who is in another family" do
+      other = Family.create_for!(owner: user, name: "Bianchi")
+      token = family.create_join_link!
+
+      expect { family.join!(user, token: token) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(family.memberships.where(user: user)).to be_empty
+      expect(user.reload.family).to eq(other)
+    end
+  end
+
   describe "#owned_by?" do
     it "is true only for the owner" do
       member = create(:user)

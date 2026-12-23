@@ -66,6 +66,13 @@ RSpec.describe User, type: :model do
       expect(ab.displayname).to eq("Contacts")
     end
 
+    it "names the default addressbook in the user's language" do
+      registered_in_italian = I18n.with_locale(:it) { create(:user) }
+      chose_italian = create(:user, locale: "it")
+
+      expect([registered_in_italian, chose_italian].map { |user| user.addressbooks.first.displayname }).to all(eq("Contatti"))
+    end
+
     it "leaves invitations sent to its email pending: creating an account proves nothing about the address" do
       ab = create(:addressbook)
       share = create(:addressbook_share, :pending_new_user, addressbook: ab, invited_email: "newbie@example.com")

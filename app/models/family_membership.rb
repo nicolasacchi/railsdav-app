@@ -30,7 +30,7 @@ class FamilyMembership < ApplicationRecord
   rescue ActiveRecord::RecordNotUnique
     # Two acceptances for one user raced past the validation; the partial
     # unique index on accepted memberships decided.
-    errors.add(:user, "is already in a family")
+    errors.add(:user, :already_in_family)
     raise ActiveRecord::RecordInvalid.new(self)
   ensure
     restore_attributes(%w[status]) if status_changed?
@@ -42,6 +42,6 @@ class FamilyMembership < ApplicationRecord
     return if user_id.nil?
     return unless self.class.accepted.where(user_id: user_id).where.not(id: id).exists?
 
-    errors.add(:user, "is already in a family")
+    errors.add(:user, :already_in_family)
   end
 end

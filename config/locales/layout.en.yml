@@ -1,0 +1,26 @@
+en:
+  layouts:
+    application:
+      nav:
+        label: "Main"
+        menu: "Menu"
+        contacts: "Contacts"
+        addressbooks: "Address books"
+        callers: "Callers"
+        family: "Family"
+        pending_invitations:
+          one: "pending invitation"
+          other: "pending invitations"
+        admin: "Admin"
+        profile: "Profile and settings"
+        log_in: "Log in"
+        log_out: "Log out"
+        sign_up: "Sign up"
+      footer:
+        tagline: "Self-hosted CardDAV for people who own their data."
+        terms: "Terms"
+        privacy: "Privacy"
+        cookies: "Cookies"
+      copied: "Copied"
+    mailer:
+      tagline: "Your contacts, your server."

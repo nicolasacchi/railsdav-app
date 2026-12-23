@@ -36,7 +36,7 @@ module Families
         # The source's card says that these captures, one per number, are one
         # person. The one for the number that is calling stays, else the oldest.
         capture, *others = holders.map(&:auto_contact).sort_by { |auto| [ auto.phone == phone ? 0 : 1, auto.contact_id ] }
-        card = copy_vcard(source, uid: capture&.contact&.uid || SecureRandom.uuid)
+        card = copy_vcard(source, to, uid: capture&.contact&.uid || SecureRandom.uuid)
         next nil if card.bytesize > Contact::MAX_VCARD_BYTES
 
         if capture
@@ -70,8 +70,8 @@ module Families
     end
 
     # A card stored before the size limit existed.
-    def self.too_large?(source)
-      copy_vcard(source).bytesize > Contact::MAX_VCARD_BYTES
+    def self.too_large?(source, to)
+      copy_vcard(source, to).bytesize > Contact::MAX_VCARD_BYTES
     end
 
     # Only in private books: a capture in a book that has since been shared
@@ -87,6 +87,7 @@ module Families
       return if others.empty?
 
       kept.update!(call_count: kept.call_count + others.sum(&:call_count))
+      ContactCall.where(contact_id: others.map(&:contact_id)).update_all(contact_id: kept.contact_id)
       others.each(&:discard!)
     end
 
@@ -108,9 +109,9 @@ module Families
       auto
     end
 
-    def self.copy_vcard(source, uid: SecureRandom.uuid)
+    def self.copy_vcard(source, to, uid: SecureRandom.uuid)
       lines = Vcard::Parser.logical_lines(source.vcard_data).select { |line| line.match?(KEPT) && !line.match?(DROPPED) }
-      note = "Shared automatically from #{source.addressbook.user.username}'s contacts."
+      note = I18n.t("auto_contacts.notes.family", username: source.addressbook.user.username, locale: to.locale || I18n.default_locale)
       closing = lines.rindex { |line| line.match?(/\AEND:VCARD\s*\z/i) } || lines.length
       lines.insert(
         closing,

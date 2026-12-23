@@ -1,31 +1,57 @@
-# Files in the config/locales directory are used for internationalization and
-# are automatically loaded by Rails. If you want to use locales other than
-# English, add the necessary files in this directory.
-#
-# To use the locales, use `I18n.t`:
-#
-#     I18n.t "hello"
-#
-# In views, this is aliased to just `t`:
-#
-#     <%= t("hello") %>
-#
-# To use a different locale, set it with `I18n.locale`:
-#
-#     I18n.locale = :es
-#
-# This would use the information in config/locales/es.yml.
-#
-# To learn more about the API, please read the Rails Internationalization guide
-# at https://guides.rubyonrails.org/i18n.html.
-#
-# Be aware that YAML interprets the following case-insensitive strings as
-# booleans: `true`, `false`, `on`, `off`, `yes`, `no`. Therefore, these strings
-# must be quoted to be interpreted as strings. For example:
-#
-#     en:
-#       "yes": yup
-#       enabled: "ON"
-
+# Texts that belong to no single page. Rails brings its own English texts; it.yml
+# holds their Italian counterparts.
 en:
-  hello: "Hello world"
+  language_name: "English"
+
+  authentication:
+    login_required: "Please log in."
+    email_required: "Please set your email address to continue."
+
+  encryption_classification:
+    encrypted_blob: "Encrypted blob"
+    encrypted_vcard: "Encrypted vCard"
+    bootstrap_vcard: "E2E bootstrap marker"
+    plaintext_vcard: "Plaintext vCard"
+    unknown: "Unknown"
+
+  users:
+    default_addressbook:
+      name: "Contacts"
+      description: "Default address book"
+
+  activerecord:
+    attributes:
+      addressbook:
+        call_screening_policy: "When they call"
+      contact:
+        call_screening_policy: "When they call"
+      contact_group:
+        call_screening_policy: "When they call"
+    errors:
+      models:
+        user:
+          attributes:
+            username:
+              invalid: "only allows letters, numbers, dots, hyphens, underscores"
+            auto_contacts_addressbook_id:
+              unusable: "cannot be used: it is encrypted, shared or no longer there"
+        addressbook_share:
+          attributes:
+            permission:
+              public_link_read_only: "must be read for public links"
+        contact:
+          attributes:
+            call_screening_policy:
+              encrypted_contact: "cannot be set on encrypted contacts"
+            vcard_data:
+              too_large: "is too large (maximum is 1 MB)"
+        contact_group:
+          attributes:
+            name:
+              invalid: "cannot contain control characters"
+        spam_number:
+          attributes:
+            phone:
+              invalid: "is not a valid phone number"
+            source:
+              unknown: "must be one of %{sources} or 'feed:<id>'"

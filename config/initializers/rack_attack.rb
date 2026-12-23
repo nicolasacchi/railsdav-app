@@ -54,6 +54,11 @@ Rack::Attack.throttle("registrations per ip", limit: 10, period: 1.hour) do |req
   req.ip if req.post? && normalized_path.call(req) == "/register"
 end
 
+# Links to join a family: opening, joining, and guessing.
+Rack::Attack.throttle("family links per ip", limit: 60, period: 1.hour) do |req|
+  req.ip if normalized_path.call(req).start_with?("/join/")
+end
+
 # What CardDav::Middleware answers; "/dav" without a slash is the DAV root too.
 dav_request = ->(req) { req.path.match?(%r{\A/dav(/|\z)}) }
 

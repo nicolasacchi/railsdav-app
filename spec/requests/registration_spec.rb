@@ -143,6 +143,26 @@ RSpec.describe "Registration", type: :request do
       expect(share.user_id).to eq(user.id)
     end
 
+    it "keeps the mailed token out of the log all the way to the new account" do
+      share = create(:addressbook_share, :pending_new_user, addressbook: addressbook, invited_email: "invited@example.com")
+      token = share.invitation_token
+      output = StringIO.new
+      logger = ActiveSupport::Logger.new(output)
+      Rails.logger.broadcast_to(logger)
+
+      get accept_invitation_path(token: token)
+      follow_redirect!
+      post register_path(invitation: token), params: { user: {
+        email: "invited@example.com", password: "password123", password_confirmation: "password123"
+      } }
+
+      expect(share.reload.status).to eq("accepted")
+      expect(output.string).to include("Redirected to", "Parameters:")
+      expect(output.string).not_to include(token)
+    ensure
+      Rails.logger.stop_broadcasting_to(logger)
+    end
+
     it "forwards the link of an older mail to the invitation once the account exists" do
       share = create(:addressbook_share, :pending_new_user, addressbook: addressbook, invited_email: "invited@example.com")
       create(:user, email: "invited@example.com")

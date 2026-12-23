@@ -1,8 +1,8 @@
-<% content_for :title, @display&.full_name.presence || "Contact" %>
+<% content_for :title, @display&.full_name.presence || t(".title") %>
 <div class="container">
-<h1 class="visually-hidden">Contact</h1>
-<p class="back-link"><%= link_to "← All contacts", all_contacts_path %></p>
+<h1 class="visually-hidden"><%= t(".heading") %></h1>
+<p class="back-link"><%= link_to t("contacts.back"), all_contacts_path %></p>
 <turbo-frame id="contact-detail">
-  <%= render "contacts/detail", contact: @contact, display: @display, addressbook: @addressbook %>
+  <%= render "contacts/detail", contact: @contact, display: @display, addressbook: @addressbook, calls: @calls, group_names: @group_names %>
 </turbo-frame>
 </div>

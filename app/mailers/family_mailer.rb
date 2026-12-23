@@ -4,6 +4,8 @@ class FamilyMailer < ApplicationMailer
   def invitation(membership)
     @owner = membership.family.owner
     @family_url = family_url
-    mail(to: membership.user.email, subject: "#{@owner.username} invited you to their family on #{Railsdav.site_name}")
+    in_language_of(membership.user) do
+      mail(to: membership.user.email, subject: t(".subject", owner: @owner.username, site: Railsdav.site_name))
+    end
   end
 end

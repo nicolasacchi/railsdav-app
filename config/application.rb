@@ -38,6 +38,12 @@ module RailsdavApp
     #
     # The zone whose calendar day goes into the notes of auto-captured callers.
     config.time_zone = ENV.fetch("TIME_ZONE", "UTC")
+
+    # The language used when neither the user nor the browser asks for another
+    # one we have.
+    config.i18n.available_locales = %i[en it]
+    config.i18n.default_locale = ENV["DEFAULT_LOCALE"].presence || :en
+    config.i18n.fallbacks = [:en]
     # config.eager_load_paths << Rails.root.join("extras")
   end
 end

@@ -1,5 +1,5 @@
 class Addressbook < ApplicationRecord
-  CALL_SCREENING_POLICIES = %w[screen allow block].freeze
+  CALL_SCREENING_POLICIES = %w[screen allow voicemail block].freeze
   # MKCOL lets a DAV client create books; cap them so one client cannot grow
   # the per-request authentication work or the account without bound.
   MAX_PER_USER = 20
@@ -16,6 +16,8 @@ class Addressbook < ApplicationRecord
   validates :displayname, presence: true, length: { maximum: 200 }
   validates :description, length: { maximum: 1_000 }, allow_nil: true
   validates :call_screening_policy, inclusion: { in: CALL_SCREENING_POLICIES }
+
+  scope :default_first, -> { order(Arel.sql("CASE WHEN addressbooks.uri = 'default' THEN 0 ELSE 1 END"), :id) }
 
   before_create :set_initial_dav_password
 

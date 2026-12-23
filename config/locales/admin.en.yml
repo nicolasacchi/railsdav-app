@@ -1,0 +1,141 @@
+en:
+  admin:
+    not_authorized: "Not authorized."
+
+    nav:
+      dashboard: "Dashboard"
+      users: "Users"
+      spam_numbers: "Spam DB"
+
+    pagination:
+      previous: "Previous"
+      next: "Next"
+      page_of: "Page %{page} of %{pages}"
+
+    user_table:
+      username: "Username"
+      email: "Email"
+      admin: "Admin"
+      joined: "Joined"
+      view: "View"
+
+    dashboard:
+      index:
+        title: "Admin dashboard"
+        total_users: "Total users"
+        total_contacts: "Total contacts"
+        total_addressbooks: "Total address books"
+        recent_signups: "Signups (7d)"
+        recent_users: "Recent users"
+        view_all: "View all users"
+
+    users:
+      index:
+        title: "Users"
+        new: "New user"
+        search_placeholder: "Search by username or email..."
+        search_label: "Search users"
+        search: "Search"
+        clear: "Clear"
+      new:
+        title: "New user"
+        password_hint: "At least 8 characters, 72 at most."
+        submit: "Create user"
+        cancel: "Cancel"
+      edit:
+        title: "Edit: %{username}"
+        own_admin_rights: "You cannot remove your own admin rights."
+        new_password: "New password (leave blank to keep the current one)"
+        submit: "Update user"
+        cancel: "Cancel"
+      show:
+        details: "User details"
+        username: "Username"
+        email: "Email"
+        admin: "Admin"
+        admin_yes: "Yes"
+        admin_no: "No"
+        joined: "Joined"
+        addressbooks: "Address books"
+        contacts: "Contacts"
+        api_token:
+          heading: "Callscreen API token"
+          explanation_html: "A token of this user's own gives callscreen access to <strong>%{username}</strong> only (it cannot reach other users). Use it in place of the shared global token."
+          status: "Status"
+          active: "Active"
+          not_issued: "Not issued"
+          new_token: "New token:"
+          copy: "Copy token"
+          copy_now: "Copy it now: it is not stored and will not be shown again."
+          issue: "Issue token"
+          rotate: "Rotate token"
+          rotate_confirm: "Rotating invalidates the current token. Continue?"
+          revoke: "Revoke token"
+          revoke_confirm: "Revoke the API token for %{username}?"
+        edit: "Edit user"
+        delete: "Delete user"
+        delete_confirm: "Are you sure you want to delete %{username}? This cannot be undone."
+        back: "Back to users"
+      create:
+        created: "User created."
+      update:
+        updated: "User updated."
+      destroy:
+        own_account: "You cannot delete your own account here."
+        deleted: "User deleted."
+      regenerate_api_token:
+        issued: "API token for %{username} issued."
+      revoke_api_token:
+        revoked: "API token revoked."
+
+    spam_numbers:
+      index:
+        title: "Spam numbers"
+        new: "Add number"
+        search_placeholder: "Search by phone..."
+        search_label: "Search spam numbers"
+        search: "Search"
+        clear: "Clear"
+        phone: "Phone"
+        source: "Source"
+        reports: "Reports"
+        last_seen: "Last seen"
+        first_reported: "First reported"
+        view: "View"
+        empty: "No spam numbers yet."
+      new:
+        title: "Add spam numbers"
+        single: "Single number"
+        phone: "Phone (E.164 or national format)"
+        submit: "Add number"
+        bulk: "Bulk paste"
+        bulk_hint: "One number per line, or comma/space-separated. Numbers are normalized to E.164."
+        bulk_phones: "Phone numbers"
+        import: "Import"
+        cancel: "Cancel"
+      edit:
+        title: "Edit notes: %{phone}"
+        phone_fixed: "The phone number cannot be changed. Remove this entry and add the right number instead."
+        submit: "Update notes"
+        cancel: "Cancel"
+      show:
+        details: "Spam number details"
+        phone: "Phone"
+        source: "Source"
+        report_count: "Report count"
+        first_reported: "First reported"
+        last_seen: "Last seen"
+        submitted_by: "Submitted by"
+        notes: "Notes"
+        edit: "Edit notes"
+        remove: "Remove from Spam DB"
+        remove_confirm: "Remove %{phone} from the spam database? Future calls from this number will go through normal screening."
+        back: "Back to Spam DB"
+      create:
+        created: "Spam number added."
+        imported: "Bulk import: added %{added}, updated %{updated}, skipped %{invalid} invalid."
+        nothing_pasted: "Paste at least one phone number."
+      update:
+        updated: "Notes updated."
+      destroy:
+        removed: "Spam number removed."

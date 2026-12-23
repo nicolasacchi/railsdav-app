@@ -1,0 +1,179 @@
+en:
+  activerecord:
+    errors:
+      models:
+        family:
+          attributes:
+            base:
+              already_in_family: "You are already in a family"
+        family_membership:
+          attributes:
+            base:
+              already_invited: "User is already a member or has a pending invitation"
+              full: "Family is full"
+            user:
+              already_in_family: "is already in a family"
+  families:
+    owner_only: "Only the family owner can do that."
+    create:
+      notice: "Family created."
+    update:
+      notice: "Family renamed."
+    destroy:
+      notice: "Family deleted."
+    leave:
+      notice: "You left the family."
+      not_in_family: "You are not in a family."
+      owner: "You own this family. Delete it instead of leaving."
+    sharing_explainer:
+      example: "For example: the plumber is saved in Anna's contacts and calls Marco, who does not have the number. Marco gets a copy of Anna's contact, so he knows who called."
+      both_ways: "It works the same way between all members: your contacts can be copied to them, and theirs to you. The owner only manages who is in the family."
+      only_on_call: "Nothing is copied until that contact actually calls a member whose calls are screened by a service connected to this server. Members cannot browse each other's address books."
+      understood_calls: "Only calls that were understood count. Spam, and calls that ended before the caller made clear what they wanted, copy nothing."
+      copy_group: "The copy goes into the “%{group}” group of the member who was called. It waits on their Callers page until they keep or remove it, and until then its calls are screened unless they set it to allow or block."
+      copy_content: "The copy contains everything on the card except your notes and groups: also the address, birthday, photo and other numbers."
+      private_book: "It goes into an address book that member shares with nobody. If they share that book later, others can see the copy too."
+      never_shared: "Contacts you have blocked are never shared, and neither are callers added automatically that you have not kept yet."
+      daily_limit: "Each member receives at most %{limit} copies per day."
+      encrypted: "Encrypted address books are never shared."
+      copy_stays: "A copy belongs to the person who received it: it stays with them even after someone leaves or the family is deleted."
+    join_link:
+      heading: "Invite with a link"
+      intro: "For people without an account too: whoever opens the link can create an account and join. Send it only to people you trust. It works for %{days} days, for everyone the family has room for."
+      link: "Invitation link"
+      copy: "Copy invitation link"
+      shown_once: "Copy or send it now: it is shown only once."
+      valid_until: "Valid until %{time}."
+      active: "A link is active until %{time}. It was shown only once: if you no longer have it, create a new one, and the old one stops working."
+      whatsapp: "Send with WhatsApp"
+      whatsapp_message: "Join my family on %{site}, so that we recognise each other's callers: %{url}"
+      create: "Create link"
+      replace: "Create a new link"
+      confirm_replace: "Create a new link? The present one stops working."
+      turn_off: "Turn off"
+    show:
+      title: "Family"
+      what_is_shared: "What is shared"
+      your_addressbooks: "Your address books"
+      opt_out: "Address books are shared unless you opt out: open Settings and untick “Share with my family”."
+      settings_later: "These settings take effect once you are in a family."
+      book_encrypted: "Encrypted — never shared"
+      book_shared: "Shared with family"
+      book_not_shared: "Not shared"
+      settings: "Settings"
+      settings_for: "Settings for %{addressbook}"
+      shared_with_me: "Contacts shared with me"
+      invitations: "Invitations"
+      accepting_means: "Accepting makes you a member of that family. From then on contacts are shared as described under “What is shared” above. You can leave again at any time."
+      invited_you_html: '<span class="share-username">%{owner}</span> invited you to join <span class="share-username">%{family}</span>'
+      invited_at: "invited %{time}"
+      joined_at: "joined %{time}"
+      delete_to_accept: "Delete your current family to accept"
+      leave_to_accept: "Leave your current family to accept"
+      accept: "Accept"
+      decline: "Decline"
+      family_name: "Family name"
+      rename: "Rename"
+      members: "Members"
+      you: "(you)"
+      role_owner: "Owner"
+      role_invited: "Invited"
+      role_member: "Member"
+      cancel_invitation: "Cancel invitation"
+      confirm_cancel: "Cancel the invitation for %{user}?"
+      remove: "Remove"
+      confirm_remove: "Remove %{user} from the family? Contacts already copied stay where they are."
+      pending_invitations:
+        one: "1 invitation pending."
+        other: "%{count} invitations pending."
+      only_member: "You are the only member so far. Nothing is shared until someone accepts an invitation."
+      invite_heading: "Invite someone"
+      full: "This family is full (%{max} people, pending invitations included). Remove a member or cancel an invitation to invite someone else."
+      invite_explanation: "They need an account here already. We email them, and they accept or decline on their own Family page; until then nothing is shared with them. A family can have up to %{max} people, pending invitations included."
+      email: "Email address"
+      email_to_invite: "Email address to invite"
+      invite: "Invite"
+      delete_summary: "Delete family…"
+      delete_explanation: "Everyone is removed and automatic sharing stops for all members. Contacts that were already copied stay where they are. This cannot be undone."
+      delete_button: "Yes, delete this family"
+      confirm_delete: 'Delete the family "%{family}"? This cannot be undone.'
+      leave_summary: "Leave family…"
+      leave_explanation: "Automatic sharing between you and the other members stops. Contacts that were already copied stay where they are. To come back you need a new invitation or a link that still works."
+      leave_button: "Yes, leave this family"
+      confirm_leave: 'Leave the family "%{family}"?'
+      connect_phone: "Connect your phone"
+      connect_phone_explanation: "Your contacts appear on your phone, and what you change there is saved here. It takes a few minutes."
+      start_heading: "Start a family"
+      start_explanation: "A family is a small group of people who trust each other, up to %{max}. When a contact saved by one member calls another member, that member gets a copy automatically, so everyone recognises the caller. Next you invite people by email, and each of them has to accept."
+      create: "Create family"
+  family_links:
+    destroy:
+      notice: "The link is turned off."
+    join:
+      notice: "You joined the family."
+    show:
+      title: "Join a family"
+      invited_html: "<strong>%{owner}</strong> invites you to join the family <strong>%{family}</strong> on %{site}."
+      sharing_summary: "When a contact of one member calls another member, that member automatically gets a copy of the contact."
+      already_member: "You are already in this family."
+      to_family: "Go to the Family page"
+      connect_phone: "Connect your phone"
+      in_other_family: "You are in another family. Leave it on the Family page, then open this link again."
+      owns_other_family: "You own another family. Delete it on the Family page, then open this link again."
+      full: "This family is full. Ask %{owner} to make room, then open this link again."
+      full_log_in: "If you were invited by email, log in: your place is kept."
+      what_is_shared: "What is shared"
+      join_as_html: "You are logged in as <strong>%{user}</strong>. You can leave the family again at any time."
+      join: "Join"
+      account_needed: "To join you need an account here. You can leave the family again at any time."
+      create_account: "Create an account"
+      log_in: "Log in"
+    invalid:
+      title: "This link does not work"
+      explanation: "It is wrong, has expired or was turned off. Ask the person who sent it to you for a new one."
+  family_memberships:
+    create:
+      notice: "If that address belongs to a registered user, they will see the invitation on their Family page."
+      full: "Family is full. Remove a member or cancel an invitation first."
+      too_many: "Too many invitations. Please try again later."
+    accept:
+      notice: "You joined the family."
+      withdrawn: "This invitation is no longer valid."
+      other_family: "Leave your current family before joining another."
+    destroy:
+      declined: "Invitation declined."
+      cancelled: "Invitation cancelled."
+      removed: "Member removed."
+      removed_and_link_off: "Member removed. The invitation link is turned off too, so that they cannot use it to come back."
+  family_mailer:
+    invitation:
+      subject: "%{owner} invited you to their family on %{site}"
+      greeting: "Hi,"
+      intro: "%{owner} invited you to join their family on %{site}."
+      intro_html: "<strong>%{owner}</strong> invited you to join their family on <strong>%{site}</strong>."
+      explanation: "Family members automatically receive a copy of each other's contacts when one of those contacts calls them. Nothing is shared unless you accept."
+      button: "Review invitation"
+      review: "Review the invitation:"
+      unexpected: "If you weren't expecting this, you can ignore this email or decline the invitation on your Family page."
+  invitations:
+    invalid: "Invalid or expired invitation."
+    expired: "This invitation has expired."
+    accepted: "You now have access to %{addressbook}."
+    other_account: "This invitation was sent to a different account."
+    log_in: "Please log in to accept the invitation."
+  registrations:
+    closed: "Registration is not available."
+    create:
+      notice: "Account created successfully."
+    new:
+      title: "Create account"
+      subtitle: "Start syncing your contacts in minutes."
+      join_subtitle: "Then you can join the family %{family}."
+      email_placeholder: "you@example.com"
+      username_placeholder: "Optional — auto-generated if blank"
+      password_hint: "At least 8 characters, 72 at most."
+      confirm_password: "Confirm password"
+      confirm_password_placeholder: "Type your password again"
+      submit: "Create account"
+      have_account: "Already have an account?"
+      log_in: "Log in"

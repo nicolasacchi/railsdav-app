@@ -6,12 +6,12 @@ class InvitationsController < ApplicationController
     share = AddressbookShare.find_by(invitation_token: params[:token], status: "pending")
 
     unless share
-      redirect_to login_path, alert: "Invalid or expired invitation."
+      redirect_to login_path, alert: t("invitations.invalid")
       return
     end
 
     if share.invitation_expired?
-      redirect_to login_path, alert: "This invitation has expired."
+      redirect_to login_path, alert: t("invitations.expired")
       return
     end
 
@@ -31,13 +31,13 @@ class InvitationsController < ApplicationController
     if current_user
       if current_user.id == invitee_id
         share.update!(user_id: invitee_id, status: "accepted", invitation_token: nil)
-        redirect_to all_contacts_path, notice: "You now have access to #{share.addressbook.displayname}."
+        redirect_to all_contacts_path, notice: t("invitations.accepted", addressbook: share.addressbook.displayname)
       else
-        redirect_to all_contacts_path, alert: "This invitation was sent to a different account."
+        redirect_to all_contacts_path, alert: t("invitations.other_account")
       end
     else
       session[:return_to] = accept_invitation_path(token: params[:token])
-      redirect_to login_path, notice: "Please log in to accept the invitation."
+      redirect_to login_path, notice: t("invitations.log_in")
     end
   end
 end

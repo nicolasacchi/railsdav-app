@@ -67,13 +67,85 @@ RSpec.describe Contacts::PhoneLookup do
       expect(result.policy).to eq("allow")
     end
 
-    it "prefers the strictest policy when the same number appears in multiple of the user's addressbooks (block > allow > screen)" do
-      ab_allow = create(:addressbook, user: user, call_screening_policy: "allow", uri: "ab-a")
-      ab_block = create(:addressbook, user: user, call_screening_policy: "block", uri: "ab-b")
-      make_contact(addressbook: ab_allow, phone: "+393331234567")
-      make_contact(addressbook: ab_block, phone: "+393331234567")
-      result = described_class.find_by_e164("+393331234567", user: user)
-      expect(result.policy).to eq("block")
+    it "prefers the strictest default when several of the user's addressbooks have the number (block > allow > voicemail > screen)" do
+      %w[screen voicemail allow block].each do |policy|
+        book = create(:addressbook, user: user, call_screening_policy: policy)
+        contact = make_contact(addressbook: book, phone: "+393331234567")
+        result = described_class.find_by_e164("+393331234567", user: user)
+        expect(result).to have_attributes(contact: contact, policy: policy)
+      end
+    end
+
+    context "when several of the user's contacts have the number and somebody chose" do
+      let(:phone) { "+393331234567" }
+
+      def answer
+        described_class.find_by_e164(phone, user: user)
+      end
+
+      def choose(contact, policy, at: Time.current)
+        Contacts::PolicyChange.call(contact: contact, policy: policy, decided_at: at)
+      end
+
+      it "follows a choice for one of them over the default of the other's addressbook" do
+        strict = create(:addressbook, user: user, call_screening_policy: "block")
+        make_contact(addressbook: strict, phone: phone, name: "Mario")
+        casa = make_contact(addressbook: addressbook, phone: phone, name: "Casa")
+
+        %w[allow voicemail screen].each do |policy|
+          choose(casa, policy)
+          expect(answer).to have_attributes(contact: casa, policy: policy)
+        end
+      end
+
+      it "follows the choice of a group over the default of the other's addressbook" do
+        open_book = create(:addressbook, user: user, call_screening_policy: "allow")
+        make_contact(addressbook: open_book, phone: phone, name: "Mario")
+        casa = make_contact(addressbook: addressbook, phone: phone, name: "Casa")
+        group = create(:contact_group, addressbook: addressbook, call_screening_policy: "voicemail")
+        create(:contact_group_membership, contact: casa, contact_group: group)
+
+        expect(answer).to have_attributes(contact: casa, policy: "voicemail")
+      end
+
+      it "follows the latest of several choices, except that a block stays" do
+        old = make_contact(addressbook: addressbook, phone: phone, policy: "allow", name: "Old")
+        first = make_contact(addressbook: addressbook, phone: phone, name: "First")
+        second = make_contact(addressbook: addressbook, phone: phone, name: "Second")
+
+        choose(first, "voicemail", at: 2.hours.ago)
+        expect(answer).to have_attributes(contact: first, policy: "voicemail")
+
+        choose(second, "screen", at: 1.hour.ago)
+        expect(answer).to have_attributes(contact: second, policy: "screen")
+
+        choose(old, "block", at: 3.hours.ago)
+        expect(answer).to have_attributes(contact: old, policy: "block")
+      end
+
+      it "does not take a choice that was taken back for a choice" do
+        first = make_contact(addressbook: addressbook, phone: phone, policy: "voicemail", name: "First")
+        choose(make_contact(addressbook: addressbook, phone: phone, name: "Second"), "inherit")
+
+        expect(answer).to have_attributes(contact: first, policy: "voicemail")
+      end
+
+      it "follows the default of a saved contact's addressbook over the screen of a capture nobody decided about" do
+        captured = make_contact(addressbook: addressbook, phone: phone, policy: "screen", name: "? Mario")
+        AutoContact.create!(contact: captured, kind: "caller", phone: phone, written_etag: captured.etag)
+        saved = make_contact(addressbook: create(:addressbook, user: user, call_screening_policy: "voicemail"), phone: phone)
+
+        expect(answer).to have_attributes(contact: saved, policy: "voicemail")
+      end
+    end
+
+    it "ranks a contact by what its group decides" do
+      make_contact(addressbook: addressbook, phone: "+393331234567", policy: "allow")
+      grouped = make_contact(addressbook: addressbook, phone: "+393331234567", name: "Grouped")
+      group = create(:contact_group, addressbook: addressbook, name: "Nuisance", call_screening_policy: "block")
+      create(:contact_group_membership, contact: grouped, contact_group: group)
+
+      expect(described_class.find_by_e164("+393331234567", user: user)).to have_attributes(contact: grouped, policy: "block")
     end
 
     it "scopes to the given user's addressbooks (does not leak from other users)" do
@@ -176,6 +248,14 @@ RSpec.describe Contacts::PhoneLookup do
       it "ignores a contact blocked through the member's addressbook policy" do
         member_book.update!(call_screening_policy: "block")
         make_contact(addressbook: member_book, phone: phone)
+        expect(described_class.find_by_e164(phone, user: user)).to be_nil
+      end
+
+      it "ignores a contact in a group the member blocks" do
+        theirs = make_contact(addressbook: member_book, phone: phone)
+        group = create(:contact_group, addressbook: member_book, call_screening_policy: "block")
+        create(:contact_group_membership, contact: theirs, contact_group: group)
+
         expect(described_class.find_by_e164(phone, user: user)).to be_nil
       end
 

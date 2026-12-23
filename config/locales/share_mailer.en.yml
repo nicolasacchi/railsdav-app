@@ -1,0 +1,24 @@
+en:
+  share_mailer:
+    invitation_existing_user:
+      subject: "%{owner} shared an address book with you"
+      greeting: "Hi,"
+      intro_html: "<strong>%{owner}</strong> shared the address book <strong>%{addressbook}</strong> with you (%{access})."
+      intro: "%{owner} shared the address book \"%{addressbook}\" with you (%{access})."
+      access:
+        read: "read access"
+        write: "write access"
+      button: "Accept invitation"
+      open_link: "Or open this link:"
+      accept_link: "Accept the invitation:"
+      expiry: "This invitation expires in 7 days. If you weren't expecting this, you can ignore this email."
+    invitation_new_user:
+      subject: "%{owner} invited you to %{site}"
+      greeting: "Hi,"
+      intro_html: "<strong>%{owner}</strong> invited you to <strong>%{site}</strong> and shared the address book <strong>%{addressbook}</strong> with you."
+      intro: "%{owner} invited you to %{site} and shared the address book \"%{addressbook}\" with you."
+      button: "Accept invitation"
+      open_link: "Or open this link:"
+      accept_link: "Accept the invitation:"
+      no_account: "If you don't have an account yet, you will be asked to create one."
+      expiry: "This invitation expires in 7 days. If you weren't expecting this, you can ignore this email."

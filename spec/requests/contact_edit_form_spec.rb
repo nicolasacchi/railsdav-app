@@ -169,6 +169,17 @@ RSpec.describe "Contact form", type: :request do
       end
     end
 
+    it "offers the five choices for calls and sets a contact back to the address book's" do
+      contact.update!(call_screening_policy: "block")
+      open_form
+      options = field("call_screening_policy").css("option")
+      expect(options.map(&:text)).to eq(["Let through", "Screen", "Voicemail", "Block", "Same as the address book"])
+      expect(options.find { |option| option["selected"] }["value"]).to eq("block")
+
+      submit_form("call_screening_policy" => "inherit")
+      expect(contact.reload.call_screening_policy).to be_nil
+    end
+
     describe "groups" do
       let!(:list) { store("list", "KIND:group", "FN:Tennis", "MEMBER:urn:uuid:edit-1", "MEMBER:urn:uuid:zoe") }
 
@@ -215,6 +226,37 @@ RSpec.describe "Contact form", type: :request do
         expect(book.sync_changes.where("sync_token > ?", token).pluck(:uri, :change_type)).to eq([["list.vcf", "modified"]])
       end
 
+      it "puts a ticked member on the group's own card, not into the contact's, and tells the clients" do
+        ann = store("ann", "FN:Ann", "N:;Ann;;;")
+        card = ann.vcard_data
+        open_form(ann)
+        token = book.reload.sync_token
+        submit_form("group_ids[]" => book.contact_groups.find_by!(name: "Tennis").id)
+
+        expect(groups_of(ann)).to eq(["Tennis"])
+        expect(Vcard::Parser.member_uids(list.reload.vcard_data)).to eq(%w[edit-1 zoe ann])
+        expect(ann.reload.vcard_data).to eq(card)
+        expect(book.sync_changes.where("sync_token > ?", token).pluck(:uri, :change_type)).to eq([["list.vcf", "modified"]])
+
+        dav_put "/dav/#{user.username}/contacts/#{book.uri}/list.vcf", user: user,
+                body: Vcard::Parser.remove_member(list.vcard_data, "ann")
+        expect(groups_of(ann)).to be_empty
+
+        get addressbook_contact_path(book.uri, contact.uri)
+        expect(response.parsed_body.css(".group-badge").map(&:text)).to eq(["Tennis"])
+      end
+
+      it "files a new contact on the card of one ticked group and names the other in its own" do
+        work = book.contact_groups.create!(name: "Work")
+        post addressbook_contacts_path(book.uri),
+             params: { first_name: "Bea", group_ids: ["", work.id, book.contact_groups.find_by!(name: "Tennis").id] }
+
+        bea = book.contacts.find_by!(cached_display_name: "Bea")
+        expect(groups_of(bea)).to contain_exactly("Tennis", "Work")
+        expect(Vcard::Parser.categories(bea.vcard_data)).to eq(["Work"])
+        expect(Vcard::Parser.member_uids(list.reload.vcard_data)).to include(bea.uid)
+      end
+
       it "does not undo what a phone did to the list while the page was open" do
         zoe = store("zoe", "FN:Zoe", "N:;Zoe;;;")
         ann = store("ann", "FN:Ann", "N:;Ann;;;")
@@ -254,7 +296,7 @@ RSpec.describe "Contact form", type: :request do
         expect(contact.reload).to have_attributes(vcard_data: synced, call_screening_policy: nil)
         expect(field("first_name")["value"]).to eq("Mario")
         expect(form.css("[name='phones[]']").map { |input| input["value"].to_s }).to eq(["+393331234567", "+390212345678", ""])
-        expect(unsaved).to eq("First name" => "Maria <b>", "Call screening" => "Block")
+        expect(unsaved).to eq("First name" => "Maria <b>", "When they call" => "Block")
       end
 
       it "saves the edit when it is made again on the returned form" do
@@ -289,7 +331,60 @@ RSpec.describe "Contact form", type: :request do
       end
     end
 
+    describe "a decision about calls made while the page is open" do
+      def decide(policy)
+        Contacts::PolicyChange.call(contact: Contact.find(contact.id), policy: policy)
+      end
+
+      it "is kept when the user changed something else" do
+        open_form
+        decide("block")
+        submit_form("nickname" => "Mimmo")
+
+        expect(contact.reload.call_screening_policy).to eq("block")
+        expect(contact.vcard_data).to include("NICKNAME:Mimmo")
+      end
+
+      it "gives way to a choice the user makes on the page" do
+        open_form
+        decide("block")
+        submit_form("call_screening_policy" => "voicemail")
+
+        expect(contact.reload.call_screening_policy).to eq("voicemail")
+      end
+
+      it "is kept after a rejected save, too" do
+        open_form
+        decide("block")
+        submit_form("raw_vcard" => "oops")
+        expect(field("call_screening_policy").at_css("option[selected]")["value"]).to eq("block")
+
+        submit_form("raw_vcard" => "")
+        expect(contact.reload.call_screening_policy).to eq("block")
+      end
+
+      it "is not listed among what the user had entered" do
+        open_form
+        decide("block")
+        sync_from_phone(stored.sub("END:VCARD", "NICKNAME:Mimmo\r\nEND:VCARD"))
+        submit_form("first_name" => "Maria")
+
+        expect(response.parsed_body.css("#unsaved-input dt").map(&:text)).to eq(["First name"])
+      end
+    end
+
     describe "a rejected save" do
+      it "keeps the choice for calls on the form, and saves it only with the contact" do
+        open_form
+        submit_form("raw_vcard" => "oops", "call_screening_policy" => "voicemail")
+
+        expect(field("call_screening_policy").at_css("option[selected]")["value"]).to eq("voicemail")
+        expect(contact.reload.call_screening_policy).to be_nil
+
+        submit_form("raw_vcard" => "")
+        expect(contact.reload.call_screening_policy).to eq("voicemail")
+      end
+
       it "shows the stored contact after a bad raw vCard, so clearing the box empties nothing" do
         open_form
         submit_form("raw_vcard" => "oops")
@@ -358,6 +453,12 @@ RSpec.describe "Contact form", type: :request do
   end
 
   describe "creating" do
+    it "saves the choice for calls with a new contact" do
+      post addressbook_contacts_path(book.uri), params: { first_name: "Ann", call_screening_policy: "voicemail" }
+
+      expect(book.contacts.order(:id).last.call_screening_policy).to eq("voicemail")
+    end
+
     it "accepts a pasted card that has no UID" do
       expect {
         post addressbook_contacts_path(book.uri),

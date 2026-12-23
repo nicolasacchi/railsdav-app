@@ -1,0 +1,26 @@
+it:
+  layouts:
+    application:
+      nav:
+        label: "Principale"
+        menu: "Menu"
+        contacts: "Contatti"
+        addressbooks: "Rubriche"
+        callers: "Chi ha chiamato"
+        family: "Famiglia"
+        pending_invitations:
+          one: "invito in attesa"
+          other: "inviti in attesa"
+        admin: "Amministrazione"
+        profile: "Profilo e impostazioni"
+        log_in: "Accedi"
+        log_out: "Esci"
+        sign_up: "Registrati"
+      footer:
+        tagline: "CardDAV sul tuo server, per chi vuole tenere i propri dati."
+        terms: "Termini"
+        privacy: "Privacy"
+        cookies: "Cookie"
+      copied: "Copiato"
+    mailer:
+      tagline: "I tuoi contatti, il tuo server."

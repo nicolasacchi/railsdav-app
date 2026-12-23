@@ -1,0 +1,12 @@
+/* ========== Connect your phone ========== */
+
+.phone-setup > .text-muted { margin-bottom: 1rem; }
+.phone-setup .card p { margin-bottom: 0.75rem; }
+
+.setup-steps { margin: 0 0 0.75rem 1.25rem; color: var(--text-light); font-size: 0.95rem; }
+.setup-steps li { margin-bottom: 0.75rem; }
+.setup-steps .actions { margin-top: 0.5rem; }
+
+.setup-values { margin-top: 0.5rem; }
+.setup-values dt { color: var(--muted); font-size: 0.85rem; }
+.setup-values dd { margin: 0 0 0.35rem; overflow-wrap: anywhere; }

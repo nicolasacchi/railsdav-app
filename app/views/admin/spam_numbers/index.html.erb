@@ -1,18 +1,18 @@
-<% content_for :title, "Spam numbers" %>
+<% content_for :title, t(".title") %>
 <%= render "admin/nav" %>
 
 <div class="container">
   <div class="page-header">
-    <h1>Spam numbers</h1>
-    <%= link_to "Add number", new_admin_spam_number_path, class: "btn btn-primary" %>
+    <h1><%= t(".title") %></h1>
+    <%= link_to t(".new"), new_admin_spam_number_path, class: "btn btn-primary" %>
   </div>
 
   <div class="card" style="margin-bottom: 1.5rem;">
     <%= form_tag admin_spam_numbers_path, method: :get, local: true, style: "display: flex; gap: 0.5rem;" do %>
-      <input type="text" name="q" value="<%= params[:q] %>" placeholder="Search by phone..." aria-label="Search spam numbers" class="search-input" style="flex: 1;">
-      <button type="submit" class="btn btn-primary btn-sm">Search</button>
+      <input type="text" name="q" value="<%= params[:q] %>" placeholder="<%= t(".search_placeholder") %>" aria-label="<%= t(".search_label") %>" class="search-input" style="flex: 1;">
+      <button type="submit" class="btn btn-primary btn-sm"><%= t(".search") %></button>
       <% if params[:q].present? %>
-        <%= link_to "Clear", admin_spam_numbers_path, class: "btn btn-sm" %>
+        <%= link_to t(".clear"), admin_spam_numbers_path, class: "btn btn-sm" %>
       <% end %>
     <% end %>
   </div>
@@ -21,11 +21,11 @@
     <table class="admin-table">
       <thead>
         <tr>
-          <th>Phone</th>
-          <th>Source</th>
-          <th>Reports</th>
-          <th>Last seen</th>
-          <th>First reported</th>
+          <th><%= t(".phone") %></th>
+          <th><%= t(".source") %></th>
+          <th><%= t(".reports") %></th>
+          <th><%= t(".last_seen") %></th>
+          <th><%= t(".first_reported") %></th>
           <th></th>
         </tr>
       </thead>
@@ -38,12 +38,12 @@
             <td><%= admin_time(sn.last_seen_at) %></td>
             <td><%= admin_time(sn.first_reported_at) %></td>
             <td class="admin-actions">
-              <%= link_to "View", admin_spam_number_path(sn), class: "btn btn-sm" %>
+              <%= link_to t(".view"), admin_spam_number_path(sn), class: "btn btn-sm" %>
             </td>
           </tr>
         <% end %>
         <% if @spam_numbers.empty? %>
-          <tr><td colspan="6" class="text-muted" style="text-align: center;">No spam numbers yet.</td></tr>
+          <tr><td colspan="6" class="text-muted" style="text-align: center;"><%= t(".empty") %></td></tr>
         <% end %>
       </tbody>
     </table>
@@ -52,11 +52,11 @@
     <% if total_pages > 1 %>
       <div class="admin-pagination">
         <% if @page > 1 %>
-          <%= link_to "Previous", admin_spam_numbers_path(page: @page - 1, q: params[:q]), class: "btn btn-sm" %>
+          <%= link_to t("admin.pagination.previous"), admin_spam_numbers_path(page: @page - 1, q: params[:q]), class: "btn btn-sm" %>
         <% end %>
-        <span>Page <%= @page %> of <%= total_pages %></span>
+        <span><%= t("admin.pagination.page_of", page: @page, pages: total_pages) %></span>
         <% if @page < total_pages %>
-          <%= link_to "Next", admin_spam_numbers_path(page: @page + 1, q: params[:q]), class: "btn btn-sm" %>
+          <%= link_to t("admin.pagination.next"), admin_spam_numbers_path(page: @page + 1, q: params[:q]), class: "btn btn-sm" %>
         <% end %>
       </div>
     <% end %>

@@ -92,14 +92,14 @@ class SpamNumber < ApplicationRecord
   def phone_is_valid_e164
     return if phone.blank?
     parsed = Phonelib.parse(phone.to_s, Railsdav.phone_default_country)
-    errors.add(:phone, "is not a valid phone number") unless parsed.valid?
+    errors.add(:phone, :invalid) unless parsed.valid?
   end
 
   def source_is_known
     return if source.blank?
     return if SOURCES_WHITELIST.include?(source)
     return if source.match?(FEED_SOURCE_FORMAT)
-    errors.add(:source, "must be one of #{SOURCES_WHITELIST.join(', ')} or 'feed:<id>'")
+    errors.add(:source, :unknown, sources: SOURCES_WHITELIST.join(", "))
   end
 
   def default_timestamps

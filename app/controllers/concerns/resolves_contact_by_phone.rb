@@ -6,13 +6,15 @@ module ResolvesContactByPhone
 
   private
 
-  # Strictest-policy match within the user's OWN books, mirroring PhoneLookup so
-  # a policy write targets the same contact a subsequent lookup would surface.
+  # The match within the user's OWN books that a subsequent lookup surfaces.
   def existing_contact_for(e164)
-    Contacts::PhoneLookup.strictest(Contacts::PhoneLookup.own_contacts(e164, user: @api_user))
+    Contacts::PhoneLookup.deciding(Contacts::PhoneLookup.own_contacts(e164, user: @api_user))
   end
 
+  # Where a number nobody had is saved once the user decides about it. Never an
+  # encrypted book: the card is written in the clear.
   def target_addressbook_for_api_user
-    @api_user.addressbooks.find_by(uri: "default") || @api_user.addressbooks.order(:id).first
+    Contacts::CallerCapture.target_addressbook(@api_user) ||
+      @api_user.addressbooks.where(encryption_enabled: false).default_first.first
   end
 end

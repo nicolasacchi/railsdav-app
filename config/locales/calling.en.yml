@@ -1,0 +1,28 @@
+en:
+  calling:
+    heading: "When they call"
+    policies:
+      allow: "Let through"
+      screen: "Screen"
+      voicemail: "Voicemail"
+      block: "Block"
+      inherit: "Same as the address book"
+    hints:
+      allow: "No questions: your phone rings. If it has just rung or you do not answer, they leave a message."
+      screen: "The assistant asks who it is and why they are calling."
+      voicemail: "Straight to a message. Your phone does not ring."
+      block: "The call is rejected."
+      inherit: "The choice made for their groups or for the address book applies."
+    sources:
+      contact: "Chosen for this contact."
+      automatic: "You have not decided yet, so the assistant asks who it is and why they are calling."
+      group: "Chosen for the group \"%{name}\"."
+      addressbook: "Chosen for the address book \"%{name}\"."
+    call_statuses:
+      completed: "Left a message"
+      voicemail: "Left a message"
+      legit: "OK"
+      uncertain: "Unclear"
+      unknown: "No message"
+      spam: "Spam"
+      failed: "Failed"

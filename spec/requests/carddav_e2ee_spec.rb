@@ -146,6 +146,8 @@ RSpec.describe "CardDAV E2EE Support", type: :request do
         contact.update!(call_screening_policy: "screen")
         AutoContact.create!(contact: contact, kind: "caller", phone: "+393331234567", call_summary: "Asked for a call back",
                             written_etag: contact.etag)
+        ContactCall.record!(contact: contact, ref: "call-1", occurred_at: Time.current, status: "legit",
+                            summary: "Asked for a call back")
       end
 
       it "is encrypted, and what the server knew about the call goes" do
@@ -155,16 +157,19 @@ RSpec.describe "CardDAV E2EE Support", type: :request do
         expect(contact.reload).to be_encrypted
         expect(contact.call_screening_policy).to be_nil
         expect(AutoContact.where(contact_id: contact.id)).to be_empty
+        expect(ContactCall.where(contact_id: contact.id)).to be_empty
       end
 
       it "still answers 409 for a policy the user chose" do
-        contact.update!(call_screening_policy: "allow")
+        %w[block screen].each do |policy|
+          Contacts::PolicyChange.call(contact: contact, policy: policy)
 
-        encrypt!
+          encrypt!
 
-        expect(response).to have_http_status(409)
-        expect(contact.reload).not_to be_encrypted
-        expect(contact.auto_contact).to be_present
+          expect(response).to have_http_status(409)
+          expect(contact.reload).not_to be_encrypted
+          expect(contact.auto_contact).to be_present
+        end
       end
     end
 

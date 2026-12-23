@@ -17,14 +17,18 @@ class User < ApplicationRecord
   scope :recent, -> { order(created_at: :desc) }
 
   normalizes :email, with: ->(e) { e.strip.downcase }
+  # nil: the browser's language.
+  normalizes :locale, with: ->(locale) { locale.presence }
 
   validates :username, presence: true,
                        uniqueness: { case_sensitive: false },
-                       format: { with: /\A[a-z0-9._-]+\z/i, message: "only allows letters, numbers, dots, hyphens, underscores" }
+                       format: { with: /\A[a-z0-9._-]+\z/i }
   validates :email, presence: true,
                     uniqueness: { case_sensitive: false },
                     format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :password, length: { minimum: 8 }, allow_nil: true
+  validates :locale, inclusion: { in: ->(_user) { I18n.available_locales.map(&:to_s) } }, allow_nil: true
+  validate :auto_contacts_addressbook_can_be_used, if: :auto_contacts_addressbook_id_changed?
 
   before_validation :generate_username_from_email, on: :create
   after_create :create_default_addressbook
@@ -73,6 +77,13 @@ class User < ApplicationRecord
 
   private
 
+  def auto_contacts_addressbook_can_be_used
+    return if auto_contacts_addressbook_id.nil?
+    return if Contacts::CallerCapture.private_addressbooks(self).exists?(auto_contacts_addressbook_id)
+
+    errors.add(:auto_contacts_addressbook_id, :unusable)
+  end
+
   def generate_username_from_email
     return if username.present? || email.blank?
 
@@ -89,6 +100,7 @@ class User < ApplicationRecord
   end
 
   def create_default_addressbook
-    addressbooks.create!(uri: "default", displayname: "Contacts", description: "Default address book")
+    name, description = I18n.t([:name, :description], scope: "users.default_addressbook", locale: locale || I18n.locale)
+    addressbooks.create!(uri: "default", displayname: name, description: description)
   end
 end

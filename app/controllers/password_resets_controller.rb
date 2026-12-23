@@ -10,25 +10,25 @@ class PasswordResetsController < ApplicationController
     if user
       PasswordResetMailer.reset_email(user).deliver_later
     end
-    redirect_to login_path, notice: "If that email is registered, you'll receive a password reset link shortly."
+    redirect_to login_path, notice: t(".link_sent")
   end
 
   def edit
     @user = User.find_by_password_reset_token(params[:token])
     if @user.nil?
-      redirect_to login_path, alert: "Password reset link is invalid or has expired."
+      redirect_to login_path, alert: t("password_resets.invalid_link")
     end
   end
 
   def update
     @user = User.find_by_password_reset_token(params[:token])
     if @user.nil?
-      return redirect_to login_path, alert: "Password reset link is invalid or has expired."
+      return redirect_to login_path, alert: t("password_resets.invalid_link")
     end
 
     if @user.update(password: params[:password], password_confirmation: params[:password_confirmation])
       start_session_for(@user)
-      redirect_to all_contacts_path, notice: "Password has been reset. You are now logged in."
+      redirect_to all_contacts_path, notice: t(".password_reset")
     else
       render :edit, status: :unprocessable_content
     end

@@ -31,13 +31,13 @@ RSpec.describe EnrichCallerContactJob, type: :job do
     ENV["ENRICHMENT_ENABLED"] = saved_switch
   end
 
-  def capture
-    vcard = Vcard::Parser.generate(full_name: phone, phones: [phone], categories: [Railsdav.caller_group_name])
+  def capture(number: phone, book: self.book, **attrs)
+    vcard = Vcard::Parser.generate(full_name: number, phones: [number], categories: [Railsdav.caller_group_name])
     contact = book.contacts.create!(uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard, call_screening_policy: "screen")
-    AutoContact.create!(
-      contact: contact, kind: "caller", phone: phone, last_call_at: Time.current, last_call_status: "legit",
+    AutoContact.create!({
+      contact: contact, kind: "caller", phone: number, last_call_at: Time.current, last_call_status: "legit",
       enrichment_status: "pending", written_etag: contact.etag
-    )
+    }.merge(attrs))
   end
 
   def run_retries_immediately
@@ -143,6 +143,113 @@ RSpec.describe EnrichCallerContactJob, type: :job do
 
     expect(auto.reload.enrichment_status).to eq("failed")
     expect(adapter.enqueued_jobs).to be_empty
+  end
+
+  describe "when the lookup credit is used up" do
+    let(:credit_error) { Contacts::NumberLookup::CreditError.new("number lookup returned HTTP 402") }
+
+    def unpaid(index, **attrs)
+      capture(number: format("+3933300000%02d", index), enrichment_status: "failed", enrichment: { "failure" => "no_credit" }, **attrs)
+    end
+
+    def waiting
+      AutoContact.where(enrichment_status: "failed").select { |row| row.enrichment["failure"] == "no_credit" }
+    end
+
+    it "asks once and marks the row as waiting for credit" do
+      run_retries_immediately
+      auto = capture
+      allow(Contacts::NumberLookup).to receive(:call).and_raise(credit_error)
+
+      described_class.perform_later(auto.id)
+
+      expect(Contacts::NumberLookup).to have_received(:call).once
+      expect(waiting).to eq([auto])
+    end
+
+    it "keeps what an earlier lookup found" do
+      auto = capture(enrichment: { "found" => true, "name" => "Studio Verdi" })
+      allow(Contacts::NumberLookup).to receive(:call).and_raise(credit_error)
+
+      described_class.perform_now(auto.id)
+
+      expect(auto.reload.enrichment).to eq("found" => true, "name" => "Studio Verdi", "failure" => "no_credit")
+    end
+
+    it "does not count a later failure of another kind as a lack of credit" do
+      run_retries_immediately
+      auto = unpaid(1, enrichment_status: "pending")
+      allow(Contacts::NumberLookup).to receive(:call).and_raise(lookup_error)
+
+      described_class.perform_later(auto.id)
+
+      expect(auto.reload.enrichment_status).to eq("failed")
+      expect(waiting).to be_empty
+    end
+
+    it "resumes the waiting rows after a lookup that was answered, but not other failures" do
+      run_retries_immediately
+      unpaid(1)
+      unpaid(2)
+      broken = capture(number: "+393330000003", enrichment_status: "failed", enrichment: { "failure" => "error" })
+      allow(Contacts::NumberLookup).to receive(:call).and_return(result)
+
+      described_class.perform_later(capture.id)
+
+      expect(Contacts::NumberLookup).to have_received(:call).exactly(3).times
+      expect(waiting).to be_empty
+      expect(broken.reload.enrichment_status).to eq("failed")
+    end
+
+    it "tries one waiting row in the daily run and stops when there is still no credit" do
+      run_retries_immediately
+      first = unpaid(1)
+      second = unpaid(2)
+      allow(Contacts::NumberLookup).to receive(:call).and_raise(credit_error)
+
+      described_class.perform_later
+
+      expect(Contacts::NumberLookup).to have_received(:call).once
+      expect(waiting).to contain_exactly(first, second)
+
+      described_class.perform_later
+
+      expect(Contacts::NumberLookup).to have_received(:call).with(second.phone, any_args).once
+    end
+
+    it "looks up at most 20 waiting rows in one run" do
+      run_retries_immediately
+      22.times { |index| unpaid(index) }
+      allow(Contacts::NumberLookup).to receive(:call).and_return(result)
+
+      described_class.perform_later
+
+      expect(Contacts::NumberLookup).to have_received(:call).exactly(20).times
+      expect(waiting.size).to eq(2)
+    end
+
+    it "passes over a row whose owner has switched lookups off meanwhile" do
+      run_retries_immediately
+      declining = create(:user, online_enrichment: false)
+      skipped = unpaid(1, book: declining.addressbooks.first)
+      resumed = unpaid(2)
+      allow(Contacts::NumberLookup).to receive(:call).and_return(result)
+
+      described_class.perform_later
+
+      expect(skipped.reload.enrichment_status).to eq("skipped")
+      expect(resumed.reload.enrichment_status).to eq("found")
+    end
+
+    it "leaves the waiting rows alone while lookups are switched off on the server" do
+      ENV["ENRICHMENT_ENABLED"] = "false"
+      auto = unpaid(1)
+
+      described_class.perform_now
+
+      expect(waiting).to eq([auto])
+      expect(adapter.enqueued_jobs).to be_empty
+    end
   end
 
   describe "when the capture became a copy of a family member's contact" do

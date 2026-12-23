@@ -1,42 +1,30 @@
-<% content_for :title, "Family" %>
+<% content_for :title, t(".title") %>
 <% owner = @family&.owned_by?(current_user) %>
 
 <%# Rendered right above the invitations when there are any, so Accept sits next to what joining means. %>
 <% what_is_shared = capture do %>
   <div class="card">
-    <h2>What is shared</h2>
-    <p>For example: the plumber is saved in Anna's contacts and calls Marco, who does not have the number. Marco gets a copy of Anna's contact, so he knows who called.</p>
-    <ul class="family-explainer">
-      <li>It works the same way between all members: your contacts can be copied to them, and theirs to you. The owner only manages who is in the family.</li>
-      <li>Nothing is copied until that contact actually calls a member whose calls are screened by a service connected to this server. Members cannot browse each other's address books.</li>
-      <li>Only calls that were understood count. Spam, and calls that ended before the caller made clear what they wanted, copy nothing.</li>
-      <li>The copy goes into the “<%= Railsdav.family_group_name %>” group of the member who was called. It waits on their Callers page until they keep or remove it, and until then its calls are screened unless they set it to allow or block.</li>
-      <li>The copy contains everything on the card except your notes and groups: also the address, birthday, photo and other numbers.</li>
-      <li>It goes into an address book that member shares with nobody. If they share that book later, others can see the copy too.</li>
-      <li>Contacts you have blocked are never shared, and neither are callers added automatically that you have not kept yet.</li>
-      <li>Each member receives at most <%= Contacts::CallerCapture::FAMILY_COPIES_PER_DAY %> copies per day.</li>
-      <li>Encrypted address books are never shared.</li>
-      <li>A copy belongs to the person who received it: it stays with them even after someone leaves or the family is deleted.</li>
-    </ul>
+    <h2><%= t(".what_is_shared") %></h2>
+    <%= render "families/sharing_explainer" %>
 
-    <h3>Your address books</h3>
-    <p class="text-muted">Address books are shared unless you opt out: open Settings and untick “Share with my family”.</p>
+    <h3><%= t(".your_addressbooks") %></h3>
+    <p class="text-muted"><%= t(".opt_out") %></p>
     <% unless @family %>
-      <p class="text-muted">These settings take effect once you are in a family.</p>
+      <p class="text-muted"><%= t(".settings_later") %></p>
     <% end %>
     <div class="share-list">
       <% @addressbooks.each do |book| %>
         <div class="share-row family-row">
           <span class="share-username"><%= book.displayname %></span>
           <% if book.encryption_enabled? %>
-            <span class="status-badge">Encrypted — never shared</span>
+            <span class="status-badge"><%= t(".book_encrypted") %></span>
           <% elsif book.family_sharing? %>
-            <span class="status-badge status-active">Shared with family</span>
+            <span class="status-badge status-active"><%= t(".book_shared") %></span>
           <% else %>
-            <span class="status-badge status-warning">Not shared</span>
+            <span class="status-badge status-warning"><%= t(".book_not_shared") %></span>
           <% end %>
           <span class="family-row-actions">
-            <%= link_to "Settings", edit_addressbook_path(book.uri), class: "btn btn-sm", title: "Settings for #{book.displayname}" %>
+            <%= link_to t(".settings"), edit_addressbook_path(book.uri), class: "btn btn-sm", title: t(".settings_for", addressbook: book.displayname) %>
           </span>
         </div>
       <% end %>
@@ -46,9 +34,9 @@
 
 <div class="container family-page">
 <div class="page-header">
-  <h1>Family</h1>
+  <h1><%= t(".title") %></h1>
   <div class="actions">
-    <%= link_to "Contacts shared with me", auto_contacts_path(kind: "family"), class: "btn" %>
+    <%= link_to t(".shared_with_me"), auto_contacts_path(kind: "family"), class: "btn" %>
   </div>
 </div>
 
@@ -60,24 +48,20 @@
   <%= what_is_shared %>
 
   <div class="card">
-    <h2>Invitations</h2>
-    <p>Accepting makes you a member of that family. From then on contacts are shared as described under “What is shared” above. You can leave again at any time.</p>
+    <h2><%= t(".invitations") %></h2>
+    <p><%= t(".accepting_means") %></p>
     <div class="share-list">
       <% @invitations.each do |invitation| %>
         <div class="share-row family-row">
-          <span>
-            <span class="share-username"><%= invitation.family.owner.username %></span>
-            invited you to join
-            <span class="share-username"><%= invitation.family.name %></span>
-          </span>
-          <span class="contact-meta">invited <%= admin_time(invitation.created_at) %></span>
+          <span><%= t(".invited_you_html", owner: invitation.family.owner.username, family: invitation.family.name) %></span>
+          <span class="contact-meta"><%= t(".invited_at", time: admin_time(invitation.created_at)) %></span>
           <span class="family-row-actions">
             <% if @family %>
-              <span class="contact-meta"><%= owner ? "Delete" : "Leave" %> your current family to accept</span>
+              <span class="contact-meta"><%= owner ? t(".delete_to_accept") : t(".leave_to_accept") %></span>
             <% else %>
-              <%= button_to "Accept", accept_family_membership_path(invitation), method: :post, class: "btn btn-sm btn-primary", form: { style: "display: inline;" } %>
+              <%= button_to t(".accept"), accept_family_membership_path(invitation), method: :post, class: "btn btn-sm btn-primary", form: { style: "display: inline;" } %>
             <% end %>
-            <%= button_to "Decline", family_membership_path(invitation), method: :delete, class: "btn btn-sm", form: { style: "display: inline;" } %>
+            <%= button_to t(".decline"), family_membership_path(invitation), method: :delete, class: "btn btn-sm", form: { style: "display: inline;" } %>
           </span>
         </div>
       <% end %>
@@ -87,17 +71,18 @@
 
 <% if @family %>
   <% pending_count = @memberships.count(&:pending?) %>
+  <% full = @memberships.size >= Family::MAX_MEMBERS %>
   <div class="card">
     <h2><%= @family.name %></h2>
 
     <% if owner %>
       <%= form_tag family_path, method: :patch, class: "share-form" do %>
-        <input type="text" name="name" value="<%= @family.name %>" class="search-input" maxlength="100" required aria-label="Family name">
-        <button type="submit" class="btn btn-sm">Rename</button>
+        <input type="text" name="name" value="<%= @family.name %>" class="search-input" maxlength="100" required aria-label="<%= t(".family_name") %>">
+        <button type="submit" class="btn btn-sm"><%= t(".rename") %></button>
       <% end %>
     <% end %>
 
-    <h3>Members</h3>
+    <h3><%= t(".members") %></h3>
     <div class="share-list">
       <% @memberships.each do |membership| %>
         <%# Only the owner, who typed the address, sees who has been invited. %>
@@ -105,29 +90,29 @@
         <% family_owner = membership.user_id == @family.owner_id %>
         <div class="share-row family-row">
           <span class="share-username"><%= membership.user.username %></span>
-          <% if membership.user_id == current_user.id %><span class="contact-meta">(you)</span><% end %>
+          <% if membership.user_id == current_user.id %><span class="contact-meta"><%= t(".you") %></span><% end %>
           <% if family_owner %>
-            <span class="status-badge status-active">Owner</span>
+            <span class="status-badge status-active"><%= t(".role_owner") %></span>
           <% elsif membership.pending? %>
-            <span class="status-badge status-warning">Invited</span>
+            <span class="status-badge status-warning"><%= t(".role_invited") %></span>
           <% else %>
-            <span class="status-badge">Member</span>
+            <span class="status-badge"><%= t(".role_member") %></span>
           <% end %>
           <span class="contact-meta">
             <% if membership.pending? %>
-              invited <%= admin_time(membership.created_at) %>
+              <%= t(".invited_at", time: admin_time(membership.created_at)) %>
             <% else %>
-              joined <%= admin_time(membership.updated_at) %>
+              <%= t(".joined_at", time: admin_time(membership.updated_at)) %>
             <% end %>
           </span>
           <% if owner && !family_owner %>
             <span class="family-row-actions">
               <% if membership.pending? %>
-                <%= button_to "Cancel invitation", family_membership_path(membership), method: :delete, class: "btn btn-sm btn-danger",
-                    form: { style: "display: inline;", data: { turbo_confirm: "Cancel the invitation for #{membership.user.username}?" } } %>
+                <%= button_to t(".cancel_invitation"), family_membership_path(membership), method: :delete, class: "btn btn-sm btn-danger",
+                    form: { style: "display: inline;", data: { turbo_confirm: t(".confirm_cancel", user: membership.user.username) } } %>
               <% else %>
-                <%= button_to "Remove", family_membership_path(membership), method: :delete, class: "btn btn-sm btn-danger",
-                    form: { style: "display: inline;", data: { turbo_confirm: "Remove #{membership.user.username} from the family? Contacts already copied stay where they are." } } %>
+                <%= button_to t(".remove"), family_membership_path(membership), method: :delete, class: "btn btn-sm btn-danger",
+                    form: { style: "display: inline;", data: { turbo_confirm: t(".confirm_remove", user: membership.user.username) } } %>
               <% end %>
             </span>
           <% end %>
@@ -135,50 +120,60 @@
       <% end %>
     </div>
     <% if !owner && pending_count > 0 %>
-      <p class="text-muted" style="margin-top: 0.5rem;"><%= pluralize(pending_count, "invitation") %> pending.</p>
+      <p class="text-muted" style="margin-top: 0.5rem;"><%= t(".pending_invitations", count: pending_count) %></p>
     <% end %>
 
     <% if @memberships.count(&:accepted?) == 1 %>
-      <p class="text-muted" style="margin-top: 0.5rem;">You are the only member so far. Nothing is shared until someone accepts an invitation.</p>
+      <p class="text-muted" style="margin-top: 0.5rem;"><%= t(".only_member") %></p>
     <% end %>
 
     <% if owner %>
-      <h3>Invite someone</h3>
-      <% if @memberships.size >= Family::MAX_MEMBERS %>
-        <p class="text-muted">This family is full (<%= Family::MAX_MEMBERS %> people, pending invitations included). Remove a member or cancel an invitation to invite someone else.</p>
+      <h3><%= t(".invite_heading") %></h3>
+      <% if full %>
+        <p class="text-muted"><%= t(".full", max: Family::MAX_MEMBERS) %></p>
       <% else %>
-        <p class="text-muted">They need an account here already. We email them, and they accept or decline on their own Family page; until then nothing is shared with them. A family can have up to <%= Family::MAX_MEMBERS %> people, pending invitations included.</p>
+        <p class="text-muted"><%= t(".invite_explanation", max: Family::MAX_MEMBERS) %></p>
         <%= form_tag family_memberships_path, method: :post, class: "share-form" do %>
-          <input type="email" name="email" placeholder="Email address" class="search-input" required aria-label="Email address to invite">
-          <button type="submit" class="btn btn-sm btn-primary">Invite</button>
+          <input type="email" name="email" placeholder="<%= t(".email") %>" class="search-input" required aria-label="<%= t(".email_to_invite") %>">
+          <button type="submit" class="btn btn-sm btn-primary"><%= t(".invite") %></button>
         <% end %>
       <% end %>
 
+      <% if !full || @family.join_link? %>
+        <%= render "families/join_link", family: @family, join_url: @join_url, full: full %>
+      <% end %>
+
       <details class="family-danger">
-        <summary>Delete family…</summary>
-        <p>Everyone is removed and automatic sharing stops for all members. Contacts that were already copied stay where they are. This cannot be undone.</p>
-        <%= button_to "Yes, delete this family", family_path, method: :delete, class: "btn btn-danger",
-            form: { data: { turbo_confirm: "Delete the family \"#{@family.name}\"? This cannot be undone." } } %>
+        <summary><%= t(".delete_summary") %></summary>
+        <p><%= t(".delete_explanation") %></p>
+        <%= button_to t(".delete_button"), family_path, method: :delete, class: "btn btn-danger",
+            form: { data: { turbo_confirm: t(".confirm_delete", family: @family.name) } } %>
       </details>
     <% else %>
       <details class="family-danger">
-        <summary>Leave family…</summary>
-        <p>Automatic sharing between you and the other members stops. Contacts that were already copied stay where they are. To come back, the owner has to invite you again.</p>
-        <%= button_to "Yes, leave this family", leave_family_path, method: :delete, class: "btn btn-danger",
-            form: { data: { turbo_confirm: "Leave the family \"#{@family.name}\"?" } } %>
+        <summary><%= t(".leave_summary") %></summary>
+        <p><%= t(".leave_explanation") %></p>
+        <%= button_to t(".leave_button"), leave_family_path, method: :delete, class: "btn btn-danger",
+            form: { data: { turbo_confirm: t(".confirm_leave", family: @family.name) } } %>
       </details>
     <% end %>
   </div>
+
+  <div class="card">
+    <h2><%= t(".connect_phone") %></h2>
+    <p><%= t(".connect_phone_explanation") %></p>
+    <%= link_to t(".connect_phone"), phone_setup_path, class: "btn btn-primary" %>
+  </div>
 <% else %>
   <div class="card">
-    <h2>Start a family</h2>
-    <p>A family is a small group of people who trust each other, up to <%= Family::MAX_MEMBERS %>. When a contact saved by one member calls another member, that member gets a copy automatically, so everyone recognises the caller. Next you invite people by email, and each of them has to accept.</p>
+    <h2><%= t(".start_heading") %></h2>
+    <p><%= t(".start_explanation", max: Family::MAX_MEMBERS) %></p>
     <%= form_tag family_path, method: :post, class: "form" do %>
       <div class="form-group">
-        <label for="family_name">Family name</label>
+        <label for="family_name"><%= t(".family_name") %></label>
         <input type="text" id="family_name" name="name" maxlength="100" required>
       </div>
-      <button type="submit" class="btn btn-primary">Create family</button>
+      <button type="submit" class="btn btn-primary"><%= t(".create") %></button>
     <% end %>
   </div>
 <% end %>

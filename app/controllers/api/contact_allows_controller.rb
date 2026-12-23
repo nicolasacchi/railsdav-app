@@ -4,9 +4,9 @@ module Api
   # callscreen POSTs here so the central policy learns it too (durable — it
   # survives a callscreen DB reset, and a future second tenant inherits it).
   #
-  # Idempotent: an existing contact's policy is set to "allow"; an unknown number
-  # creates a minimal contact in the user's default book. Both record a CardDAV
-  # sync change so the operator's address-book clients pick it up.
+  # Idempotent: the number is let through from now on; an unknown number
+  # creates a minimal contact in the user's default book. A new or changed card
+  # is recorded as a CardDAV sync change so address-book clients pick it up.
   #
   # This is a thin "policy = allow" alias over ContactPoliciesController, kept for
   # backward compatibility with existing callscreen deployments.

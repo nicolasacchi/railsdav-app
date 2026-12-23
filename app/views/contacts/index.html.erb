@@ -1,15 +1,20 @@
-<% content_for :title, "Contacts" %>
+<% content_for :title, t(".title") %>
+<%
+  # Every link of the list keeps the filters it does not change.
+  filters = { addressbook_id: @selected_addressbook_id, group_id: @selected_group_id, calls: @selected_calls, q: @q.presence }
+  filtered_path = ->(**changes) { all_contacts_path(filters.merge(changes).compact) }
+%>
 <div class="contacts-layout">
   <div class="contacts-sidebar">
     <div class="contacts-sidebar-header">
       <div class="all-contacts-header">
-        <h1>Contacts <span class="contact-count">(<%= @contact_count %><%= " — page #{@pagy.page}/#{@pagy.pages}" if @pagy.pages > 1 %>)</span></h1>
+        <h1><%= t("contacts.heading") %> <span class="contact-count">(<%= @contact_count %><% if @pagy.pages > 1 %> <%= t(".page_count", page: @pagy.page, pages: @pagy.pages) %><% end %>)</span></h1>
         <% if @writable_addressbooks.size == 1 %>
           <% only_book = @writable_addressbooks.first %>
-          <a href="<%= new_addressbook_contact_path(only_book.uri, **contact_route_params(only_book)) %>" class="btn btn-primary btn-sm" data-panel-link>+ New</a>
+          <a href="<%= new_addressbook_contact_path(only_book.uri, **contact_route_params(only_book)) %>" class="btn btn-primary btn-sm" data-panel-link><%= t(".new") %></a>
         <% elsif @writable_addressbooks.size > 1 %>
           <details class="new-contact-dropdown">
-            <summary class="btn btn-primary btn-sm">+ New</summary>
+            <summary class="btn btn-primary btn-sm"><%= t(".new") %></summary>
             <ul class="dropdown-menu">
               <% @writable_addressbooks.each do |ab| %>
                 <li><a href="<%= new_addressbook_contact_path(ab.uri, **contact_route_params(ab)) %>" data-panel-link><%= ab.displayname %><% if ab.user_id != current_user.id %> (<%= ab.user.username %>)<% end %></a></li>
@@ -27,16 +32,19 @@
           <% if @selected_group_id.present? %>
             <input type="hidden" name="group_id" value="<%= @selected_group_id %>">
           <% end %>
+          <% if @selected_calls %>
+            <input type="hidden" name="calls" value="<%= @selected_calls %>">
+          <% end %>
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input type="text" class="search-input" id="contact-search" name="q" value="<%= @q %>" style="min-width: 0; min-height: 44px;"
-                 aria-label="Search contacts" placeholder="Search contacts..." autocomplete="off">
-          <button type="submit" class="btn btn-sm" style="min-height: 44px; flex-shrink: 0;">Search</button>
+                 aria-label="<%= t(".search_label") %>" placeholder="<%= t(".search_placeholder") %>" autocomplete="off">
+          <button type="submit" class="btn btn-sm" style="min-height: 44px; flex-shrink: 0;"><%= t(".search") %></button>
         </form>
         <% if @addressbooks_for_filter.size > 1 %>
           <%# Part of the search form (form= attribute); submitted by the nonce'd
               script below — an inline onchange= handler is blocked by the CSP. %>
-          <select id="addressbook-filter" name="addressbook_id" form="contact-search-form" aria-label="Filter by address book">
-            <option value="">All address books</option>
+          <select id="addressbook-filter" name="addressbook_id" form="contact-search-form" aria-label="<%= t(".filter_by_book") %>">
+            <option value=""><%= t(".all_books") %></option>
             <% @addressbooks_for_filter.each do |ab| %>
               <% label = ab.user_id == current_user.id ? ab.displayname : "#{ab.displayname} (#{ab.user.username})" %>
               <option value="<%= ab.id %>" <%= 'selected' if @selected_addressbook_id == ab.id %>>
@@ -48,12 +56,21 @@
       </div>
 
       <% if @groups.any? %>
-        <nav class="group-filter" aria-label="Filter by group">
-          <a href="<%= all_contacts_path({ addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' unless @selected_group_id && @selected_group_id > 0 %>" <%= 'aria-current="true"'.html_safe unless @selected_group_id && @selected_group_id > 0 %>>All</a>
+        <nav class="group-filter" aria-label="<%= t(".filter_by_group") %>">
+          <a href="<%= filtered_path.(group_id: nil) %>" class="group-tag <%= 'active' unless @selected_group_id && @selected_group_id > 0 %>" <%= 'aria-current="true"'.html_safe unless @selected_group_id && @selected_group_id > 0 %>><%= t(".all_groups") %></a>
           <% @groups.each do |group| %>
-            <a href="<%= all_contacts_path({ group_id: group.id, addressbook_id: @selected_addressbook_id, q: @q.presence }.compact) %>" class="group-tag <%= 'active' if @selected_group_id == group.id %>" <%= 'aria-current="true"'.html_safe if @selected_group_id == group.id %>>
+            <a href="<%= filtered_path.(group_id: group.id) %>" class="group-tag <%= 'active' if @selected_group_id == group.id %>" <%= 'aria-current="true"'.html_safe if @selected_group_id == group.id %>>
               <%= group.name %> <span class="group-count">(<%= @group_counts[group.id].to_i %>)</span>
             </a>
+          <% end %>
+        </nav>
+      <% end %>
+
+      <% if @filters_calls %>
+        <nav class="group-filter call-filter" aria-label="<%= t(".filter_by_calls") %>">
+          <span class="call-filter-label" aria-hidden="true"><%= t(".calls") %></span>
+          <% [nil, "allow", "screen", "voicemail", "block"].each do |choice| %>
+            <a href="<%= filtered_path.(calls: choice) %>" class="group-tag<%= " active" if @selected_calls == choice %>"<% if @selected_calls == choice %> aria-current="true"<% end %>><%= t(".calls_filter.#{choice || "all"}") %></a>
           <% end %>
         </nav>
       <% end %>
@@ -62,18 +79,20 @@
     <div class="contacts-scroll">
       <% if @q.present? %>
         <div class="search-result-tools">
-          <span class="search-hint">Encrypted contacts can't be searched from the web.</span>
-          <%= link_to "Clear search", all_contacts_path({ addressbook_id: @selected_addressbook_id, group_id: @selected_group_id }.compact), class: "btn btn-sm" %>
+          <span class="search-hint"><%= t(".encrypted_not_searched") %></span>
+          <%= link_to t(".clear_search"), filtered_path.(q: nil), class: "btn btn-sm" %>
         </div>
       <% end %>
       <% if @parsed_contacts.empty? %>
         <div class="empty-state">
           <% if @q.present? %>
-            <p>No contacts match "<%= @q %>".</p>
+            <p><%= t(".no_match", query: @q) %></p>
+          <% elsif @selected_calls %>
+            <p><%= t(".none_for_calls") %></p>
           <% else %>
-            <p>No contacts yet.</p>
+            <p><%= t(".none") %></p>
             <% if @writable_addressbooks.any? %>
-              <p>Click "+ New" to add your first contact.</p>
+              <p><%= t(".none_hint") %></p>
             <% end %>
           <% end %>
         </div>
@@ -95,6 +114,9 @@
                       <%= item[:display]&.full_name || item[:contact].uri %>
                     </a>
                     <span class="contact-addressbook-badge"><%= item[:addressbook].displayname %><% if item[:addressbook].user_id != current_user.id %> (<%= item[:addressbook].user.username %>)<% end %></span>
+                    <% if item[:call_mark] %>
+                      <span class="call-mark call-mark-<%= item[:call_mark] %>"><span class="visually-hidden"><%= t(".calls") %> </span><%= t(".calls_filter.#{item[:call_mark]}") %></span>
+                    <% end %>
                   </div>
                   <% contact_meta = item[:search_context].presence || item[:display]&.emails&.first&.dig(:value) %>
                   <% if contact_meta.present? %>
@@ -112,24 +134,24 @@
       <% end %>
 
       <% if @pagy.pages > 1 %>
-        <nav class="pagination" aria-label="Pages">
+        <nav class="pagination" aria-label="<%= t(".pages") %>">
           <% if @pagy.previous %>
-            <a href="<%= all_contacts_path({ page: @pagy.previous, addressbook_id: @selected_addressbook_id, group_id: @selected_group_id, q: @q.presence }.compact) %>" class="btn btn-sm">&laquo; Prev</a>
+            <a href="<%= filtered_path.(page: @pagy.previous) %>" class="btn btn-sm">&laquo; <%= t(".previous") %></a>
           <% else %>
-            <span class="btn btn-sm disabled">&laquo; Prev</span>
+            <span class="btn btn-sm disabled">&laquo; <%= t(".previous") %></span>
           <% end %>
-          <span class="pagination-info">Page <%= @pagy.page %> of <%= @pagy.pages %></span>
+          <span class="pagination-info"><%= t(".page_of", page: @pagy.page, pages: @pagy.pages) %></span>
           <% if @pagy.next %>
-            <a href="<%= all_contacts_path({ page: @pagy.next, addressbook_id: @selected_addressbook_id, group_id: @selected_group_id, q: @q.presence }.compact) %>" class="btn btn-sm">Next &raquo;</a>
+            <a href="<%= filtered_path.(page: @pagy.next) %>" class="btn btn-sm"><%= t(".next") %> &raquo;</a>
           <% else %>
-            <span class="btn btn-sm disabled">Next &raquo;</span>
+            <span class="btn btn-sm disabled"><%= t(".next") %> &raquo;</span>
           <% end %>
         </nav>
       <% end %>
     </div>
 
     <% if @q.blank? && @parsed_contacts.any? && @pagy.pages <= 1 %>
-      <nav class="alphabet-bar" aria-label="Jump to letter">
+      <nav class="alphabet-bar" aria-label="<%= t(".jump_to_letter") %>">
         <% ('A'..'Z').each do |letter| %>
           <% if @grouped_contacts.key?(letter) %>
             <a href="#letter-<%= letter %>"><%= letter %></a>
@@ -138,7 +160,7 @@
           <% end %>
         <% end %>
         <% if @grouped_contacts.key?("#") %>
-          <a href="#letter-other" aria-label="Other">#</a>
+          <a href="#letter-other" aria-label="<%= t(".other_letters") %>">#</a>
         <% end %>
       </nav>
     <% end %>
@@ -150,7 +172,7 @@
         <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="12" cy="7" r="4" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <p>Select a contact to view details</p>
+      <p><%= t(".select_contact") %></p>
     </div>
   </div>
 </div>
@@ -160,6 +182,7 @@
   var panel = document.getElementById("contact-detail-panel");
   var sidebar = document.querySelector(".contacts-sidebar");
   var currentHref = null;
+  var texts = <%= raw json_escape({ select: t(".select_contact"), loading: t(".loading"), failed: t(".load_failed") }.to_json) %>;
 
   var filter = document.getElementById("addressbook-filter");
   if (filter) {
@@ -190,7 +213,7 @@
     panel.textContent = "";
     var loading = document.createElement("div");
     loading.className = "empty-state";
-    loading.appendChild(document.createTextNode("Loading..."));
+    loading.appendChild(document.createTextNode(texts.loading));
     panel.appendChild(loading);
 
     fetch(href, { headers: { "X-Requested-With": "XMLHttpRequest" }, redirect: "follow", credentials: "same-origin" })
@@ -222,7 +245,7 @@
         panel.textContent = "";
         var errDiv = document.createElement("div");
         errDiv.className = "empty-state";
-        errDiv.appendChild(document.createTextNode("Failed to load contact."));
+        errDiv.appendChild(document.createTextNode(texts.failed));
         panel.appendChild(errDiv);
       });
   }
@@ -258,7 +281,7 @@
     svg.appendChild(circle);
     div.appendChild(svg);
     var p = document.createElement("p");
-    p.textContent = "Select a contact to view details";
+    p.textContent = texts.select;
     div.appendChild(p);
     panel.appendChild(div);
   }

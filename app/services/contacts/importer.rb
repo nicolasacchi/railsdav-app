@@ -36,7 +36,7 @@ module Contacts
     def initialize(addressbook:, file:, filename:)
       @addressbook = addressbook
       size = file.respond_to?(:size) ? file.size : file.to_s.bytesize
-      raise ParseError, "the file is larger than #{MAX_BYTES / 1.megabyte} MB" if size > MAX_BYTES
+      raise ParseError, I18n.t("imports.errors.too_large", size: MAX_BYTES / 1.megabyte) if size > MAX_BYTES
 
       @content = file.respond_to?(:read) ? file.read : file.to_s
       @filename = filename
@@ -44,7 +44,7 @@ module Contacts
 
     def call
       vcards = parse_to_vcards
-      raise ParseError, "the file has more than #{MAX_CARDS} contacts" if vcards.size > MAX_CARDS
+      raise ParseError, I18n.t("imports.errors.too_many", count: MAX_CARDS) if vcards.size > MAX_CARDS
 
       counts = { imported: 0, updated: 0, unchanged: 0, failed: 0 }
       errors = []
@@ -76,7 +76,7 @@ module Contacts
         changes << { uri: uri, change_type: outcome == :imported ? "created" : "modified" } unless outcome == :unchanged
       rescue => e
         counts[:failed] += 1
-        errors << "Contact #{number}: #{e.message}"
+        errors << I18n.t("imports.failures.contact", number: number, error: e.message)
       end
       return if changes.empty?
 
@@ -90,10 +90,10 @@ module Contacts
     def import_one(vcard_data, existing)
       # The stored body is ciphertext only the owner's devices can read;
       # writing the file's plaintext over it would destroy it for good.
-      raise Skipped, "#{existing.uri}: encrypted contact left unchanged" if existing&.encrypted?
+      raise Skipped, I18n.t("imports.failures.encrypted_unchanged", uri: existing.uri) if existing&.encrypted?
       # An encrypted card need not carry the UID its contact is stored under;
       # saved from here it would become a second, plaintext contact.
-      raise Skipped, "encrypted card cannot be imported" if vcard_data.include?("X-E2EE-ALGORITHM")
+      raise Skipped, I18n.t("imports.failures.encrypted_card") if vcard_data.include?("X-E2EE-ALGORITHM")
 
       if existing.nil?
         contact = @addressbook.contacts.create!(uri: "#{SecureRandom.uuid}.vcf", vcard_data: vcard_data)
@@ -121,7 +121,7 @@ module Contacts
       # Cut as bytes: an export can hold encrypted cards, which are binary, and
       # files merged from several sources mix encodings.
       cards = @content.b.scan(/BEGIN:VCARD.*?END:VCARD/min)
-      raise ParseError, "No vCard entries found in file" if cards.empty?
+      raise ParseError, I18n.t("imports.errors.no_vcards") if cards.empty?
       cards.map { |card| ensure_uid(Vcard::TextDecoder.call(card)) }
     end
 
@@ -142,7 +142,7 @@ module Contacts
 
     def parse_csv
       table = CSV.parse(csv_text, headers: true)
-      raise ParseError, "CSV file has no data rows" if table.empty?
+      raise ParseError, I18n.t("imports.errors.csv_empty") if table.empty?
 
       headers = normalize_headers(table.headers)
 
@@ -201,7 +201,7 @@ module Contacts
         Vcard::Parser.generate(params)
       end
     rescue CSV::MalformedCSVError => e
-      raise ParseError, "Invalid CSV: #{e.message}"
+      raise ParseError, I18n.t("imports.errors.csv_invalid", error: e.message)
     end
 
     # Each line is decoded with its line break still at its end, so the decoder
@@ -216,11 +216,11 @@ module Contacts
 
     def parse_json
       text = @content.dup.force_encoding(Encoding::UTF_8)
-      raise ParseError, "the JSON file is not UTF-8 text" unless text.valid_encoding?
+      raise ParseError, I18n.t("imports.errors.json_not_utf8") unless text.valid_encoding?
 
       data = JSON.parse(text)
-      raise ParseError, "JSON must be an array of contacts" unless data.is_a?(Array)
-      raise ParseError, "JSON file has no contacts" if data.empty?
+      raise ParseError, I18n.t("imports.errors.json_not_array") unless data.is_a?(Array)
+      raise ParseError, I18n.t("imports.errors.json_empty") if data.empty?
 
       data.filter_map do |obj|
         next unless obj.is_a?(Hash)
@@ -261,7 +261,7 @@ module Contacts
         Vcard::Parser.generate(params)
       end
     rescue JSON::ParserError => e
-      raise ParseError, "Invalid JSON: #{e.message}"
+      raise ParseError, I18n.t("imports.errors.json_invalid", error: e.message)
     end
 
     # The exporter puts an apostrophe in front of cells a spreadsheet would run

@@ -96,6 +96,16 @@ RSpec.describe "Rate limiting", type: :request do
     end
   end
 
+  it "slows down guessing links to join a family, however the path is written" do
+    30.times { |i| get "/join/guess-#{i}" }
+    30.times { |i| post "/join/guess-#{i}/" }
+
+    get "/join/another-guess"
+    expect(response).to have_http_status(429)
+    get "/login"
+    expect(response).to have_http_status(200)
+  end
+
   describe "login throttle" do
     it "cannot be dodged with a trailing slash or a format suffix" do
       10.times { post "/login/", params: { email: "nobody@example.com", password: "x" } }

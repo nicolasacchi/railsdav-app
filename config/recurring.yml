@@ -10,3 +10,7 @@ prune_sync_changes:
 database_backup:
   class: BackupDatabaseJob
   schedule: every day at 4am
+
+resume_unpaid_number_lookups:
+  class: EnrichCallerContactJob
+  schedule: every day at 5am

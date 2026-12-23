@@ -2,10 +2,8 @@ module Contacts
   class PhoneLookup
     Result = Struct.new(:contact, :policy, :via, :owner, keyword_init: true)
 
-    POLICY_RANK = { "block" => 0, "allow" => 1, "screen" => 2 }.freeze
-
-    # Looks up the strictest-policy contact that owns +phone+ within +user+'s
-    # OWN addressbooks. Shared addressbooks are intentionally excluded — the
+    # Looks up the contact that decides about +phone+ (see .deciding) within
+    # +user+'s OWN addressbooks. Shared addressbooks are intentionally excluded — the
     # screening policy belongs to the addressbook owner, not the share guest.
     # Only when the user holds no such contact, or nothing but a capture nobody
     # has reviewed, does the lookup ask the user's family (see family_match).
@@ -23,14 +21,29 @@ module Contacts
         return match if match || contacts.empty?
       end
 
-      best = strictest(contacts)
+      best = deciding(contacts)
       Result.new(contact: best, policy: best.effective_screening_policy, via: :own, owner: user)
     end
 
-    # Strictest policy first; at equal policy a contact the user saved wins over
-    # one the server made.
-    def self.strictest(contacts)
-      contacts.min_by { |c| [ POLICY_RANK.fetch(c.effective_screening_policy, 99), c.auto_contact ? 1 : 0, c.id ] }
+    # Of several contacts with one number, the one whose policy applies. What the
+    # user chose, for the contact or its group, goes before an addressbook's
+    # default and the server's own "screen": a block first, then the latest choice
+    # made for a contact. After that the strictest policy; at equal policy a
+    # contact the user saved wins over one the server made.
+    def self.deciding(contacts)
+      contacts.min_by do |contact|
+        screening = contact.effective_screening
+        chosen = screening.source != "addressbook" && !screening.automatic?
+        chosen_at = contact.call_screening_policy_set_at if chosen && screening.source == "contact"
+        [
+          chosen ? 0 : 1,
+          chosen && screening.policy == "block" ? 0 : 1,
+          -chosen_at.to_f,
+          Contact::SCREENING_RANK.fetch(screening.policy),
+          contact.auto_contact ? 1 : 0,
+          contact.id
+        ]
+      end
     end
 
     def self.only_replaceable_capture?(contacts)
@@ -46,13 +59,14 @@ module Contacts
         .exists?
     end
 
-    # +e164+ may be one number or several.
+    # +e164+ may be one number or several. Preloads what effective_screening
+    # reads: this runs while a phone is ringing.
     def self.own_contacts(e164, user:)
       ContactPhoneNumber
         .where(e164: e164)
         .joins(contact: :addressbook)
         .where(addressbooks: { user_id: user.id })
-        .includes(contact: [ :addressbook, :auto_contact ])
+        .preload(contact: [ :addressbook, :auto_contact, :contact_groups ])
         .map(&:contact)
         .uniq
     end
@@ -72,6 +86,7 @@ module Contacts
         .where(addressbooks: { user_id: member_ids, family_sharing: true, encryption_enabled: false })
         .where(encrypted: false)
         .where.missing(:auto_contact)
+        .preload(:auto_contact, :contact_groups)
         .order(:id)
         .detect { |c| c.effective_screening_policy != "block" }
       return nil if contact.nil?

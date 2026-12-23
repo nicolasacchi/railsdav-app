@@ -27,15 +27,15 @@ module Admin
       if params[:bulk_phones].present?
         result = bulk_upsert(params[:bulk_phones])
         redirect_to admin_spam_numbers_path,
-                    notice: "Bulk import: added #{result[:added]}, updated #{result[:updated]}, skipped #{result[:invalid]} invalid."
+                    notice: t(".imported", **result)
       elsif params.key?(:bulk_phones)
         # The bulk form submitted empty: say so, instead of a bare 400.
-        redirect_to new_admin_spam_number_path, alert: "Paste at least one phone number."
+        redirect_to new_admin_spam_number_path, alert: t(".nothing_pasted")
       else
         @spam_number = SpamNumber.new(create_params.merge(source: "manual"))
         if @spam_number.save
           Rails.logger.info("[ADMIN] #{current_user.username} added spam_number phone=#{@spam_number.phone} id=#{@spam_number.id}")
-          redirect_to admin_spam_number_path(@spam_number), notice: "Spam number added."
+          redirect_to admin_spam_number_path(@spam_number), notice: t(".created")
         else
           render :new, status: :unprocessable_content
         end
@@ -48,7 +48,7 @@ module Admin
     def update
       # Phone and source are immutable post-create — only notes can be edited.
       if @spam_number.update(update_params)
-        redirect_to admin_spam_number_path(@spam_number), notice: "Notes updated."
+        redirect_to admin_spam_number_path(@spam_number), notice: t(".updated")
       else
         render :edit, status: :unprocessable_content
       end
@@ -57,7 +57,7 @@ module Admin
     def destroy
       Rails.logger.info("[ADMIN] #{current_user.username} deleted spam_number phone=#{@spam_number.phone} id=#{@spam_number.id}")
       @spam_number.destroy
-      redirect_to admin_spam_numbers_path, notice: "Spam number removed."
+      redirect_to admin_spam_numbers_path, notice: t(".removed")
     end
 
     private

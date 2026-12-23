@@ -101,6 +101,21 @@ RSpec.describe Contacts::CallerEnrichment do
       expect(auto.enrichment).not_to have_key("not_applied_reason")
     end
 
+    it "writes the note in the owner's language" do
+      user.update!(locale: "it")
+      auto = capture(declared_name: "Mario")
+      stub_lookup(lookup_result(address: nil, sources: ["https://example.com/a"]))
+
+      described_class.call(auto)
+
+      expect(Vcard::Parser.parse(auto.contact.reload.vcard_data).note).to eq(
+        "Completato automaticamente con una ricerca online il #{Date.current.iso8601}. Non verificato.\n" \
+        "Dichiarato da chi ha chiamato: Mario\n" \
+        "Fonti:\n" \
+        "https://example.com/a"
+      )
+    end
+
     it "keeps the organization the caller stated when the lookup has none" do
       auto = capture(declared_name: "Mario", declared_organization: "Enel")
       stub_lookup(lookup_result(organization: nil, address: nil, sources: []))
@@ -266,6 +281,16 @@ RSpec.describe Contacts::CallerEnrichment do
       capture(addressbook: other_book, number: "+393330000002", enrichment_status: "not_found", enriched_at: 23.hours.ago)
 
       expect_skipped(capture)
+    end
+
+    it "leaves a row that waits for credit waiting when the daily limit is reached" do
+      allow(described_class).to receive(:daily_limit).and_return(0)
+      auto = capture(enrichment: { "failure" => described_class::NO_CREDIT })
+      expect_no_lookup
+
+      described_class.call(auto)
+
+      expect(auto.reload).to have_attributes(enrichment_status: "failed", enrichment: { "failure" => described_class::NO_CREDIT })
     end
 
     it "counts repeated lookups of the same contact against the daily limit" do

@@ -10,15 +10,15 @@ class SessionsController < ApplicationController
     if user&.authenticate(params[:password].to_s)
       return_to = session[:return_to]
       start_session_for(user)
-      redirect_to return_to || all_contacts_path, notice: "Logged in successfully."
+      redirect_to return_to || all_contacts_path, notice: t(".logged_in")
     else
-      flash.now[:alert] = "Invalid email or password."
+      flash.now[:alert] = t(".invalid_credentials")
       render :new, status: :unprocessable_content
     end
   end
 
   def destroy
     reset_session
-    redirect_to login_path, notice: "Logged out."
+    redirect_to login_path, notice: t(".logged_out")
   end
 end

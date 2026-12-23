@@ -7,59 +7,56 @@
   </div>
 
   <div class="card">
-    <h2>User details</h2>
+    <h2><%= t(".details") %></h2>
     <dl class="detail-list">
-      <dt>Username</dt>
+      <dt><%= t(".username") %></dt>
       <dd><%= @user.username %></dd>
-      <dt>Email</dt>
+      <dt><%= t(".email") %></dt>
       <dd><%= @user.email || "-" %></dd>
-      <dt>Admin</dt>
-      <dd><%= @user.admin? ? "Yes" : "No" %></dd>
-      <dt>Joined</dt>
+      <dt><%= t(".admin") %></dt>
+      <dd><%= @user.admin? ? t(".admin_yes") : t(".admin_no") %></dd>
+      <dt><%= t(".joined") %></dt>
       <dd><%= admin_time(@user.created_at) %></dd>
-      <dt>Address books</dt>
+      <dt><%= t(".addressbooks") %></dt>
       <dd><%= @addressbook_count %></dd>
-      <dt>Contacts</dt>
+      <dt><%= t(".contacts") %></dt>
       <dd><%= @contact_count %></dd>
     </dl>
   </div>
 
   <div class="card" style="margin-top: 1.5rem;">
-    <h2>Callscreen API token</h2>
-    <p class="text-muted">
-      A per-tenant token scopes callscreen access to <strong><%= @user.username %></strong> only
-      (it cannot address other tenants). Use it in place of the shared global token.
-    </p>
+    <h2><%= t(".api_token.heading") %></h2>
+    <p class="text-muted"><%= t(".api_token.explanation_html", username: @user.username) %></p>
     <dl class="detail-list">
-      <dt>Status</dt>
-      <dd><%= @user.api_token? ? "Active" : "Not issued" %></dd>
+      <dt><%= t(".api_token.status") %></dt>
+      <dd><%= @user.api_token? ? t(".api_token.active") : t(".api_token.not_issued") %></dd>
     </dl>
     <% if flash[:api_token] %>
       <div class="dav-url" style="margin-bottom: 1rem;">
-        <span>New token: <code id="api-token"><%= flash[:api_token] %></code></span>
-        <button class="copy-btn" data-copy="<%= flash[:api_token] %>" title="Copy token" aria-label="Copy token">
+        <span><%= t(".api_token.new_token") %> <code id="api-token"><%= flash[:api_token] %></code></span>
+        <button class="copy-btn" data-copy="<%= flash[:api_token] %>" title="<%= t(".api_token.copy") %>" aria-label="<%= t(".api_token.copy") %>">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
         </button>
       </div>
-      <p class="text-muted">Copy it now: it is not stored and will not be shown again.</p>
+      <p class="text-muted"><%= t(".api_token.copy_now") %></p>
     <% end %>
     <div class="admin-actions">
-      <%= button_to (@user.api_token? ? "Rotate token" : "Issue token"),
+      <%= button_to (@user.api_token? ? t(".api_token.rotate") : t(".api_token.issue")),
                     regenerate_api_token_admin_user_path(@user), method: :post, class: "btn",
-                    form: { data: { turbo_confirm: @user.api_token? ? "Rotating invalidates the current token. Continue?" : nil } } %>
+                    form: { data: { turbo_confirm: @user.api_token? ? t(".api_token.rotate_confirm") : nil } } %>
       <% if @user.api_token? %>
-        <%= button_to "Revoke token", revoke_api_token_admin_user_path(@user), method: :delete, class: "btn btn-danger",
-                      form: { data: { turbo_confirm: "Revoke the API token for #{@user.username}?" } } %>
+        <%= button_to t(".api_token.revoke"), revoke_api_token_admin_user_path(@user), method: :delete, class: "btn btn-danger",
+                      form: { data: { turbo_confirm: t(".api_token.revoke_confirm", username: @user.username) } } %>
       <% end %>
     </div>
   </div>
 
   <div class="admin-actions" style="margin-top: 1.5rem;">
-    <%= link_to "Edit user", edit_admin_user_path(@user), class: "btn" %>
+    <%= link_to t(".edit"), edit_admin_user_path(@user), class: "btn" %>
     <% unless @user == current_user %>
-      <%= button_to "Delete user", admin_user_path(@user), method: :delete, class: "btn btn-danger", form: { data: { turbo_confirm: "Are you sure you want to delete #{@user.username}? This cannot be undone." } } %>
+      <%= button_to t(".delete"), admin_user_path(@user), method: :delete, class: "btn btn-danger", form: { data: { turbo_confirm: t(".delete_confirm", username: @user.username) } } %>
     <% end %>
-    <%= link_to "Back to users", admin_users_path, class: "btn" %>
+    <%= link_to t(".back"), admin_users_path, class: "btn" %>
   </div>
 </div>

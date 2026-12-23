@@ -1,0 +1,28 @@
+<%# locals: family, join_url (only right after the link was created), full. %>
+<h3 id="join-link"><%= t(".heading") %></h3>
+<p class="text-muted"><%= t(".intro", days: Family::JOIN_LINK_VALIDITY.in_days.to_i) %></p>
+
+<% if join_url %>
+  <div class="public-link-box">
+    <input type="text" value="<%= join_url %>" readonly aria-label="<%= t(".link") %>" class="search-input" style="flex: 1; min-width: 0;" data-select-on-click>
+    <%= render "shared/copy_button", text: join_url, label: t(".copy") %>
+  </div>
+  <p class="form-hint"><strong><%= t(".shown_once") %></strong> <%= t(".valid_until", time: admin_time(family.join_token_expires_at)) %></p>
+<% elsif family.join_link? %>
+  <p><%= t(".active", time: admin_time(family.join_token_expires_at)) %></p>
+<% end %>
+
+<div class="actions">
+  <% if join_url %>
+    <% message = t(".whatsapp_message", site: Railsdav.site_name, url: join_url) %>
+    <%= link_to t(".whatsapp"), "https://wa.me/?text=#{ERB::Util.url_encode(message)}", class: "btn btn-sm btn-primary", target: "_blank", rel: "noopener noreferrer" %>
+  <% end %>
+  <% if family.join_link? %>
+    <% unless full %>
+      <%= button_to t(".replace"), family_link_path, method: :post, class: "btn btn-sm", form: { data: { turbo_confirm: t(".confirm_replace") } } %>
+    <% end %>
+    <%= button_to t(".turn_off"), family_link_path, method: :delete, class: "btn btn-sm btn-danger" %>
+  <% else %>
+    <%= button_to t(".create"), family_link_path, method: :post, class: "btn btn-sm btn-primary" %>
+  <% end %>
+</div>

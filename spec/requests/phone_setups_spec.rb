@@ -1,0 +1,124 @@
+require "rails_helper"
+
+RSpec.describe "Connecting a phone", type: :request do
+  let(:user) { create(:user, username: "anna") }
+  let(:book) { user.addressbooks.first }
+
+  def login_as(user)
+    post login_path, params: { email: user.email, password: "password123" }
+  end
+
+  def doc
+    Nokogiri::HTML(response.body)
+  end
+
+  it "requires a login" do
+    [-> { get phone_setup_path }, -> { get apple_profile_phone_setup_path }, -> { post password_phone_setup_path }].each do |request|
+      request.call
+      expect(response).to redirect_to(login_path)
+    end
+  end
+
+  describe "logged in" do
+    before { login_as(user) }
+
+    it "gives the server address and the username to type into DAVx5" do
+      get phone_setup_path
+
+      expect(response).to have_http_status(:ok)
+      copied = doc.css(".copy-btn[data-copy]").map { |button| button["data-copy"] }
+      expect(copied).to contain_exactly("#{Railsdav.site_url}/dav/", "anna")
+    end
+
+    it "downloads the profile for the logged-in user" do
+      get apple_profile_phone_setup_path
+
+      expect(response.media_type).to eq("application/x-apple-aspen-config")
+      expect(response.headers["Content-Disposition"]).to include(".mobileconfig")
+      expect(response.body).to include("/dav/anna/")
+    end
+
+    it "creates a password that opens the address book over CardDAV, and shows it once" do
+      post password_phone_setup_path, params: { addressbook: book.uri }
+      expect(response).to redirect_to(phone_setup_path(addressbook: book.uri))
+      follow_redirect!
+
+      password = doc.at_css(".dav-url code").text
+      expect(response.headers["Cache-Control"]).to include("no-store")
+      dav_propfind "/dav/anna/", body: propfind_xml("displayname"), depth: 0, user: user, password: password
+      expect(response).to have_http_status(207)
+
+      get phone_setup_path
+      expect(response.body).not_to include(password)
+    end
+
+    it "lets somebody with several address books choose one, and leaves the others alone" do
+      work = create(:addressbook, user: user, uri: "work", displayname: "Work book")
+      get phone_setup_path
+      expect(doc.css(%(select[name="addressbook"] option)).map { |option| option["value"] }).to eq([book.uri, "work"])
+
+      before = book.dav_password_digest
+
+      expect { post password_phone_setup_path, params: { addressbook: "work" } }
+        .to change { work.reload.dav_password_digest }
+      expect(book.reload.dav_password_digest).to eq(before)
+    end
+
+    it "names the address book of a new password and stays on it, so that the next one is for it too" do
+      create(:addressbook, user: user, uri: "work", displayname: "Work book")
+
+      post password_phone_setup_path, params: { addressbook: "work" }
+      follow_redirect!
+
+      expect(doc.css("main .card").first.text.squish).to include("Password for Work book:")
+      expect(doc.at_css(%(select[name="addressbook"] option[selected]))["value"]).to eq("work")
+      expect(doc.at_css(%(main a[href="#{addressbook_path("work")}"]))).to be_present
+    end
+
+    it "opens on the address book it was reached from, and on the first one when that is unknown" do
+      create(:addressbook, user: user, uri: "work")
+      selected = -> { doc.at_css(%(select[name="addressbook"] option[selected]))["value"] }
+
+      get addressbook_path("work")
+      get doc.at_css(%(main a[href^="#{phone_setup_path}"]))["href"]
+      expect(selected.call).to eq("work")
+
+      get phone_setup_path(addressbook: "gone")
+      expect(selected.call).to eq(book.uri)
+    end
+
+    it "shows the name of an address book as text" do
+      book.update!(displayname: "<img src=x onerror=alert(1)>")
+      post password_phone_setup_path, params: { addressbook: book.uri }
+      follow_redirect!
+
+      expect(response.body).to include("Password for")
+      expect(response.body).not_to include("<img src=x")
+    end
+
+    it "does not touch somebody else's address book" do
+      theirs = create(:addressbook, user: create(:user), uri: "theirs")
+
+      expect { post password_phone_setup_path, params: { addressbook: "theirs" } }
+        .not_to change { theirs.reload.dav_password_digest }
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "offers to create an address book when there is none" do
+      user.addressbooks.destroy_all
+      get phone_setup_path
+
+      expect(doc.at_css(%(main a[href="#{new_addressbook_path}"]))).to be_present
+      expect(doc.at_css(%(form[action="#{password_phone_setup_path}"]))).to be_nil
+    end
+
+    it "speaks Italian" do
+      create(:addressbook, user: user, uri: "work")
+      post password_phone_setup_path, params: { addressbook: book.uri }
+      get phone_setup_path, headers: { "Accept-Language" => "it" }
+
+      expect(doc.at_css("h1").text).to eq("Collega il telefono")
+      expect(response.body).to include("Crea un&#39;altra password", "Installa l&#39;app DAVx⁵")
+    end
+  end
+end

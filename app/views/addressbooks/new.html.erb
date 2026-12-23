@@ -1,28 +1,28 @@
-<% content_for :title, "New address book" %>
+<% content_for :title, t(".title") %>
 <div class="container">
 <div class="page-header">
-  <h1>New address book</h1>
+  <h1><%= t(".title") %></h1>
 </div>
 
 <div class="card">
   <%= form_with model: @addressbook, url: addressbooks_path, method: :post, local: true do |f| %>
     <%= render "shared/form_errors", record: @addressbook %>
     <div class="form-group">
-      <%= f.label :uri, "URI (used in DAV URL)" %>
+      <%= f.label :uri, t("addressbooks.form.uri") %>
       <%= f.text_field :uri, pattern: "[A-Za-z0-9_\\-]+", required: true, autocapitalize: "none", aria: { describedby: "uri-hint" } %>
-      <small class="text-muted" id="uri-hint" style="display: block;">Letters, numbers, - and _ only. It cannot be changed later.</small>
+      <small class="text-muted" id="uri-hint" style="display: block;"><%= t("addressbooks.form.uri_hint") %></small>
     </div>
     <div class="form-group">
-      <%= f.label :displayname, "Display name" %>
+      <%= f.label :displayname, t("addressbooks.form.displayname") %>
       <%= f.text_field :displayname, required: true %>
     </div>
     <div class="form-group">
-      <%= f.label :description %>
+      <%= f.label :description, t("addressbooks.form.description") %>
       <%= f.text_field :description %>
     </div>
     <div class="actions">
-      <%= f.submit "Create", class: "btn btn-primary" %>
-      <%= link_to "Cancel", addressbooks_path, class: "btn" %>
+      <%= f.submit t(".submit"), class: "btn btn-primary" %>
+      <%= link_to t("addressbooks.form.cancel"), addressbooks_path, class: "btn" %>
     </div>
   <% end %>
 </div>

@@ -20,9 +20,23 @@ RSpec.describe "Request parameter logging" do
     expect(logged.to_s).not_to match(/393331234567|Mario|gate code|Via Roma|Idraulica|preventivo/)
   end
 
+  it "keeps the token of a mailed invitation out of the log" do
+    expect(filter.filter("invitation" => "s3cret")).to eq("invitation" => "[FILTERED]")
+  end
+
   it "still shows what is needed to follow a request" do
     logged = filter.filter("username" => "anna", "addressbook_id" => "default", "id" => "42", "status" => "legit")
 
     expect(logged).to eq("username" => "anna", "addressbook_id" => "default", "id" => "42", "status" => "legit")
+  end
+
+  it "masks the secret of a link in the path, and nothing else" do
+    path = ->(url) { ActionDispatch::Request.new(Rack::MockRequest.env_for(url)).filtered_path }
+
+    expect(path.call("/join/s3cret")).to eq("/join/[FILTERED]")
+    expect(path.call("/s/s3cret?page=2")).to eq("/s/[FILTERED]?page=2")
+    expect(path.call("/password/reset/s3cret")).to eq("/password/reset/[FILTERED]")
+    expect(path.call("/invitations/s3cret/accept")).to eq("/invitations/[FILTERED]/accept")
+    expect(path.call("/addressbooks/s/contacts/new")).to eq("/addressbooks/s/contacts/new")
   end
 end

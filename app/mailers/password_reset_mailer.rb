@@ -2,6 +2,6 @@ class PasswordResetMailer < ApplicationMailer
   def reset_email(user)
     @user = user
     @reset_url = reset_password_url(token: user.password_reset_token)
-    mail(to: user.email, subject: "Reset your password")
+    in_language_of(user) { mail(to: user.email, subject: t(".subject")) }
   end
 end

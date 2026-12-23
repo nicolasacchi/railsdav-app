@@ -1,0 +1,20 @@
+it:
+  imports:
+    # Shown after "Impossibile leggere il file:".
+    errors:
+      too_large: "il file supera %{size} MB"
+      too_many:
+        one: "il file contiene più di un contatto"
+        other: "il file contiene più di %{count} contatti"
+      no_vcards: "il file non contiene vCard"
+      csv_empty: "il file CSV non contiene righe di dati"
+      csv_invalid: "CSV non valido: %{error}"
+      json_not_utf8: "il file JSON non è un testo UTF-8"
+      json_not_array: "il JSON deve essere un elenco di contatti"
+      json_empty: "il file JSON non contiene contatti"
+      json_invalid: "JSON non valido: %{error}"
+    # One line per contact that was left out.
+    failures:
+      contact: "Contatto %{number}: %{error}"
+      encrypted_unchanged: "%{uri}: contatto cifrato, lasciato com'era"
+      encrypted_card: "una scheda cifrata non si può importare"

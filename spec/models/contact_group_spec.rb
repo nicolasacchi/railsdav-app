@@ -22,6 +22,18 @@ RSpec.describe ContactGroup, type: :model do
       group = ContactGroup.new(addressbook: ab2, name: "Family")
       expect(group).to be_valid
     end
+
+    it "accepts a known choice for calls or none" do
+      group = build(:contact_group, addressbook: addressbook)
+      [nil, "allow", "screen", "voicemail", "block"].each do |policy|
+        group.call_screening_policy = policy
+        expect(group).to be_valid
+      end
+      ["", "inherit", "bogus"].each do |policy|
+        group.call_screening_policy = policy
+        expect(group).not_to be_valid
+      end
+    end
   end
 
   describe "the name" do
@@ -66,6 +78,19 @@ RSpec.describe ContactGroup, type: :model do
       expect(group).to be_present
       expect(group.group_contact).to eq(gc)
     end
+  end
+
+  it "follows the list on its card and leaves the memberships of those who stay" do
+    contacts = Array.new(3) { create(:contact, addressbook: addressbook) }
+    members = ->(list) { Vcard::Parser.generate(kind: "group", uid: "list", full_name: "Team", member_uids: list.map(&:uid)) }
+    card = create(:contact, addressbook: addressbook, uid: "list", vcard_data: members.(contacts.first(2)))
+    group = addressbook.contact_groups.find_by!(name: "Team")
+    kept = group.contact_group_memberships.find_by!(contact: contacts.second)
+
+    card.update!(vcard_data: members.(contacts.last(2)))
+
+    expect(group.reload.contacts).to contain_exactly(*contacts.last(2))
+    expect(group.contact_group_memberships.find_by!(contact: contacts.second)).to eq(kept)
   end
 
   describe "scopes" do

@@ -192,6 +192,30 @@ RSpec.describe Contacts::NumberLookup do
       }
     end
 
+    it "tells a lack of credit apart from other failures" do
+      allow(http).to receive(:request).and_return(Net::HTTPPaymentRequired.new("1.1", "402", "Payment Required"))
+      expect { described_class.call(phone) }.to raise_error(described_class::CreditError)
+
+      allow(http).to receive(:request).and_return(Net::HTTPTooManyRequests.new("1.1", "429", "Too Many Requests"))
+      expect { described_class.call(phone) }.to raise_error(described_class::Error) { |error|
+        expect(error).not_to be_a(described_class::CreditError)
+      }
+    end
+
+    it "asks for the summary in the current language" do
+      prompts = []
+      allow(http).to receive(:request) do |request|
+        prompts << JSON.parse(request.body)["input"]
+        ok_response(responses_body(answer.to_json))
+      end
+
+      described_class.call(phone)
+      I18n.with_locale(:it) { described_class.call(phone) }
+
+      expect(prompts.first).not_to include("Italian")
+      expect(prompts.last).to include("Write category and summary in Italian.")
+    end
+
     it "raises Error on a timeout, naming the cause" do
       allow(http).to receive(:request).and_raise(Net::ReadTimeout)
 

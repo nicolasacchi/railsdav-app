@@ -1,0 +1,179 @@
+it:
+  activerecord:
+    errors:
+      models:
+        family:
+          attributes:
+            base:
+              already_in_family: "Fai già parte di una famiglia"
+        family_membership:
+          attributes:
+            base:
+              already_invited: "Questa persona fa già parte della famiglia o ha già un invito in attesa"
+              full: "La famiglia è al completo"
+            user:
+              already_in_family: "fa già parte di una famiglia"
+  families:
+    owner_only: "Può farlo solo chi ha creato la famiglia."
+    create:
+      notice: "Famiglia creata."
+    update:
+      notice: "Famiglia rinominata."
+    destroy:
+      notice: "Famiglia eliminata."
+    leave:
+      notice: "Hai lasciato la famiglia."
+      not_in_family: "Non fai parte di una famiglia."
+      owner: "Questa famiglia l'hai creata tu: non puoi lasciarla, puoi solo eliminarla."
+    sharing_explainer:
+      example: "Per esempio: l'idraulico è tra i contatti di Anna e chiama Marco, che non ha il suo numero. Marco riceve una copia del contatto di Anna e così sa chi ha chiamato."
+      both_ways: "Funziona allo stesso modo tra tutti: i tuoi contatti possono essere copiati agli altri e i loro a te. Chi ha creato la famiglia decide solo chi ne fa parte."
+      only_on_call: "Non viene copiato nulla finché quel contatto non chiama davvero un membro le cui chiamate sono filtrate da un servizio collegato a questo server. Nessuno può sfogliare le rubriche degli altri."
+      understood_calls: "Contano solo le chiamate comprese. Lo spam e le chiamate finite prima di capire cosa voleva chi chiamava non copiano nulla."
+      copy_group: "La copia finisce nel gruppo «%{group}» di chi ha ricevuto la chiamata. Resta nella sua pagina «Chi ha chiamato» finché non la tiene o la rimuove; fino ad allora le sue chiamate vengono filtrate, a meno che non scelga di farle passare o di bloccarle."
+      copy_content: "La copia contiene tutta la scheda tranne le tue note e i tuoi gruppi: anche indirizzo, compleanno, foto e altri numeri."
+      private_book: "Finisce in una rubrica che quella persona non condivide con nessuno. Se in seguito la condivide, anche altri possono vedere la copia."
+      never_shared: "I contatti che hai bloccato non vengono mai condivisi, e nemmeno chi è stato aggiunto automaticamente e non hai ancora deciso di tenere."
+      daily_limit: "Ogni membro riceve al massimo %{limit} copie al giorno."
+      encrypted: "Le rubriche cifrate non vengono mai condivise."
+      copy_stays: "La copia è di chi l'ha ricevuta: gli resta anche se qualcuno lascia la famiglia o se la famiglia viene eliminata."
+    join_link:
+      heading: "Invita con un link"
+      intro: "Va bene anche per chi non ha un account: chi apre il link può crearne uno ed entrare nella famiglia. Mandalo solo a persone di cui ti fidi. Vale %{days} giorni, per tutti quelli per cui c'è posto."
+      link: "Link di invito"
+      copy: "Copia il link di invito"
+      shown_once: "Copialo o invialo adesso: viene mostrato una volta sola."
+      valid_until: "Vale fino al %{time}."
+      active: "C'è un link attivo fino al %{time}. È stato mostrato una volta sola: se non ce l'hai più, creane uno nuovo e quello vecchio smette di funzionare."
+      whatsapp: "Invia con WhatsApp"
+      whatsapp_message: "Entra nella mia famiglia su %{site}, così riconosciamo chi ci chiama: %{url}"
+      create: "Crea link"
+      replace: "Crea un nuovo link"
+      confirm_replace: "Creare un nuovo link? Quello attuale smette di funzionare."
+      turn_off: "Disattiva"
+    show:
+      title: "Famiglia"
+      what_is_shared: "Cosa viene condiviso"
+      your_addressbooks: "Le tue rubriche"
+      opt_out: "Le rubriche sono condivise, a meno che tu non scelga di no: apri le Impostazioni e togli la spunta da «Condividi con la mia famiglia»."
+      settings_later: "Queste impostazioni valgono da quando entri in una famiglia."
+      book_encrypted: "Cifrata — mai condivisa"
+      book_shared: "Condivisa con la famiglia"
+      book_not_shared: "Non condivisa"
+      settings: "Impostazioni"
+      settings_for: "Impostazioni di %{addressbook}"
+      shared_with_me: "Contatti condivisi con me"
+      invitations: "Inviti"
+      accepting_means: "Se accetti, entri in quella famiglia. Da quel momento i contatti vengono condivisi come spiegato sopra in «Cosa viene condiviso». Puoi uscirne quando vuoi."
+      invited_you_html: '<span class="share-username">%{owner}</span> ti invita a entrare in <span class="share-username">%{family}</span>'
+      invited_at: "invito del %{time}"
+      joined_at: "nella famiglia dal %{time}"
+      delete_to_accept: "Per accettare, elimina prima la tua famiglia attuale"
+      leave_to_accept: "Per accettare, lascia prima la tua famiglia attuale"
+      accept: "Accetta"
+      decline: "Rifiuta"
+      family_name: "Nome della famiglia"
+      rename: "Rinomina"
+      members: "Membri"
+      you: "(tu)"
+      role_owner: "Gestisce la famiglia"
+      role_invited: "In attesa"
+      role_member: "Membro"
+      cancel_invitation: "Annulla invito"
+      confirm_cancel: "Annullare l'invito per %{user}?"
+      remove: "Rimuovi"
+      confirm_remove: "Rimuovere %{user} dalla famiglia? I contatti già copiati restano dove sono."
+      pending_invitations:
+        one: "1 invito in attesa."
+        other: "%{count} inviti in attesa."
+      only_member: "Per ora ci sei solo tu. Non viene condiviso nulla finché qualcuno non accetta un invito."
+      invite_heading: "Invita qualcuno"
+      full: "La famiglia è al completo (%{max} persone, compresi gli inviti in attesa). Per invitare qualcun altro, rimuovi un membro o annulla un invito."
+      invite_explanation: "Serve che abbia già un account qui. Riceve un'email e accetta o rifiuta dalla sua pagina Famiglia; fino ad allora non viene condiviso nulla. Una famiglia può avere fino a %{max} persone, compresi gli inviti in attesa."
+      email: "Indirizzo email"
+      email_to_invite: "Indirizzo email da invitare"
+      invite: "Invita"
+      delete_summary: "Elimina famiglia…"
+      delete_explanation: "Tutti vengono rimossi e la condivisione automatica finisce per tutti. I contatti già copiati restano dove sono. Non si può annullare."
+      delete_button: "Sì, elimina questa famiglia"
+      confirm_delete: "Eliminare la famiglia «%{family}»? Non si può annullare."
+      leave_summary: "Lascia la famiglia…"
+      leave_explanation: "La condivisione automatica tra te e gli altri finisce. I contatti già copiati restano dove sono. Per tornare ti serve un nuovo invito o un link ancora valido."
+      leave_button: "Sì, lascia questa famiglia"
+      confirm_leave: "Lasciare la famiglia «%{family}»?"
+      connect_phone: "Collega il telefono"
+      connect_phone_explanation: "I tuoi contatti compaiono sul telefono e quello che cambi lì viene salvato qui. Bastano pochi minuti."
+      start_heading: "Crea una famiglia"
+      start_explanation: "Una famiglia è un piccolo gruppo di persone che si fidano l'una dell'altra, al massimo %{max}. Quando un contatto salvato da uno chiama un altro, quest'ultimo ne riceve automaticamente una copia, così tutti riconoscono chi chiama. Poi inviti le persone via email, e ognuna deve accettare."
+      create: "Crea famiglia"
+  family_links:
+    destroy:
+      notice: "Il link è disattivato."
+    join:
+      notice: "Ora fai parte della famiglia."
+    show:
+      title: "Entra in una famiglia"
+      invited_html: "<strong>%{owner}</strong> ti invita nella famiglia <strong>%{family}</strong> su %{site}."
+      sharing_summary: "Quando un contatto di uno di voi chiama un altro della famiglia, chi riceve la chiamata ottiene automaticamente una copia del contatto."
+      already_member: "Fai già parte di questa famiglia."
+      to_family: "Vai alla pagina Famiglia"
+      connect_phone: "Collega il telefono"
+      in_other_family: "Fai parte di un'altra famiglia. Lasciala dalla pagina Famiglia, poi riapri questo link."
+      owns_other_family: "Hai creato un'altra famiglia. Eliminala dalla pagina Famiglia, poi riapri questo link."
+      full: "Questa famiglia è al completo. Chiedi a %{owner} di fare posto, poi riapri questo link."
+      full_log_in: "Se hai già ricevuto un invito via email, accedi: il tuo posto è riservato."
+      what_is_shared: "Cosa viene condiviso"
+      join_as_html: "Stai usando l'account <strong>%{user}</strong>. Puoi lasciare la famiglia quando vuoi."
+      join: "Entra nella famiglia"
+      account_needed: "Per entrare ti serve un account qui. Puoi lasciare la famiglia quando vuoi."
+      create_account: "Crea un account"
+      log_in: "Accedi"
+    invalid:
+      title: "Questo link non funziona"
+      explanation: "È sbagliato, è scaduto o è stato disattivato. Chiedine uno nuovo a chi te l'ha mandato."
+  family_memberships:
+    create:
+      notice: "Se quell'indirizzo appartiene a una persona registrata, troverà l'invito nella sua pagina Famiglia."
+      full: "La famiglia è al completo. Prima rimuovi un membro o annulla un invito."
+      too_many: "Troppi inviti. Riprova più tardi."
+    accept:
+      notice: "Ora fai parte della famiglia."
+      withdrawn: "Questo invito non è più valido."
+      other_family: "Prima di entrare in un'altra famiglia, lascia quella attuale."
+    destroy:
+      declined: "Invito rifiutato."
+      cancelled: "Invito annullato."
+      removed: "Membro rimosso."
+      removed_and_link_off: "Membro rimosso. È disattivato anche il link di invito, così non può usarlo per rientrare."
+  family_mailer:
+    invitation:
+      subject: "%{owner} ti invita nella sua famiglia su %{site}"
+      greeting: "Ciao,"
+      intro: "%{owner} ti invita a entrare nella sua famiglia su %{site}."
+      intro_html: "<strong>%{owner}</strong> ti invita a entrare nella sua famiglia su <strong>%{site}</strong>."
+      explanation: "Chi fa parte della famiglia riceve automaticamente una copia dei contatti degli altri quando uno di quei contatti lo chiama. Se non accetti, non viene condiviso nulla."
+      button: "Vedi l'invito"
+      review: "Vedi l'invito:"
+      unexpected: "Se non te l'aspettavi, puoi ignorare questa email o rifiutare l'invito nella tua pagina Famiglia."
+  invitations:
+    invalid: "Invito non valido o scaduto."
+    expired: "Questo invito è scaduto."
+    accepted: "Ora puoi usare la rubrica %{addressbook}."
+    other_account: "Questo invito è stato mandato a un altro account."
+    log_in: "Accedi per accettare l'invito."
+  registrations:
+    closed: "La registrazione non è disponibile."
+    create:
+      notice: "Account creato."
+    new:
+      title: "Crea account"
+      subtitle: "Sincronizza i tuoi contatti in pochi minuti."
+      join_subtitle: "Poi potrai entrare nella famiglia %{family}."
+      email_placeholder: "tu@example.com"
+      username_placeholder: "Facoltativo — se lo lasci vuoto lo scegliamo noi"
+      password_hint: "Da 8 a 72 caratteri."
+      confirm_password: "Conferma password"
+      confirm_password_placeholder: "Scrivi di nuovo la password"
+      submit: "Crea account"
+      have_account: "Hai già un account?"
+      log_in: "Accedi"

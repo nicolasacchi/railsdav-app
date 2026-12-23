@@ -15,10 +15,10 @@ module Contacts
     Result = Struct.new(:action, :contact, :auto_contact, :reason, keyword_init: true)
 
     def self.call(user:, phone:, status:, ref: nil, summary: nil, declared_name: nil,
-                  declared_organization: nil, occurred_at: Time.current)
+                  declared_organization: nil, occurred_at: Time.current, call_url: nil)
       new(
         user: user, status: status, ref: ref, summary: summary, declared_name: declared_name,
-        declared_organization: declared_organization, occurred_at: occurred_at
+        declared_organization: declared_organization, occurred_at: occurred_at, call_url: call_url
       ).call(phone)
     end
 
@@ -28,24 +28,24 @@ module Contacts
       user.addressbooks.where(encryption_enabled: false).where.missing(:shares)
     end
 
-    # nil when the user has any encrypted book: the server cannot see who is in
-    # it, and would file people the user chose to encrypt in the clear.
+    # The book the user chose, as long as it is private. Without a choice, nil
+    # when the user has any encrypted book: the server cannot see who is in it,
+    # and would file people the user chose to encrypt in the clear.
     def self.target_addressbook(user)
+      books = private_addressbooks(user)
+      chosen = books.find_by(id: user.auto_contacts_addressbook_id) if user.auto_contacts_addressbook_id
+      return chosen if chosen
       return nil if encrypted_addressbook?(user)
 
-      private_addressbooks(user)
-        .order(Arel.sql("CASE WHEN addressbooks.uri = 'default' THEN 0 ELSE 1 END"), :id)
-        .first
+      books.default_first.first
     end
 
     # Why neither callers nor family copies can be filed for the user; nil when
     # they can.
     def self.unavailable_reason(user)
-      if encrypted_addressbook?(user)
-        "encrypted_addressbook"
-      elsif target_addressbook(user).nil?
-        "no_target_addressbook"
-      end
+      return if target_addressbook(user)
+
+      encrypted_addressbook?(user) ? "encrypted_addressbook" : "no_target_addressbook"
     end
 
     def self.encrypted_addressbook?(user)
@@ -59,7 +59,7 @@ module Contacts
       value.to_s.scrub("").squish.gsub(/[\x00-\x1F\x7F]/, "").squish.first(max).strip.presence
     end
 
-    def initialize(user:, status:, ref:, summary:, declared_name:, declared_organization:, occurred_at:)
+    def initialize(user:, status:, ref:, summary:, declared_name:, declared_organization:, occurred_at:, call_url:)
       @user = user
       @status = status.to_s
       @ref = ref.presence
@@ -67,12 +67,19 @@ module Contacts
       @declared_name = self.class.clean(declared_name, NAME_MAX)
       @declared_organization = self.class.clean(declared_organization, ORGANIZATION_MAX)
       @occurred_at = occurred_at || Time.current
+      @call_url = call_url
     end
 
     def call(phone)
       e164 = SpamNumber.normalize_e164(phone)
       return skipped("invalid_phone") if e164.nil?
 
+      file(e164).tap { add_to_timelines(e164) }
+    end
+
+    private
+
+    def file(e164)
       own = PhoneLookup.own_contacts(e164, user: @user)
       if own.any?
         result = (replace_capture(e164) if PhoneLookup.only_replaceable_capture?(own)) || existing_result(e164, own)
@@ -97,7 +104,19 @@ module Contacts
       capture(e164)
     end
 
-    private
+    # Every contact that holds the number once the call has been filed: which of
+    # them answers a lookup can change between two reports of one call. In one
+    # transaction, so none of them can be deleted in between.
+    def add_to_timelines(e164)
+      ContactCall.transaction do
+        PhoneLookup.own_contacts(e164, user: @user).each do |contact|
+          ContactCall.record!(
+            contact: contact, ref: @ref, occurred_at: @occurred_at, status: @status,
+            summary: @summary, url: @call_url, phone: e164
+          )
+        end
+      end
+    end
 
     def skipped(reason, contact: nil)
       Result.new(action: :skipped, contact: contact, reason: reason)
@@ -125,7 +144,7 @@ module Contacts
         return Result.new(action: :touched, contact: auto.contact, auto_contact: auto)
       end
 
-      Result.new(action: :known, contact: PhoneLookup.strictest(contacts))
+      Result.new(action: :known, contact: PhoneLookup.deciding(contacts))
     rescue ActiveRecord::RecordNotFound
       # The review entry vanished before it could be locked: the contact was
       # kept or removed at this very moment. Look again.
@@ -198,12 +217,12 @@ module Contacts
       return skipped(unavailable) if unavailable
 
       held = PhoneLookup.own_contacts(source.contact_phone_numbers.pluck(:e164), user: @user)
-      if held.all? { |contact| contact.auto_contact&.replaceable? } && Families::ContactSharer.too_large?(source)
+      if held.all? { |contact| contact.auto_contact&.replaceable? } && Families::ContactSharer.too_large?(source, @user)
         return skipped("contact_too_large")
       end
 
       # The user has the person under another of their numbers.
-      skipped("already_have_contact", contact: PhoneLookup.strictest(held))
+      skipped("already_have_contact", contact: PhoneLookup.deciding(held))
     end
 
     def capture(e164)
@@ -225,7 +244,7 @@ module Contacts
         phone: e164,
         name: @declared_name,
         organization: @declared_organization,
-        note: AutoContact.capture_note(@occurred_at.in_time_zone.to_date)
+        note: I18n.with_locale(@user.locale || I18n.default_locale) { AutoContact.capture_note(@occurred_at.in_time_zone.to_date) }
       )
       # Explicit "screen": an addressbook default of "allow" must never let an
       # unverified, auto-captured number ring through.

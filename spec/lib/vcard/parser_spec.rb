@@ -171,6 +171,15 @@ RSpec.describe Vcard::Parser do
     end
   end
 
+  describe ".add_member" do
+    it "writes the member the way the card marks itself as a group, and changes nothing else" do
+      expect(described_class.add_member("BEGIN:VCARD\nVERSION:3.0\nFN:T\nX-ADDRESSBOOKSERVER-KIND:group\nEND:VCARD\n", "a"))
+        .to eq("BEGIN:VCARD\nVERSION:3.0\nFN:T\nX-ADDRESSBOOKSERVER-KIND:group\nX-ADDRESSBOOKSERVER-MEMBER:urn:uuid:a\nEND:VCARD\n")
+      expect(described_class.add_member("BEGIN:VCARD\r\nKIND:group\r\nFN:T\r\nMEMBER:urn:uuid:b\r\nEND:VCARD\r\n", "a,1"))
+        .to eq("BEGIN:VCARD\r\nKIND:group\r\nFN:T\r\nMEMBER:urn:uuid:b\r\nMEMBER:urn:uuid:a\\,1\r\nEND:VCARD\r\n")
+    end
+  end
+
   describe ".remove_member" do
     it "takes one member off the list, however its line is written, and nothing else" do
       card = "BEGIN:VCARD\nKIND:group\nFN:T\nMEMBER:urn:uuid:a\nX-ADDRESSBOOKSERVER-MEMBER:urn:uuid:a\n" \

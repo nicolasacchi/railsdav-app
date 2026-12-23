@@ -1,18 +1,18 @@
-<% content_for :title, "Users" %>
+<% content_for :title, t(".title") %>
 <%= render "admin/nav" %>
 
 <div class="container">
   <div class="page-header">
-    <h1>Users</h1>
-    <%= link_to "New user", new_admin_user_path, class: "btn btn-primary" %>
+    <h1><%= t(".title") %></h1>
+    <%= link_to t(".new"), new_admin_user_path, class: "btn btn-primary" %>
   </div>
 
   <div class="card" style="margin-bottom: 1.5rem;">
     <%= form_tag admin_users_path, method: :get, local: true, style: "display: flex; gap: 0.5rem;" do %>
-      <input type="text" name="q" value="<%= params[:q] %>" placeholder="Search by username or email..." aria-label="Search users" class="search-input" style="flex: 1;">
-      <button type="submit" class="btn btn-primary btn-sm">Search</button>
+      <input type="text" name="q" value="<%= params[:q] %>" placeholder="<%= t(".search_placeholder") %>" aria-label="<%= t(".search_label") %>" class="search-input" style="flex: 1;">
+      <button type="submit" class="btn btn-primary btn-sm"><%= t(".search") %></button>
       <% if params[:q].present? %>
-        <%= link_to "Clear", admin_users_path, class: "btn btn-sm" %>
+        <%= link_to t(".clear"), admin_users_path, class: "btn btn-sm" %>
       <% end %>
     <% end %>
   </div>
@@ -21,10 +21,10 @@
     <table class="admin-table">
       <thead>
         <tr>
-          <th>Username</th>
-          <th>Email</th>
-          <th>Admin</th>
-          <th>Joined</th>
+          <th><%= t("admin.user_table.username") %></th>
+          <th><%= t("admin.user_table.email") %></th>
+          <th><%= t("admin.user_table.admin") %></th>
+          <th><%= t("admin.user_table.joined") %></th>
           <th></th>
         </tr>
       </thead>
@@ -35,12 +35,12 @@
             <td><%= user.email || "-" %></td>
             <td>
               <% if user.admin? %>
-                <span class="status-badge status-active">Admin</span>
+                <span class="status-badge status-active"><%= t("admin.user_table.admin") %></span>
               <% end %>
             </td>
             <td><%= admin_time(user.created_at) %></td>
             <td class="admin-actions">
-              <%= link_to "View", admin_user_path(user), class: "btn btn-sm" %>
+              <%= link_to t("admin.user_table.view"), admin_user_path(user), class: "btn btn-sm" %>
             </td>
           </tr>
         <% end %>
@@ -51,11 +51,11 @@
     <% if total_pages > 1 %>
       <div class="admin-pagination">
         <% if @page > 1 %>
-          <%= link_to "Previous", admin_users_path(page: @page - 1, q: params[:q]), class: "btn btn-sm" %>
+          <%= link_to t("admin.pagination.previous"), admin_users_path(page: @page - 1, q: params[:q]), class: "btn btn-sm" %>
         <% end %>
-        <span>Page <%= @page %> of <%= total_pages %></span>
+        <span><%= t("admin.pagination.page_of", page: @page, pages: total_pages) %></span>
         <% if @page < total_pages %>
-          <%= link_to "Next", admin_users_path(page: @page + 1, q: params[:q]), class: "btn btn-sm" %>
+          <%= link_to t("admin.pagination.next"), admin_users_path(page: @page + 1, q: params[:q]), class: "btn btn-sm" %>
         <% end %>
       </div>
     <% end %>

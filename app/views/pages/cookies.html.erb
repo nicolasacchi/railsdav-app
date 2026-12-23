@@ -1,52 +1,50 @@
-<% content_for :title, "Cookie Policy" %>
+<% content_for :title, t(".title") %>
 <section class="page-hero">
   <div class="container">
-    <h1>Cookie Policy</h1>
+    <h1><%= t(".title") %></h1>
   </div>
 </section>
 
 <div class="legal-content">
-  <p class="last-updated">Last updated: 8 September 2026</p>
+  <p class="last-updated"><%= t(".last_updated") %></p>
 
-  <p>This policy explains how <%= Railsdav.site_name %> (<%= Railsdav.site_url %>) uses cookies.</p>
+  <p><%= t(".intro", site: Railsdav.site_name, url: Railsdav.site_url) %></p>
 
-  <h2>1. What Cookies We Use</h2>
-  <p>We use a single cookie:</p>
+  <h2><%= t(".used.heading") %></h2>
+  <p><%= t(".used.intro") %></p>
 
   <table class="cookie-table">
     <thead>
       <tr>
-        <th>Name</th>
-        <th>Purpose</th>
-        <th>Type</th>
-        <th>Duration</th>
+        <th><%= t(".used.columns.name") %></th>
+        <th><%= t(".used.columns.purpose") %></th>
+        <th><%= t(".used.columns.type") %></th>
+        <th><%= t(".used.columns.duration") %></th>
       </tr>
     </thead>
     <tbody>
       <tr>
         <td><code>_railsdav_app_session</code></td>
-        <td>Keeps you logged in to the web interface</td>
-        <td>Strictly necessary</td>
-        <td>Browser session</td>
+        <td><%= t(".used.session.purpose") %></td>
+        <td><%= t(".used.session.type") %></td>
+        <td><%= t(".used.session.duration") %></td>
       </tr>
     </tbody>
   </table>
 
-  <h2>2. What We Do NOT Use</h2>
+  <h2><%= t(".not_used.heading") %></h2>
   <ul>
-    <li>No analytics cookies (Google Analytics, Plausible, etc.).</li>
-    <li>No advertising or remarketing cookies.</li>
-    <li>No third-party cookies of any kind.</li>
-    <li>No tracking pixels or web beacons.</li>
-    <li>No fingerprinting or local storage for tracking.</li>
+    <% t(".not_used.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>3. Cookie Consent</h2>
-  <p>Because we use only a strictly necessary session cookie, no cookie consent banner is required under the GDPR (Recital 30) or the ePrivacy Directive (Article 5(3)). Strictly necessary cookies are exempt from consent requirements.</p>
+  <h2><%= t(".consent.heading") %></h2>
+  <p><%= t(".consent.text") %></p>
 
-  <h2>4. How to Control Cookies</h2>
-  <p>You can delete or block cookies through your browser settings. Note that disabling the session cookie will prevent you from staying logged in to the web interface. CardDAV sync (via DAVx5 or other clients) uses HTTP Basic Auth and does not rely on cookies.</p>
+  <h2><%= t(".control.heading") %></h2>
+  <p><%= t(".control.text") %></p>
 
-  <h2>5. Contact</h2>
-  <p>Questions about this policy? Contact us at <strong><%= Railsdav.contact_email %></strong>.</p>
+  <h2><%= t(".contact.heading") %></h2>
+  <p><%= t(".contact.text_html", email: Railsdav.contact_email) %></p>
 </div>

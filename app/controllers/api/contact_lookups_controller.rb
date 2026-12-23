@@ -1,6 +1,7 @@
 module Api
   class ContactLookupsController < BaseController
     include ResolvesApiUser
+    include LinksContactPage
     before_action :resolve_api_user!
 
     MAX_BULK = 100
@@ -37,18 +38,22 @@ module Api
 
       contact = result.contact
       auto_contact = contact.auto_contact
+      screening = contact.effective_screening
       {
         match: true,
         # The "? " that marks an unverified name on synced devices is dropped
         # here: `origin` already tells callscreen the same thing.
         name: AutoContact.verified_name(contact.cached_display_name).presence,
-        policy: result.policy,
-        addressbook: contact.addressbook&.displayname,
+        policy: screening.policy,
+        policy_source: screening.api_source,
+        policy_group: screening.group,
+        addressbook: contact.addressbook.displayname,
         contact_id: contact.id,
+        contact_url: contact_page_url(contact),
         # kind + groups let callscreen's screener treat a named, operator-grouped
         # caller (Family, Doctors…) as a soft legitimacy signal.
         kind: contact.kind,
-        groups: contact.contact_groups.pluck(:name),
+        groups: contact.contact_groups.map(&:name),
         via: "own",
         # "caller" marks a number the server captured by itself: unverified, so
         # callscreen must not treat it as saved by the operator. One the user
@@ -66,8 +71,11 @@ module Api
         match: true,
         name: result.contact.cached_display_name.presence,
         policy: "screen",
+        policy_source: nil,
+        policy_group: nil,
         addressbook: nil,
         contact_id: nil,
+        contact_url: nil,
         kind: result.contact.kind,
         groups: [],
         via: "family",

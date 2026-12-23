@@ -1,0 +1,141 @@
+it:
+  admin:
+    not_authorized: "Non sei autorizzato."
+
+    nav:
+      dashboard: "Riepilogo"
+      users: "Utenti"
+      spam_numbers: "Numeri spam"
+
+    pagination:
+      previous: "Indietro"
+      next: "Avanti"
+      page_of: "Pagina %{page} di %{pages}"
+
+    user_table:
+      username: "Nome utente"
+      email: "Email"
+      admin: "Amministratore"
+      joined: "Iscritto il"
+      view: "Apri"
+
+    dashboard:
+      index:
+        title: "Amministrazione"
+        total_users: "Utenti totali"
+        total_contacts: "Contatti totali"
+        total_addressbooks: "Rubriche totali"
+        recent_signups: "Iscrizioni (7 giorni)"
+        recent_users: "Utenti recenti"
+        view_all: "Vedi tutti gli utenti"
+
+    users:
+      index:
+        title: "Utenti"
+        new: "Nuovo utente"
+        search_placeholder: "Cerca per nome utente o email..."
+        search_label: "Cerca utenti"
+        search: "Cerca"
+        clear: "Cancella"
+      new:
+        title: "Nuovo utente"
+        password_hint: "Almeno 8 caratteri, al massimo 72."
+        submit: "Crea utente"
+        cancel: "Annulla"
+      edit:
+        title: "Modifica: %{username}"
+        own_admin_rights: "Non puoi togliere a te stesso i diritti di amministratore."
+        new_password: "Nuova password (lascia vuoto per mantenere quella attuale)"
+        submit: "Salva utente"
+        cancel: "Annulla"
+      show:
+        details: "Dettagli utente"
+        username: "Nome utente"
+        email: "Email"
+        admin: "Amministratore"
+        admin_yes: "Sì"
+        admin_no: "No"
+        joined: "Iscritto il"
+        addressbooks: "Rubriche"
+        contacts: "Contatti"
+        api_token:
+          heading: "Token API per callscreen"
+          explanation_html: "Un token solo di questo utente dà a callscreen accesso unicamente a <strong>%{username}</strong> (non può raggiungere altri utenti). Usalo al posto del token globale condiviso."
+          status: "Stato"
+          active: "Attivo"
+          not_issued: "Non emesso"
+          new_token: "Nuovo token:"
+          copy: "Copia token"
+          copy_now: "Copialo adesso: non viene salvato e non verrà più mostrato."
+          issue: "Emetti token"
+          rotate: "Sostituisci token"
+          rotate_confirm: "Se lo sostituisci, il token attuale non sarà più valido. Continuare?"
+          revoke: "Revoca token"
+          revoke_confirm: "Revocare il token API di %{username}?"
+        edit: "Modifica utente"
+        delete: "Elimina utente"
+        delete_confirm: "Vuoi davvero eliminare %{username}? Non potrai annullare."
+        back: "Torna agli utenti"
+      create:
+        created: "Utente creato."
+      update:
+        updated: "Utente aggiornato."
+      destroy:
+        own_account: "Non puoi eliminare il tuo account da qui."
+        deleted: "Utente eliminato."
+      regenerate_api_token:
+        issued: "Token API di %{username} emesso."
+      revoke_api_token:
+        revoked: "Token API revocato."
+
+    spam_numbers:
+      index:
+        title: "Numeri spam"
+        new: "Aggiungi numero"
+        search_placeholder: "Cerca per telefono..."
+        search_label: "Cerca numeri spam"
+        search: "Cerca"
+        clear: "Cancella"
+        phone: "Telefono"
+        source: "Fonte"
+        reports: "Segnalazioni"
+        last_seen: "Ultima volta"
+        first_reported: "Prima segnalazione"
+        view: "Apri"
+        empty: "Ancora nessun numero spam."
+      new:
+        title: "Aggiungi numeri spam"
+        single: "Numero singolo"
+        phone: "Telefono (formato E.164 o nazionale)"
+        submit: "Aggiungi numero"
+        bulk: "Incolla un elenco"
+        bulk_hint: "Un numero per riga, oppure separati da virgole o spazi. I numeri vengono convertiti in formato E.164."
+        bulk_phones: "Numeri di telefono"
+        import: "Importa"
+        cancel: "Annulla"
+      edit:
+        title: "Modifica note: %{phone}"
+        phone_fixed: "Il numero di telefono non si può cambiare. Rimuovi questa voce e aggiungi il numero giusto."
+        submit: "Salva note"
+        cancel: "Annulla"
+      show:
+        details: "Dettagli del numero spam"
+        phone: "Telefono"
+        source: "Fonte"
+        report_count: "Numero di segnalazioni"
+        first_reported: "Prima segnalazione"
+        last_seen: "Ultima volta"
+        submitted_by: "Segnalato da"
+        notes: "Note"
+        edit: "Modifica note"
+        remove: "Rimuovi dai numeri spam"
+        remove_confirm: "Rimuovere %{phone} dai numeri spam? Le prossime chiamate da questo numero verranno filtrate normalmente."
+        back: "Torna ai numeri spam"
+      create:
+        created: "Numero spam aggiunto."
+        imported: "Importazione: %{added} aggiunti, %{updated} aggiornati, %{invalid} non validi ignorati."
+        nothing_pasted: "Incolla almeno un numero di telefono."
+      update:
+        updated: "Note aggiornate."
+      destroy:
+        removed: "Numero spam rimosso."

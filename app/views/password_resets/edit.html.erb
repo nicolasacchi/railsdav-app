@@ -1,22 +1,22 @@
-<% content_for :title, "Reset password" %>
+<% content_for :title, t(".title") %>
 <div class="auth-form">
-  <h1>Reset password</h1>
-  <p class="auth-subtitle">Choose a new password.</p>
+  <h1><%= t(".title") %></h1>
+  <p class="auth-subtitle"><%= t(".subtitle") %></p>
 
   <%= form_with url: reset_password_path(token: params[:token]), method: :patch, local: true, class: "form" do |f| %>
     <%= render "shared/form_errors", record: @user %>
 
     <div class="form-group">
-      <%= f.label :password, "New password" %>
+      <%= f.label :password, t(".password") %>
       <%= f.password_field :password, autofocus: true, autocomplete: "new-password", minlength: 8, required: true, aria: { describedby: "password-hint" } %>
-      <small class="text-muted" id="password-hint" style="display: block;">At least 8 characters, 72 at most.</small>
+      <small class="text-muted" id="password-hint" style="display: block;"><%= t(".password_hint") %></small>
     </div>
     <div class="form-group">
-      <%= f.label :password_confirmation, "Confirm new password" %>
+      <%= f.label :password_confirmation, t(".password_confirmation") %>
       <%= f.password_field :password_confirmation, autocomplete: "new-password", minlength: 8, required: true %>
     </div>
-    <%= f.submit "Reset password", class: "btn btn-primary btn-block" %>
+    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
   <% end %>
 
-  <p class="auth-footer"><%= link_to "Back to log in", login_path %></p>
+  <p class="auth-footer"><%= link_to t(".back_to_login"), login_path %></p>
 </div>

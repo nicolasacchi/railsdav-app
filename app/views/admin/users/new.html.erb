@@ -1,9 +1,9 @@
-<% content_for :title, "New user" %>
+<% content_for :title, t(".title") %>
 <%= render "admin/nav" %>
 
 <div class="container">
   <div class="page-header">
-    <h1>New user</h1>
+    <h1><%= t(".title") %></h1>
   </div>
 
   <div class="card">
@@ -21,7 +21,7 @@
       <div class="form-group">
         <%= f.label :password %>
         <%= f.password_field :password, minlength: 8, autocomplete: "new-password", aria: { describedby: "password-hint" } %>
-        <small class="text-muted" id="password-hint" style="display: block;">At least 8 characters, 72 at most.</small>
+        <small class="text-muted" id="password-hint" style="display: block;"><%= t(".password_hint") %></small>
       </div>
       <div class="form-group">
         <%= f.label :password_confirmation %>
@@ -33,8 +33,8 @@
       </div>
 
       <div class="actions">
-        <%= f.submit "Create user", class: "btn btn-primary" %>
-        <%= link_to "Cancel", admin_users_path, class: "btn" %>
+        <%= f.submit t(".submit"), class: "btn btn-primary" %>
+        <%= link_to t(".cancel"), admin_users_path, class: "btn" %>
       </div>
     <% end %>
   </div>

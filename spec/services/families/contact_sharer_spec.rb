@@ -154,6 +154,21 @@ RSpec.describe Families::ContactSharer do
     expect(share.contact.vcard_data.split("\r\n")).to include(*properties)
   end
 
+  it "writes the note in the language of the person who receives the copy" do
+    owner.update!(locale: "en")
+    recipient.update!(locale: "it")
+
+    note = I18n.with_locale(:en) { Vcard::Parser.parse(share.contact.vcard_data).note }
+
+    expect(note).to eq("Condiviso automaticamente dai contatti di anna.")
+  end
+
+  it "does not take the owner's language for a recipient who has chosen none" do
+    owner.update!(locale: "it")
+
+    expect(Vcard::Parser.parse(share.contact.vcard_data).note).to eq("Shared automatically from anna's contacts.")
+  end
+
   it "adds the note and the family group when the source has neither" do
     source_lines.reject! { |line| line.start_with?("NOTE", " ", "CATEGORIES") }
     parsed = Vcard::Parser.parse(share.contact.vcard_data)

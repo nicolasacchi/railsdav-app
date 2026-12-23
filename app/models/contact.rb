@@ -9,6 +9,7 @@ class Contact < ApplicationRecord
   has_many :contact_group_memberships, dependent: :delete_all
   has_many :contact_groups, through: :contact_group_memberships
   has_many :contact_phone_numbers, dependent: :delete_all
+  has_many :contact_calls, dependent: :delete_all
   # Several: a rename used to leave the old group behind, still tied to the card.
   has_many :owned_groups, class_name: "ContactGroup", foreign_key: :group_contact_id, dependent: :nullify
   has_one :auto_contact, dependent: :destroy
@@ -61,8 +62,45 @@ class Contact < ApplicationRecord
   # group first. A book that is being deleted removes its groups itself.
   before_destroy :leave_groups_of_card, prepend: true, if: -> { kind == "group" && !destroyed_by_association }
 
+  # What happens when this contact calls and who decided it: "contact", "group"
+  # (with its name) or "addressbook".
+  Screening = Struct.new(:policy, :source, :group) do
+    # The server's own "screen" on a contact nobody has decided about.
+    def automatic?
+      equal?(AUTOMATIC_SCREENING)
+    end
+
+    # Who decided, for callscreen, which must not take that "screen" for a choice.
+    def api_source
+      automatic? ? "automatic" : source
+    end
+  end
+  AUTOMATIC_SCREENING = Screening.new("screen", "contact").freeze
+  # Strictest first, for several groups or several contacts with one number.
+  SCREENING_RANK = %w[block allow voicemail screen].each_with_index.to_h.freeze
+
+  # Whether the policy is the one the server gave a contact it made itself. A
+  # choice of the user's carries its time.
+  def automatic_policy?
+    (call_screening_policy.nil? || (call_screening_policy == "screen" && call_screening_policy_set_at.nil?)) &&
+      auto_contact.present?
+  end
+
+  def effective_screening
+    # A group the user filed the contact under decides over an automatic policy;
+    # the default of its book does not.
+    automatic = automatic_policy?
+    return Screening.new(call_screening_policy, "contact") if call_screening_policy && !automatic
+
+    group = deciding_group
+    return Screening.new(group.call_screening_policy, "group", group.name) if group
+    return AUTOMATIC_SCREENING if automatic
+
+    Screening.new(addressbook.call_screening_policy, "addressbook")
+  end
+
   def effective_screening_policy
-    call_screening_policy.presence || addressbook&.call_screening_policy || "screen"
+    effective_screening.policy
   end
 
   def bootstrap_vcard?
@@ -173,6 +211,15 @@ class Contact < ApplicationRecord
 
   private
 
+  # A group the server files contacts under says nothing about them, even when
+  # it had a choice before it got that name.
+  def deciding_group
+    return if encrypted? || kind == "group"
+
+    contact_groups.select { |group| group.call_screening_policy && !group.server_managed? }
+                  .min_by { |group| [SCREENING_RANK.fetch(group.call_screening_policy), group.name] }
+  end
+
   # One parse per stored body, shared by the four callbacks of a save.
   def parsed_vcard
     raw = raw_vcard_data
@@ -230,27 +277,27 @@ class Contact < ApplicationRecord
 
   def call_screening_policy_blank_when_encrypted
     return unless encrypted? && call_screening_policy.present?
-    errors.add(:call_screening_policy, "cannot be set on encrypted contacts")
+    errors.add(:call_screening_policy, :encrypted_contact)
   end
 
   def vcard_data_within_size_limit
     size = vcard_data.to_s.bytesize
     # A card that is over the limit already may stay so, but not grow.
     return if size <= MAX_VCARD_BYTES || size <= vcard_data_was.to_s.bytesize || @size_limit_waived
-    errors.add(:vcard_data, "is too large (maximum is 1 MB)")
+    errors.add(:vcard_data, :too_large)
   end
 
-  # The "screen" on an auto contact was put there by the server, so it must not
-  # stop the user from encrypting; a "block" or "allow" is the user's own.
+  # The server's own "screen" must not stop the user from encrypting.
   def drop_automatic_policy
-    self.call_screening_policy = nil if call_screening_policy == "screen" && auto_contact
+    self.call_screening_policy = nil if automatic_policy?
   end
 
   # A contact that has just become ciphertext must stop answering phone lookups
   # and group listings with what it used to say in the clear. The auto contact
-  # row holds the caller's name and the call summary.
+  # row holds the caller's name; it and the call rows hold call summaries.
   def clear_plaintext_index
     contact_phone_numbers.delete_all
+    contact_calls.delete_all
     contact_group_memberships.delete_all
     auto_contact&.destroy!
     association(:auto_contact).reset

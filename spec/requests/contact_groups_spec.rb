@@ -81,6 +81,84 @@ RSpec.describe "Contact Groups", type: :request do
     end
   end
 
+  describe "PATCH /addressbooks/:uri/groups/:id (what happens when a member calls)" do
+    let!(:contact) do
+      vcard = Vcard::Parser.generate(full_name: "Ann", phones: ["+393331234567"], categories: ["Work"])
+      create(:contact, addressbook: addressbook, vcard_data: vcard)
+    end
+    let(:group) { addressbook.contact_groups.find_by!(name: "Work") }
+
+    def choose(value, of: group)
+      patch addressbook_group_path(addressbook.uri, of), params: { call_screening_policy: value }
+    end
+
+    it "decides the calls of the members and leaves name, cards and sync tokens alone" do
+      untouched = -> { [group.reload.name, contact.reload.etag, addressbook.reload.ctag, addressbook.sync_token, SyncChange.count] }
+
+      expect { choose("voicemail") }.not_to change(&untouched)
+
+      expect(flash[:notice]).to eq("Choice for calls saved.")
+      expect(Contact.find(contact.id).effective_screening).to have_attributes(policy: "voicemail", source: "group", group: "Work")
+    end
+
+    it "goes back to no choice" do
+      group.update!(call_screening_policy: "block")
+      choose("")
+      expect(group.reload.call_screening_policy).to be_nil
+      expect(Contact.find(contact.id).effective_screening.source).to eq("addressbook")
+    end
+
+    it "refuses an unknown choice" do
+      group.update!(call_screening_policy: "block")
+      choose("maybe")
+      expect(flash[:alert]).to be_present
+      expect(group.reload.call_screening_policy).to eq("block")
+    end
+
+    it "survives a rename" do
+      choose("allow")
+      patch addressbook_group_path(addressbook.uri, group), params: { name: "Office" }
+      expect(group.reload).to have_attributes(name: "Office", call_screening_policy: "allow")
+    end
+
+    it "is shown as the selected option of the group" do
+      choose("block")
+      get addressbook_path(addressbook.uri)
+
+      select = Nokogiri::HTML(response.body).at_css(".group-row select[name=call_screening_policy]")
+      expect(select.css("option").map { |option| option["value"] }).to eq(["", "allow", "screen", "voicemail", "block"])
+      expect(select.at_css("option[selected]")["value"]).to eq("block")
+    end
+
+    it "is neither offered nor accepted for the groups the server manages, even empty ones" do
+      group.destroy!
+      managed = [Railsdav.caller_group_name, Railsdav.family_group_name].map do |name|
+        create(:contact_group, addressbook: addressbook, name: name)
+      end
+
+      get addressbook_path(addressbook.uri)
+      page = Nokogiri::HTML(response.body)
+      expect(page.css(".group-row").size).to eq(2)
+      expect(page.css("select[name=call_screening_policy]")).to be_empty
+
+      managed.each do |managed_group|
+        choose("allow", of: managed_group)
+        expect(flash[:alert]).to include(managed_group.name, "cannot have a choice for calls")
+        expect(managed_group.reload.call_screening_policy).to be_nil
+      end
+    end
+
+    it "is a 404 for a group in somebody else's address book" do
+      foreign = create(:contact_group, addressbook: create(:user).addressbooks.first)
+
+      choose("block", of: foreign)
+      expect(response).to have_http_status(:not_found)
+      patch addressbook_group_path(foreign.addressbook.uri, foreign), params: { call_screening_policy: "block" }
+      expect(response).to have_http_status(:not_found)
+      expect(foreign.reload.call_screening_policy).to be_nil
+    end
+  end
+
   describe "DELETE /addressbooks/:uri/groups/:id (destroy)" do
     let!(:group) { create(:contact_group, addressbook: addressbook, name: "ToDelete") }
 

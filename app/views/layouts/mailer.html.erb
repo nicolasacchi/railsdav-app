@@ -1,5 +1,5 @@
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="<%= I18n.locale %>">
 <head>
   <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
   <title><%= Railsdav.site_name %></title>
@@ -42,7 +42,7 @@
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
                   <td align="center" style="color: #5c636a; font-size: 13px; line-height: 1.6;">
-                    <p style="margin: 0 0 4px;"><%= Railsdav.site_name %> &mdash; Your contacts, your server.</p>
+                    <p style="margin: 0 0 4px;"><%= Railsdav.site_name %> &mdash; <%= t(".tagline") %></p>
                     <% if Railsdav.site_url.present? %>
                       <p style="margin: 0;"><a href="<%= Railsdav.site_url %>" style="color: #5c636a; text-decoration: underline;"><%= Railsdav.site_url.to_s.sub(/\Ahttps?:\/\//, '') %></a></p>
                     <% end %>

@@ -1,0 +1,151 @@
+it:
+  auto_contacts:
+    not_waiting: "Questo contatto non è più in attesa della tua scelta."
+    too_many_lookups: "Troppe ricerche. Riprova più tardi."
+
+    # Go into the note of the contact card. AutoContact::UNVERIFIED_NOTE must
+    # recognise the first two in every language.
+    notes:
+      captured: "Aggiunto automaticamente dopo una chiamata il %{date}. Non verificato."
+      looked_up: "Completato automaticamente con una ricerca online il %{date}. Non verificato."
+      stated: "Dichiarato da chi ha chiamato: %{stated}"
+      sources: "Fonti:"
+      family: "Condiviso automaticamente dai contatti di %{username}."
+
+    confirm:
+      kept: "Contatto tenuto. Ora è un contatto come gli altri."
+      kept_allow: "Contatto tenuto. D'ora in poi, quando chiama, il tuo telefono squilla."
+      kept_screen: "Contatto tenuto. Le sue chiamate vengono ancora filtrate."
+    block:
+      blocked: "Bloccato. D'ora in poi le sue chiamate vengono rifiutate. Il contatto resta qui finché non lo tieni o lo rimuovi."
+    destroy:
+      removed: "Contatto rimosso."
+    retry_enrichment:
+      callers_only: "Si possono cercare online solo i numeri sconosciuti."
+      turned_off: "La ricerca online è disattivata."
+      already_running: "Una ricerca è già in corso."
+      queued: "Ricerca avviata. Ricarica la pagina tra un minuto per vedere il risultato."
+
+    unavailable:
+      encrypted_title: "I numeri sconosciuti e le copie dalla famiglia non vengono aggiunti ai tuoi contatti."
+      encrypted_text: "Hai una rubrica cifrata e il server non può vedere chi c'è già dentro, quindi non può capire se chi chiama è nuovo per te. Resta così finché non scegli tu dove salvarli."
+      encrypted_link: "Scegli la rubrica"
+      shared_title: "I numeri sconosciuti e le copie dalla famiglia non possono essere aggiunti ai tuoi contatti."
+      shared_text_html: "Tutte le tue rubriche sono condivise, hanno un invito in sospeso o un link pubblico, e altre persone vedrebbero chi ti chiama. %{link} che non condividi con nessuno: chi ti chiama per la prima volta verrà salvato lì."
+      shared_link: "Crea una rubrica"
+
+    index:
+      title: "Chi ha chiamato"
+      intro: "Persone che ti hanno chiamato e sono state aggiunte automaticamente ai tuoi contatti. Decidi qui chi resta."
+      filter_label: "Filtra per provenienza"
+      tabs:
+        caller: "Numeri sconosciuti"
+        family: "Dalla famiglia"
+        all: "Tutti"
+
+      help:
+        summary: "Che cosa fanno Tieni e Rimuovi, e che cosa significa il «%{mark}»"
+        keep_html: "<strong>Tieni</strong> lo rende un contatto come gli altri. Esce da questa pagina e dal suo gruppo «%{caller_group}» o «%{family_group}»."
+        keep_choice_html: "Con <strong>Tieni e fai passare</strong> il tuo telefono squilla quando chiama. Con <strong>Tieni e filtra</strong> l'assistente chiede ogni volta chi è e perché chiama."
+        block_html: "<strong>Blocca</strong> fa rifiutare le sue chiamate d'ora in poi. Il contatto resta qui finché non lo tieni o lo rimuovi."
+        remove_html: "<strong>Rimuovi</strong> lo elimina dalla tua rubrica e da tutti i dispositivi sincronizzati. Se il numero richiama, può essere aggiunto di nuovo."
+        waiting: "Finché non scegli, il contatto resta sui tuoi dispositivi e le sue chiamate vengono ancora filtrate, salvo diversa indicazione nella sua scheda."
+        unverified: "Un nome che inizia con «%{mark}» non è verificato: è quello che ha detto chi chiamava o che ha trovato una ricerca online. Il «%{mark}» sparisce quando tieni il contatto."
+        edited_html: "<strong>Modificato da te</strong> significa che hai corretto tu il contatto. Resta comunque qui finché non lo tieni."
+
+      empty:
+        title: "Qui non c'è nulla da controllare."
+        callers: "Quando un servizio di filtro delle chiamate è collegato al tuo account e qualcuno chiama da un numero che non è nei tuoi contatti, viene aggiunto al gruppo «%{group}» ed elencato qui con quello che ha detto e quello che una ricerca online del numero ha trovato. Poi decidi tu se tenerlo o rimuoverlo. I nomi iniziano con «%{mark}» finché non li tieni, perché nessuno li ha verificati."
+        capture_enabled: "L'aggiunta dei numeri sconosciuti è attiva."
+        capture_disabled: "L'aggiunta dei numeri sconosciuti è disattivata."
+        switch_html: "L'interruttore per i numeri sconosciuti è nel tuo %{link}."
+        switch_link: "profilo"
+        family_html: "Quando ti chiama qualcuno salvato nei contatti di un familiare, ricevi una copia di quel contatto, che viene elencata qui. Nella %{link} vedi che cosa è condiviso e con chi."
+        family_link: "pagina Famiglia"
+
+      edited: "Modificato da te"
+      unverified: "Non verificato"
+      own_choice:
+        allow: "Impostato su «Fallo passare»: le sue chiamate arrivano senza filtro."
+        screen: "Impostato su «Filtra»: le sue chiamate vengono filtrate, anche dopo che lo tieni."
+        voicemail: "Impostato su «Segreteria»: le sue chiamate vanno subito in segreteria."
+        block: "Impostato su «Blocca»: le sue chiamate vengono rifiutate."
+      group_choice:
+        allow: "Nel gruppo «%{group}»: le sue chiamate arrivano senza filtro."
+        screen: "Nel gruppo «%{group}»: le sue chiamate vengono filtrate."
+        voicemail: "Nel gruppo «%{group}»: le sue chiamate vanno subito in segreteria."
+        block: "Nel gruppo «%{group}»: le sue chiamate vengono rifiutate."
+      shared_from: "Condiviso da %{username}"
+      shared_from_former: "Condiviso da un ex membro"
+
+      calls:
+        one: "1 chiamata"
+        other: "%{count} chiamate"
+      last_call_html: "ultima chiamata %{time}"
+      ago: "%{time} fa"
+      call_outcomes:
+        legit: "sembrava legittima"
+        voicemail: "ha lasciato un messaggio in segreteria"
+        completed: "completata"
+        uncertain: "incerta"
+        unknown: "esito sconosciuto"
+        spam: "spam"
+        failed: "non riuscita"
+
+      stated:
+        heading: "Parole di chi ha chiamato — non verificate"
+        name: "Nome"
+        organization: "Organizzazione"
+        call: "Motivo della chiamata"
+
+      lookup:
+        heading: "Ricerca online"
+        status:
+          none: "Non ancora cercato"
+          pending: "Ricerca in corso…"
+          unfinished: "La ricerca non è stata completata"
+          found: "Trovato online"
+          not_found: "Nessun risultato online"
+          failed: "Ricerca non riuscita"
+          no_credit: "La ricerca online è in pausa: il credito è finito"
+        no_credit_hint: "Riprende da sola quando c'è di nuovo credito."
+        skipped:
+          daily_limit: "Non cercato: è stato raggiunto il limite giornaliero del server"
+          disabled_by_user: "Non cercato: la ricerca online è disattivata nel tuo profilo"
+          lookup_disabled: "Non cercato: la ricerca online non è disponibile su questo server"
+          encrypted: "Non cercato: la rubrica è cifrata"
+          other: "Non cercato: la ricerca online era disattivata"
+        earlier_result: "%{status}. Qui sotto c'è il risultato precedente."
+        last_attempt: "Ultimo tentativo: %{outcome}. Qui sotto c'è il risultato precedente."
+        last_attempt_at: "Ultimo tentativo del %{time}: %{outcome}. Qui sotto c'è il risultato precedente."
+        attempt_outcomes:
+          not_found: "nessun risultato"
+          daily_limit: "limite giornaliero raggiunto"
+          disabled_by_user: "disattivata nel tuo profilo"
+          lookup_disabled: "non disponibile su questo server"
+          encrypted: "la rubrica è cifrata"
+        not_applied:
+          low_confidence: "Non aggiunto al contatto: il risultato è troppo incerto."
+          edited: "Non aggiunto al contatto: l'hai modificato tu."
+          other: "Non aggiunto al contatto."
+        facts:
+          name: "Nome"
+          organization: "Organizzazione"
+          category: "Categoria"
+          address: "Indirizzo"
+          summary: "Riassunto"
+          website: "Sito web"
+          confidence: "Affidabilità"
+        sources: "Fonti"
+
+      keep_and_allow: "Tieni e fai passare"
+      keep_and_screen: "Tieni e filtra"
+      keep_blocked: "Tieni bloccato"
+      look_up: "Cerca online"
+      look_up_again: "Cerca di nuovo"
+      remove: "Rimuovi"
+      remove_confirm: "Rimuovere questo contatto? Verrà eliminato dalla tua rubrica e da tutti i dispositivi sincronizzati."
+
+      previous: "« Indietro"
+      next: "Avanti »"
+      page_of: "Pagina %{page} di %{pages}"

@@ -1,0 +1,24 @@
+it:
+  share_mailer:
+    invitation_existing_user:
+      subject: "%{owner} ha condiviso una rubrica con te"
+      greeting: "Ciao,"
+      intro_html: "<strong>%{owner}</strong> ha condiviso con te la rubrica <strong>%{addressbook}</strong> (%{access})."
+      intro: "%{owner} ha condiviso con te la rubrica \"%{addressbook}\" (%{access})."
+      access:
+        read: "sola lettura"
+        write: "lettura e modifica"
+      button: "Accetta l'invito"
+      open_link: "Oppure apri questo link:"
+      accept_link: "Accetta l'invito:"
+      expiry: "L'invito scade tra 7 giorni. Se non te lo aspettavi, puoi ignorare questa email."
+    invitation_new_user:
+      subject: "%{owner} ti ha invitato su %{site}"
+      greeting: "Ciao,"
+      intro_html: "<strong>%{owner}</strong> ti ha invitato su <strong>%{site}</strong> e ha condiviso con te la rubrica <strong>%{addressbook}</strong>."
+      intro: "%{owner} ti ha invitato su %{site} e ha condiviso con te la rubrica \"%{addressbook}\"."
+      button: "Accetta l'invito"
+      open_link: "Oppure apri questo link:"
+      accept_link: "Accetta l'invito:"
+      no_account: "Se non hai ancora un account, ti verrà chiesto di crearne uno."
+      expiry: "L'invito scade tra 7 giorni. Se non te lo aspettavi, puoi ignorare questa email."

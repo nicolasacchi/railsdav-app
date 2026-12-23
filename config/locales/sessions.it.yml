@@ -1,0 +1,18 @@
+it:
+  sessions:
+    new:
+      title: "Accedi"
+      subtitle: "Ciao di nuovo."
+      email: "Email"
+      email_placeholder: "tu@example.com"
+      password: "Password"
+      password_placeholder: "La tua password"
+      forgot_password: "Password dimenticata?"
+      submit: "Accedi"
+      no_account: "Non hai un account?"
+      sign_up: "Registrati"
+    create:
+      logged_in: "Accesso effettuato."
+      invalid_credentials: "Email o password non corretta."
+    destroy:
+      logged_out: "Hai effettuato l'uscita."

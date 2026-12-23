@@ -272,6 +272,91 @@ RSpec.describe "Api::CallEvents", type: :request do
       end
     end
 
+    context "the timeline of the contact" do
+      let(:call_url) { "https://calls.example.com/admin/calls/7" }
+
+      it "keeps one row per call of a saved contact, up to a spam verdict" do
+        contact = make_contact(user: user, phone: phone)
+        at = 1.hour.ago.change(usec: 0)
+
+        report(call_id: "call-1", status: "voicemail", occurred_at: at.iso8601, summary: "Asks for a quote", call_url: call_url)
+        expect(contact.contact_calls.sole).to have_attributes(
+          call_ref: "call-1", status: "voicemail", occurred_at: at, summary: "Asks for a quote", url: call_url
+        )
+
+        report(call_id: "call-1", status: "spam", occurred_at: at.iso8601)
+        expect(contact.contact_calls.sole).to have_attributes(status: "spam", url: call_url)
+
+        report(call_id: "call-2", status: "unknown")
+        expect(contact.contact_calls.count).to eq(2)
+      end
+
+      it "is kept for a saved contact even when callers are neither added nor looked up" do
+        user.update!(auto_capture_callers: false, online_enrichment: false)
+        contact = make_contact(user: user, phone: phone)
+
+        report(call_id: "call-1", status: "spam", summary: "Sells solar panels", call_url: call_url)
+
+        expect(contact.contact_calls.sole).to have_attributes(status: "spam", summary: "Sells solar panels", url: call_url)
+      end
+
+      it "ignores a call_url that is not a web address, but not the call" do
+        contact = make_contact(user: user, phone: phone)
+
+        [ "javascript:alert(1)", [ call_url ], "https://example.com/#{"a" * 500}" ].each_with_index do |url, i|
+          report(call_id: "call-#{i}", call_url: url)
+          expect(response).to have_http_status(:ok)
+        end
+
+        expect(contact.contact_calls.pluck(:url)).to eq([ nil, nil, nil ])
+      end
+
+      it "recognises a repeated event without a call_id" do
+        contact = make_contact(user: user, phone: phone)
+
+        2.times { report(occurred_at: "2026-12-22T10:00:00Z") }
+
+        expect(contact.contact_calls.count).to eq(1)
+      end
+
+      it "starts with the call that captured the caller, and goes when the capture does" do
+        report(call_id: "call-1")
+        expect(ContactCall.sole).to have_attributes(contact_id: json["contact_id"], call_ref: "call-1", status: "legit")
+
+        report(call_id: "call-1", status: "spam")
+        expect(json).to include("action" => "removed")
+        expect(ContactCall.count).to eq(0)
+      end
+
+      it "is kept on every contact of the user that holds the number" do
+        report(call_id: "call-1")
+        saved = make_contact(user: user, phone: phone, name: "Bob")
+
+        report(call_id: "call-2")
+
+        expect(saved.contact_calls.pluck(:call_ref)).to eq([ "call-2" ])
+        expect(ContactCall.count).to eq(3)
+      end
+
+      it "stays with the user who received the call when the contact came from a family member" do
+        member = create(:user, username: "sister")
+        Family.create_for!(owner: user, name: "Rossi").invite!(member).accept!
+        theirs = make_contact(user: member, phone: phone, name: "Dr. Bianchi")
+
+        report(call_id: "call-1", summary: "About the visit")
+
+        expect(json).to include("action" => "shared")
+        expect(ContactCall.sole.contact_id).to eq(json["contact_id"])
+        expect(theirs.contact_calls).to be_empty
+      end
+
+      it "is not started for an unknown number that is not filed" do
+        report(status: "spam")
+
+        expect(ContactCall.count).to eq(0)
+      end
+    end
+
     context "occurred_at" do
       def last_call_at
         AutoContact.find_by!(contact_id: json["contact_id"]).last_call_at

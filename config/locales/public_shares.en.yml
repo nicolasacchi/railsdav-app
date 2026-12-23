@@ -1,0 +1,13 @@
+en:
+  public_shares:
+    show:
+      shared_by_html: "Shared by <strong>%{username}</strong> — %{contacts}"
+      contacts:
+        one: "1 contact"
+        other: "%{count} contacts"
+      empty: "No contacts in this address book."
+      encrypted: "[Encrypted Contact]"
+      pages: "Pages"
+      previous: "« Prev"
+      next: "Next »"
+      page_of: "Page %{page} of %{pages}"

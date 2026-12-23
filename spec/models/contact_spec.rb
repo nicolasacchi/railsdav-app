@@ -525,4 +525,137 @@ RSpec.describe Contact, type: :model do
       expect(contact.effective_screening_policy).to eq("allow")
     end
   end
+
+  describe "#effective_screening" do
+    let(:book) { create(:addressbook, user: user, displayname: "Private", call_screening_policy: "screen") }
+
+    def in_groups(policies, **attributes)
+      policies.each { |name, policy| create(:contact_group, addressbook: book, name: name, call_screening_policy: policy) }
+      card = Vcard::Parser.generate(full_name: "Ann", phones: ["+393331234567"], categories: policies.keys)
+      create(:contact, addressbook: book, vcard_data: card, **attributes)
+    end
+
+    def screening_of(contact)
+      contact.reload.effective_screening.to_a
+    end
+
+    it "asks the contact first, then its groups, then the address book" do
+      contact = in_groups({ "Doctors" => "voicemail" }, call_screening_policy: "allow")
+      expect(screening_of(contact)).to eq(["allow", "contact", nil])
+
+      contact.update!(call_screening_policy: nil)
+      expect(screening_of(contact)).to eq(["voicemail", "group", "Doctors"])
+
+      contact.contact_groups.sole.update!(call_screening_policy: nil)
+      expect(screening_of(contact)).to eq(["screen", "addressbook", nil])
+    end
+
+    it "lets a group screen a contact in a book that lets everybody through" do
+      book.update!(call_screening_policy: "allow")
+
+      expect(screening_of(in_groups({ "Suppliers" => "screen" }))).to eq(["screen", "group", "Suppliers"])
+    end
+
+    it "takes the strictest choice of several groups: block, allow, voicemail, screen" do
+      contact = in_groups({ "A" => "screen", "B" => nil, "C" => "voicemail", "D" => "allow", "E" => "block" })
+
+      %w[E D C A].zip(%w[block allow voicemail screen]).each do |name, policy|
+        expect(screening_of(contact)).to eq([policy, "group", name])
+        book.contact_groups.find_by!(name: name).update!(call_screening_policy: nil)
+      end
+      expect(screening_of(contact)).to eq(["screen", "addressbook", nil])
+    end
+
+    it "follows a group that is renamed, and forgets one that is deleted" do
+      contact = in_groups({ "Doctors" => "allow" })
+      group = contact.contact_groups.sole
+
+      group.rename_or_merge!("Medici")
+      expect(screening_of(contact)).to eq(["allow", "group", "Medici"])
+
+      group.destroy!
+      expect(screening_of(contact)).to eq(["screen", "addressbook", nil])
+    end
+
+    it "follows the choice of the group another one is merged into" do
+      contact = in_groups({ "Doctors" => "allow" })
+      create(:contact_group, addressbook: book, name: "Medici", call_screening_policy: "voicemail")
+
+      contact.contact_groups.sole.rename_or_merge!("Medici")
+
+      expect(screening_of(contact)).to eq(["voicemail", "group", "Medici"])
+    end
+
+    it "does not apply a group's choice to a group card" do
+      team = create(:contact, addressbook: book, vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:team\r\nKIND:group\r\nFN:Team\r\nEND:VCARD\r\n")
+      group = create(:contact_group, addressbook: book, name: "Friends", call_screening_policy: "allow")
+      create(:contact_group_membership, contact: team, contact_group: group)
+
+      expect(screening_of(team)).to eq(["screen", "addressbook", nil])
+    end
+
+    it "does not apply a group's choice to an encrypted contact" do
+      contact = create(:contact, addressbook: book, uid: "enc", uri: "enc.vcf", encrypted: true,
+                                 vcard_data: Base64.strict_encode64("ciphertext"))
+      group = create(:contact_group, addressbook: book, name: "Friends", call_screening_policy: "allow")
+      create(:contact_group_membership, contact: contact, contact_group: group)
+
+      expect(screening_of(contact)).to eq(["screen", "addressbook", nil])
+    end
+
+    context "with a contact nobody has reviewed, in a book that lets everybody through" do
+      before { book.update!(call_screening_policy: "allow") }
+
+      def unreviewed(policies, kind: "caller")
+        in_groups(policies, call_screening_policy: "screen").tap do |contact|
+          AutoContact.create!(contact: contact, kind: kind, phone: "+393331234567", written_etag: contact.etag)
+        end
+      end
+
+      it "screens it, unless a group the user filed it under decides" do
+        contact = unreviewed({ "Friends" => nil, "Suppliers" => nil })
+        expect(screening_of(contact)).to eq(["screen", "contact", nil])
+
+        book.contact_groups.find_by!(name: "Suppliers").update!(call_screening_policy: "voicemail")
+        expect(screening_of(contact)).to eq(["voicemail", "group", "Suppliers"])
+
+        book.contact_groups.find_by!(name: "Friends").update!(call_screening_policy: "allow")
+        expect(screening_of(contact)).to eq(["allow", "group", "Friends"])
+        expect(contact.auto_contact).to be_present
+      end
+
+      it "tells the server's own screen from a choice of the user's" do
+        contact = unreviewed({ "Suppliers" => nil })
+        expect(contact.reload.effective_screening).to be_automatic
+
+        contact.contact_groups.sole.update!(call_screening_policy: "screen")
+        expect(contact.reload.effective_screening).not_to be_automatic
+
+        contact.update!(call_screening_policy: "screen", call_screening_policy_set_at: Time.current)
+        expect(contact.reload.effective_screening.to_a).to eq(["screen", "contact", nil])
+        expect(contact.effective_screening).not_to be_automatic
+
+        contact.update!(call_screening_policy: "block")
+        expect(contact.reload.effective_screening).not_to be_automatic
+
+        ordinary = in_groups({}, call_screening_policy: "screen")
+        expect(ordinary.effective_screening).not_to be_automatic
+      end
+
+      it "lets the user's own choice win over the group" do
+        contact = unreviewed({ "Friends" => "allow" })
+
+        %w[allow voicemail block].each do |policy|
+          contact.update!(call_screening_policy: policy)
+          expect(screening_of(contact)).to eq([policy, "contact", nil])
+        end
+      end
+
+      it "ignores a choice on the groups the server files contacts under" do
+        { "caller" => Railsdav.caller_group_name, "family" => Railsdav.family_group_name }.each do |kind, name|
+          expect(screening_of(unreviewed({ name => "allow" }, kind: kind))).to eq(["screen", "contact", nil])
+        end
+      end
+    end
+  end
 end

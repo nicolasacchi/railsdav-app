@@ -5,6 +5,9 @@ module Contacts
   class CallerEnrichment
     MIN_CONFIDENCE = 0.6
     DEFAULT_DAILY_LIMIT = 100
+    # enrichment["failure"] of a row whose lookup was refused for lack of credit;
+    # EnrichCallerContactJob resumes those.
+    NO_CREDIT = "no_credit".freeze
 
     def self.call(auto_contact)
       new(auto_contact).call
@@ -23,6 +26,15 @@ module Contacts
     def call
       return @auto_contact unless @auto_contact.caller?
 
+      # The note on the card and the lookup's answer are for the owner to read.
+      owner = @auto_contact.contact.addressbook.user
+      I18n.with_locale(owner.locale || I18n.default_locale) { enrich }
+      @auto_contact
+    end
+
+    private
+
+    def enrich
       # The budget is asked last: asking counts this attempt against the day.
       reason = skip_reason || ("daily_limit" unless reserve_lookup)
       result = NumberLookup.call(@auto_contact.phone, hint_name: @auto_contact.declared_name) if reason.nil?
@@ -37,11 +49,7 @@ module Contacts
         reason ? record_skip(reason) : record_result(result)
         @auto_contact.save!
       end
-
-      @auto_contact
     end
-
-    private
 
     def skip_reason
       contact = @auto_contact.contact
@@ -67,6 +75,8 @@ module Contacts
     end
 
     def record_skip(reason)
+      # Goes on waiting: a skipped row would not be resumed by itself.
+      return @auto_contact.enrichment_status = "failed" if reason == "daily_limit" && waiting_for_credit?
       return keep_earlier_result(reason) if earlier_result?
 
       @auto_contact.assign_attributes(enrichment_status: "skipped", enrichment: { "reason" => reason })
@@ -94,12 +104,17 @@ module Contacts
       enrichment.is_a?(Hash) && enrichment["found"] == true
     end
 
+    def waiting_for_credit?
+      enrichment = @auto_contact.enrichment
+      enrichment.is_a?(Hash) && enrichment["failure"] == NO_CREDIT
+    end
+
     # The card may still carry what an earlier lookup found, so a repeat that
     # brings nothing must not erase where that came from.
     def keep_earlier_result(outcome)
       attempt = { "at" => Time.current.iso8601, "outcome" => outcome }
       @auto_contact.assign_attributes(
-        enrichment: @auto_contact.enrichment.merge("last_attempt" => attempt), enrichment_status: "found"
+        enrichment: @auto_contact.enrichment.except("failure").merge("last_attempt" => attempt), enrichment_status: "found"
       )
     end
 
@@ -125,9 +140,9 @@ module Contacts
     def note_for(result)
       lines = [AutoContact.lookup_note(Date.current)]
       stated = [@auto_contact.declared_name, @auto_contact.declared_organization].compact_blank
-      lines << "Stated by the caller: #{stated.join(", ")}" if stated.any?
+      lines << I18n.t("auto_contacts.notes.stated", stated: stated.join(", ")) if stated.any?
       lines << result.address if result.address.present?
-      lines.push("Sources:", *result.sources) if result.sources.any?
+      lines.push(I18n.t("auto_contacts.notes.sources"), *result.sources) if result.sources.any?
       lines.join("\n")
     end
   end

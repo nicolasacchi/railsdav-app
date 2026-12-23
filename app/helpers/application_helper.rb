@@ -1,12 +1,4 @@
 module ApplicationHelper
-  ENCRYPTION_LABELS = {
-    encrypted_blob:  "Encrypted blob",
-    encrypted_vcard: "Encrypted vCard",
-    bootstrap_vcard: "E2E bootstrap marker",
-    plaintext_vcard: "Plaintext vCard",
-    unknown:         "Unknown"
-  }.freeze
-
   VCARD_DATE = /\A(?:(?<year>\d{4})(?<dash>-?)(?<month>\d{2})\k<dash>(?<day>\d{2})|--(?<month>\d{2})-?(?<day>\d{2}))(?:[T ][\d:.+\-Z]*)?\z/
 
   # iOS writes a birthday without a year as 1604 (X-APPLE-OMIT-YEAR).
@@ -17,7 +9,12 @@ module ApplicationHelper
   PHONE_TEXT = %r{\A\(?\+?[\d\p{Space}\p{Pd}()./]+\z}
 
   def admin_time(time)
-    time ? time.in_time_zone.strftime("%-d %b %Y %H:%M %Z") : "—"
+    time ? l(time.in_time_zone, format: "%-d %b %Y %H:%M %Z") : "—"
+  end
+
+  # Each language under its own name, for a <select>.
+  def language_options
+    I18n.available_locales.map { |locale| [t("language_name", locale: locale), locale.to_s] }
   end
 
   # vCard dates arrive as 1985-04-12, 19850412, --0412 or --04-12, optionally
@@ -32,7 +29,7 @@ module ApplicationHelper
     # 2000 is a leap year, so 29 February without a year is accepted.
     return value unless Date.valid_date?(year || 2000, month, day)
 
-    [day, Date::MONTHNAMES[month], year].compact.join(" ")
+    [day, t("date.month_names")[month], year].compact.join(" ")
   end
 
   # nil unless the value really is a phone number.
@@ -66,10 +63,10 @@ module ApplicationHelper
   end
 
   def encryption_classification_label(classification)
-    ENCRYPTION_LABELS.fetch(classification) { classification.to_s.tr("_", " ").capitalize }
+    t("encryption_classification.#{classification}")
   end
 
   def encryption_confidence_percent(probability)
-    "#{(probability.to_f * 100).round(1)}%"
+    number_to_percentage(probability.to_f * 100, precision: 1)
   end
 end

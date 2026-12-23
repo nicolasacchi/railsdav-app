@@ -1,0 +1,209 @@
+en:
+  pages:
+    home:
+      hero_title_html: "Your Contacts.<br>Your Server."
+      hero_subtitle: "A private, self-hosted CardDAV server that syncs with your phone. No big tech, no data mining, no compromise."
+      get_started: "Get Started"
+      log_in: "Log in"
+      why: "Why %{site}?"
+      privacy_title: "Privacy First"
+      privacy_text: "Your contacts live on your server. Not Google's, not Apple's — yours. End-to-end under your control."
+      unlimited_title: "Unlimited Contacts"
+      unlimited_text: "Store as many contacts as you need. No artificial limits, no per-contact pricing, no upsells."
+      sync_title: "Seamless Sync"
+      sync_text: "Works with iPhone, Mac, Android, and GrapheneOS. No extra app needed on Apple devices. Changes sync automatically in the background."
+      web_title: "Web Interface"
+      web_text: "Manage your contacts from any browser. Create, edit, and search — no app installation required."
+      open_source_title: "Open Source"
+      open_source_text_html: "The entire server is %{link} and free to self-host. You can run your own instance on your own hardware — no strings attached."
+      open_source_link: "open source"
+      view_on_github: "View on GitHub"
+
+    cookies:
+      title: "Cookie Policy"
+      last_updated: "Last updated: 8 September 2026"
+      intro: "This policy explains how %{site} (%{url}) uses cookies."
+      used:
+        heading: "1. What Cookies We Use"
+        intro: "We use a single cookie:"
+        columns:
+          name: "Name"
+          purpose: "Purpose"
+          type: "Type"
+          duration: "Duration"
+        session:
+          purpose: "Keeps you logged in to the web interface"
+          type: "Strictly necessary"
+          duration: "Browser session"
+      not_used:
+        heading: "2. What We Do NOT Use"
+        items:
+          - "No analytics cookies (Google Analytics, Plausible, etc.)."
+          - "No advertising or remarketing cookies."
+          - "No third-party cookies of any kind."
+          - "No tracking pixels or web beacons."
+          - "No fingerprinting or local storage for tracking."
+      consent:
+        heading: "3. Cookie Consent"
+        text: "Because we use only a strictly necessary session cookie, no cookie consent banner is required under the GDPR (Recital 30) or the ePrivacy Directive (Article 5(3)). Strictly necessary cookies are exempt from consent requirements."
+      control:
+        heading: "4. How to Control Cookies"
+        text: "You can delete or block cookies through your browser settings. Note that disabling the session cookie will prevent you from staying logged in to the web interface. CardDAV sync (via DAVx5 or other clients) uses HTTP Basic Auth and does not rely on cookies."
+      contact:
+        heading: "5. Contact"
+        text_html: "Questions about this policy? Contact us at <strong>%{email}</strong>."
+
+    terms:
+      title: "Terms of Service"
+      last_updated: "Last updated: 8 September 2026"
+      intro: "By accessing or using %{site} (%{url}), you agree to these Terms of Service. If you do not agree, do not use the service."
+      service:
+        heading: "1. Service Description"
+        text: "%{site} is a CardDAV-based contact synchronization service. We provide a server that stores your contact data (vCards) and synchronizes it with compatible clients such as DAVx5, Apple Contacts, and Thunderbird."
+      accounts:
+        heading: "2. Accounts"
+        items:
+          - "You must provide a valid email address and a password to create an account."
+          - "You are responsible for keeping your credentials secure."
+          - "You are responsible for all activity under your account."
+          - "You must be at least 16 years old to use this service."
+      self_hosted:
+        heading: "3. Self-Hosted Service"
+        items:
+          - "This software is provided as a self-hosted, open-source application. There is no paid subscription and no payment processor."
+          - "You run and operate your own instance. There is no Subscription page, no billing cycle, and no fees charged by the project."
+          - "CardDAV sync is available on the instance you host; access is not gated on a paid plan."
+      acceptable_use:
+        heading: "4. Acceptable Use"
+        intro: "You agree not to:"
+        items:
+          - "Use the service for any unlawful purpose."
+          - "Attempt to gain unauthorized access to other accounts or systems."
+          - "Abuse, overload, or interfere with the service or its infrastructure."
+          - "Use automated tools to scrape or extract data from the service."
+          - "Store content that violates applicable laws."
+      your_data:
+        heading: "5. Your Data"
+        items:
+          - "You retain ownership of all contact data you store on the service."
+          - "You can export your data at any time in vCard, CSV, or JSON format."
+          - "You can delete your contacts and address books at any time."
+      warranties:
+        heading: "6. Disclaimer of Warranties"
+        disclaimer: "The service is provided \"as is\" and \"as available\" without warranties of any kind, whether express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, or non-infringement."
+        text: "We do not warrant that the service will be uninterrupted, error-free, or secure. We do not warrant that any data stored on the service will be preserved, accurate, or available at any time."
+      liability:
+        heading: "7. Limitation of Liability"
+        intro: "To the maximum extent permitted by applicable law, in no event shall the operator of this service be liable for any indirect, incidental, special, consequential, or punitive damages, or any loss of data, profits, or revenue, whether incurred directly or indirectly, arising from:"
+        items:
+          - "Your use of, or inability to use, the service."
+          - "Any loss or corruption of data."
+          - "Any interruption or cessation of the service."
+          - "Any unauthorized access to your account or data."
+          - "Any other matter relating to the service."
+        cap: "Because the software is provided free of charge for self-hosting, our total aggregate liability for any claims arising from or related to the service is limited to the greatest extent permitted by applicable law."
+      modifications:
+        heading: "8. Modifications"
+        text: "We reserve the right to modify or discontinue the service at any time, with or without notice. We may also update these Terms at any time. Continued use of the service after changes constitutes acceptance of the new Terms."
+      termination:
+        heading: "9. Termination"
+        text: "We may suspend or terminate your account at any time, for any reason, including violation of these Terms. Upon termination, your right to use the service ceases immediately."
+      law:
+        heading: "10. Governing Law"
+        text: "These Terms are governed by the laws of Italy. Any disputes shall be resolved in the courts of Italy."
+      contact:
+        heading: "11. Contact"
+        text_html: "For questions about these Terms, contact us at <strong>%{email}</strong>."
+
+    privacy:
+      title: "Privacy Policy"
+      last_updated: "Last updated: 23 December 2026"
+      intro: "This policy describes how %{site} (%{url}) collects, uses, and protects your information."
+      collected:
+        heading: "1. Data We Collect"
+        intro: "We collect only what is necessary to provide the service:"
+        items_html:
+          - "<strong>Account information:</strong> username, email address, a securely hashed password, and your language if you choose one."
+          - "<strong>Contact data:</strong> vCard records you create, import, or sync to the service."
+          - "<strong>Call information:</strong> if a call screening service is connected to your account, it tells us about the calls it handles for you: the caller's phone number, the time and outcome of the call, a short summary, a link to the call in that service, and the name or organization the caller stated. We use this to add callers to your contacts automatically (see section 5) and to keep a call history for each of your contacts, including those you saved yourself. If you decide in that service what happens when a number calls, it tells us your choice too, and a number that is not in your contacts is saved with it."
+          - "<strong>Spam reports:</strong> a number that you or your call screening service report as spam goes on a list shared by all users of this server, with the reason, if one was given, and the username of the first person who reported it. Every user's call screening service checks callers against this list."
+          - "<strong>Server logs:</strong> IP address, request timestamps, and user agent strings. Logs are retained for a limited period for security and debugging purposes."
+      not_collected:
+        heading: "2. Data We Do NOT Collect"
+        items:
+          - "No analytics or tracking scripts."
+          - "No device fingerprinting."
+          - "No advertising identifiers."
+          - "No third-party cookies or tracking pixels."
+          - "No usage telemetry."
+      use:
+        heading: "3. How We Use Your Data"
+        items:
+          - "To authenticate you and provide CardDAV sync."
+          - "To send essential service communications (if email is provided)."
+          - "To add callers who are not yet in your contacts, and to fill those contacts in (see section 5)."
+          - "To give members of your family a copy of a contact when that contact calls them (see section 6)."
+          - "To show you on a contact's page when they called and why, and to tell your call screening service how to handle their calls."
+        no_selling: "We will never sell, rent, or share your personal data with third parties for marketing purposes."
+      third_parties:
+        heading: "4. Third-Party Services"
+        intro: "This is a self-hosted application. There is no payment processor."
+        lookup: "If a call screening service is connected to your account, this server tells it who a number belongs to (the name, the address book and groups it is in, your choice for its calls and a link to the contact, or the name and which family member has it). When you change that choice, it is told your username and the contact's numbers. Apart from that, one optional feature sends data outside this server. When the operator has enabled the online lookup and you have not switched it off, the phone number of an automatically added caller — and the name the caller stated, if they gave one — is sent to:"
+        recipients_html:
+          - "<strong>OpenRouter</strong> (openrouter.ai), which passes the request to the AI model chosen by the operator."
+          - "<strong>Exa</strong> (exa.ai), the web search engine that model uses to look for a public listing of the number."
+        not_sent: "The request does not contain your name, your account details, or any of your other contacts. These providers handle it under their own privacy terms. Nothing is sent for contacts in encrypted address books."
+      callers:
+        heading: "5. Automatically Added Callers"
+        intro: "If a call screening service is connected to your account, a caller whose number is not in your contacts may be added to them automatically, in the “%{group}” group. Calls classified as spam are never added. Nothing is added automatically if you have an encrypted address book, because the server cannot see who is already in it, or if every address book you have is shared or public."
+        items:
+          - "The new contact holds the caller's number and whatever name or organization they stated. Until you review it, we also keep the number of calls, the details of the last one, what the caller stated, and the result of the online lookup. Each call goes into the contact's call history (see section 9)."
+          - "If the online lookup described in section 4 finds a public listing for the number, the contact is filled in with the name, organization, website, and address found, with links to the sources. An uncertain result is only shown to you on the Callers page. A contact you have edited yourself is never overwritten."
+          - "These contacts are unverified until you review them on the Callers page, where you can keep or delete each one."
+        opt_out: "You can switch off automatic adding of callers, and separately the online lookup, in your Profile. Both are on by default. With the online lookup switched off, callers' numbers are not sent to OpenRouter or Exa. These switches do not affect the call history of contacts you already have."
+      family:
+        heading: "6. Family Sharing"
+        membership: "You can join a family with other users of this service. You become a member only by creating a family, by accepting an invitation, or by joining through a family's invitation link, and you can belong to one family at a time."
+        copies: "When someone in your contacts calls another member of your family who does not have that number, that member receives a copy of the contact in the “%{group}” group, with a note saying it came from your contacts. In the same way, you may receive copies of their contacts when those people call you. A copy is made only after such a call, never in bulk (at most %{limit} per member per day), and never for a call classified as spam. When such a number calls, that member's call screening service is told the contact's name and that you have it."
+        never_shared: "The following are never shared with your family:"
+        items:
+          - "Contacts in encrypted address books."
+          - "Contacts in address books for which you have switched family sharing off."
+          - "Contacts you have blocked."
+          - "Your private notes on a contact and the groups you have put it in."
+          - "Contacts that were themselves added automatically and that you have not yet kept."
+          - "The call history of a contact."
+        opt_out: "To opt out, switch family sharing off for an address book on its edit page (it is on by default), or leave the family from the Family page. A copy a family member has already received stays in their contacts."
+      cookies:
+        heading: "7. Cookies"
+        text_html: "We use a single session cookie to keep you logged in. No tracking or analytics cookies are used. See our %{link} for details."
+        link: "Cookie Policy"
+      security:
+        heading: "8. Data Security"
+        items:
+          - "Passwords are hashed with bcrypt (never stored in plain text)."
+          - "All connections are encrypted via HTTPS/TLS."
+          - "CardDAV authentication uses HTTP Basic Auth over TLS."
+      retention:
+        heading: "9. Data Retention"
+        items:
+          - "Your data is retained as long as your account is active."
+          - "You can delete individual contacts or entire address books, or export all your contacts, at any time."
+          - "Automatically added contacts stay until you delete them. The number of calls and the lookup result kept for your review are removed when you keep or delete the contact; what was already written on its card stays with it."
+          - "For each contact we keep the %{kept} most recent calls, including those marked as spam, and show the last %{shown} on its page, to the owner of the address book only. For each call that is the time, the outcome, the short summary, and the link. They are deleted together with the contact, or when it becomes encrypted. Keeping a contact does not delete them."
+          - "You can delete your account and all associated data yourself, at any time, from your profile page. Reports on the shared spam list stay."
+          - "The server makes regular backups and keeps a limited number of them. What you delete is gone from them once newer ones have replaced them."
+      rights:
+        heading: "10. Your Rights"
+        intro: "You have the right to:"
+        items_html:
+          - "<strong>Access</strong> your data — all contacts are visible in the web UI and via CardDAV sync."
+          - "<strong>Export</strong> your contacts — in vCard (.vcf), CSV, or JSON format. The call history is not part of these files."
+          - "<strong>Delete</strong> your data — remove contacts and address books through the web UI."
+          - "<strong>Rectify</strong> your data — edit any contact directly."
+      changes:
+        heading: "11. Changes to This Policy"
+        text: "We may update this policy from time to time. Changes will be posted on this page with an updated date."
+      contact:
+        heading: "12. Contact"
+        text_html: "For privacy-related questions, contact us at <strong>%{email}</strong>."

@@ -1,15 +1,15 @@
-<% content_for :title, "Forgot password" %>
+<% content_for :title, t(".title") %>
 <div class="auth-form">
-  <h1>Forgot password</h1>
-  <p class="auth-subtitle">Enter your email and we'll send you a reset link.</p>
+  <h1><%= t(".title") %></h1>
+  <p class="auth-subtitle"><%= t(".subtitle") %></p>
 
   <%= form_with url: forgot_password_path, method: :post, local: true, class: "form" do |f| %>
     <div class="form-group">
-      <%= f.label :email %>
-      <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: "you@example.com" %>
+      <%= f.label :email, t(".email") %>
+      <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: t(".email_placeholder") %>
     </div>
-    <%= f.submit "Send reset link", class: "btn btn-primary btn-block" %>
+    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
   <% end %>
 
-  <p class="auth-footer">Remember your password? <%= link_to "Log in", login_path %></p>
+  <p class="auth-footer"><%= t(".remembered") %> <%= link_to t(".log_in"), login_path %></p>
 </div>

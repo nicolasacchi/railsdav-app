@@ -112,7 +112,7 @@ RSpec.describe "Automation settings", type: :request do
       expect(response.body).to include("Not configured on this server.")
     end
 
-    it "explains that an encrypted address book turns the automation off on purpose" do
+    it "explains that an encrypted address book turns the automation off until a book is chosen" do
       get edit_profile_path
       expect(doc.at_css(".auto-unavailable")).to be_nil
 
@@ -120,8 +120,29 @@ RSpec.describe "Automation settings", type: :request do
       get edit_profile_path
 
       notice = doc.at_css(".auto-unavailable")
-      expect(notice.text.squish).to include("encrypted address book", "This is deliberate")
-      expect(notice.at_css("a")).to be_nil
+      expect(notice.text.squish).to include("encrypted address book", "until you choose where to save them")
+      expect(notice.at_css("a")["href"]).to eq(edit_profile_path(anchor: "auto-contacts-book"))
+
+      patch profile_path, params: { user: { auto_contacts_addressbook_id: default_book.id } }
+      get edit_profile_path
+      expect(doc.at_css(".auto-unavailable")).to be_nil
+      expect(doc.at_css("#auto-contacts-book option[selected]")["value"]).to eq(default_book.id.to_s)
+
+      patch profile_path, params: { user: { auto_contacts_addressbook_id: "" } }
+      expect(user.reload.auto_contacts_addressbook_id).to be_nil
+    end
+
+    it "refuses an encrypted, shared or foreign address book for automatic contacts" do
+      vault = create(:addressbook, user: user, uri: "vault", encryption_enabled: true)
+      shared = create(:addressbook, user: user, uri: "team")
+      create(:addressbook_share, addressbook: shared, user: create(:user))
+      foreign = create(:user).addressbooks.first
+
+      [ vault, shared, foreign ].each do |addressbook|
+        patch profile_path, params: { user: { auto_contacts_addressbook_id: addressbook.id } }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(user.reload.auto_contacts_addressbook_id).to be_nil
+      end
     end
 
     it "warns only a family owner that deleting the account deletes the family" do

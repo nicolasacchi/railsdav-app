@@ -14,5 +14,15 @@ RSpec.describe PasswordResetMailer, type: :mailer do
       expect(User.find_by_password_reset_token(token)).to eq(user)
       expect(mail.body.encoded).to include("password/reset")
     end
+
+    it "is written in the user's language, whatever language is current" do
+      user.update!(locale: "it")
+      mail = described_class.reset_email(user)
+
+      expect(mail.subject).to eq("Reimposta la tua password")
+      expect(mail.html_part.decoded).to include('lang="it"', "Reimposta la password", "I tuoi contatti, il tuo server.")
+      expect(mail.text_part.decoded).to include("Se la richiesta è tua, apri il link qui sotto:")
+      expect(I18n.locale).to eq(:en)
+    end
   end
 end

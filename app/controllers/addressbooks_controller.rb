@@ -1,5 +1,5 @@
 class AddressbooksController < ApplicationController
-  before_action :set_addressbook, only: [:show, :edit, :update, :destroy, :export, :import, :regenerate_dav_password]
+  before_action :set_addressbook, only: [:show, :edit, :update, :destroy, :export, :import, :regenerate_dav_password, :create_call_lists]
 
   def index
     @addressbooks = current_user.addressbooks
@@ -33,7 +33,7 @@ class AddressbooksController < ApplicationController
       # Shown once on the next page, like a regenerated one: without it the
       # first thing a new book needs is a "Regenerate" click.
       flash[:dav_password] = @addressbook.initial_dav_password
-      redirect_to addressbook_path(@addressbook.uri), notice: "Address book created. Copy its DAV password now — it won't be shown again."
+      redirect_to addressbook_path(@addressbook.uri), notice: t(".created")
     else
       render :new, status: :unprocessable_content
     end
@@ -44,7 +44,7 @@ class AddressbooksController < ApplicationController
 
   def update
     if @addressbook.update(addressbook_params)
-      redirect_to addressbook_path(@addressbook.uri), notice: "Address book updated."
+      redirect_to addressbook_path(@addressbook.uri), notice: t(".updated")
     else
       render :edit, status: :unprocessable_content
     end
@@ -52,7 +52,7 @@ class AddressbooksController < ApplicationController
 
   def destroy
     @addressbook.destroy
-    redirect_to all_contacts_path, notice: "Address book deleted."
+    redirect_to all_contacts_path, notice: t(".deleted")
   end
 
   def export
@@ -65,25 +65,35 @@ class AddressbooksController < ApplicationController
     when "json"
       send_data Contacts::Exporter.to_json(contacts.unencrypted), filename: "#{@addressbook.uri}.json", type: "application/json"
     else
-      redirect_to addressbook_path(@addressbook.uri), alert: "Unknown export format."
+      redirect_to addressbook_path(@addressbook.uri), alert: t(".unknown_format")
     end
   end
 
   def regenerate_dav_password
     plaintext = @addressbook.regenerate_dav_password!
     flash[:dav_password] = plaintext
-    redirect_to addressbook_path(@addressbook.uri), notice: "New DAV password generated. Copy it now — it won't be shown again."
+    redirect_to addressbook_path(@addressbook.uri), notice: t(".generated")
+  end
+
+  def create_call_lists
+    if @addressbook.encryption_enabled?
+      return redirect_to addressbook_path(@addressbook.uri), alert: t(".encrypted")
+    end
+
+    created = CallLists.create!(@addressbook)
+    notice = created.any? ? t(".created", names: created.map(&:name).to_sentence) : t(".unchanged")
+    redirect_to addressbook_path(@addressbook.uri), notice: notice
   end
 
   def import
     file = params[:file]
     unless file.is_a?(ActionDispatch::Http::UploadedFile)
-      return redirect_to addressbook_path(@addressbook.uri), alert: "Please select a file to import."
+      return redirect_to addressbook_path(@addressbook.uri), alert: t(".no_file")
     end
 
     if file.size > Contacts::Importer::MAX_BYTES
       return redirect_to addressbook_path(@addressbook.uri),
-                         alert: "File too large (max #{Contacts::Importer::MAX_BYTES / 1.megabyte} MB)."
+                         alert: t(".too_large", size: Contacts::Importer::MAX_BYTES / 1.megabyte)
     end
 
     result = Contacts::Importer.new(
@@ -92,15 +102,16 @@ class AddressbooksController < ApplicationController
       filename: file.original_filename
     ).call
 
-    notice = "Imported #{result.imported} new, updated #{result.updated} existing, #{result.unchanged} unchanged."
+    counts = %i[imported updated unchanged].index_with { |outcome| t(".counts.#{outcome}", count: result.public_send(outcome)) }
+    notice = t(".done", **counts)
     if result.failed > 0
-      notice += " #{result.failed} failed: #{result.errors.uniq.first(3).join('; ')}"
+      notice += " #{t(".failed", count: result.failed, errors: result.errors.uniq.first(3).join("; "))}"
     end
     redirect_to addressbook_path(@addressbook.uri), notice: notice
   rescue Contacts::Importer::UnsupportedFormat
-    redirect_to addressbook_path(@addressbook.uri), alert: "Unsupported file format. Please use .vcf, .csv, or .json."
+    redirect_to addressbook_path(@addressbook.uri), alert: t(".unsupported")
   rescue Contacts::Importer::ParseError => e
-    redirect_to addressbook_path(@addressbook.uri), alert: "Could not parse file: #{e.message}"
+    redirect_to addressbook_path(@addressbook.uri), alert: t(".unreadable", error: e.message)
   end
 
   private

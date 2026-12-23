@@ -1,5 +1,7 @@
 class ApplicationController < ActionController::Base
   include Pagy::Method
+  # First, so that whatever a later callback answers is in the right language.
+  include SetsLocale
   include RailsdavAuthentication
   allow_browser versions: :modern
   stale_when_importmap_changes

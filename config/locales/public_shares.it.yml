@@ -1,0 +1,13 @@
+it:
+  public_shares:
+    show:
+      shared_by_html: "Condivisa da <strong>%{username}</strong> — %{contacts}"
+      contacts:
+        one: "1 contatto"
+        other: "%{count} contatti"
+      empty: "Nessun contatto in questa rubrica."
+      encrypted: "[Contatto cifrato]"
+      pages: "Pagine"
+      previous: "« Indietro"
+      next: "Avanti »"
+      page_of: "Pagina %{page} di %{pages}"

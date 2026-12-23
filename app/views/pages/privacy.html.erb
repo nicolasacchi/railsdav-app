@@ -1,103 +1,96 @@
-<% content_for :title, "Privacy Policy" %>
+<% content_for :title, t(".title") %>
 <section class="page-hero">
   <div class="container">
-    <h1>Privacy Policy</h1>
+    <h1><%= t(".title") %></h1>
   </div>
 </section>
 
 <div class="legal-content">
-  <p class="last-updated">Last updated: 22 December 2026</p>
+  <p class="last-updated"><%= t(".last_updated") %></p>
 
-  <p>This policy describes how <%= Railsdav.site_name %> (<%= Railsdav.site_url %>) collects, uses, and protects your information.</p>
+  <p><%= t(".intro", site: Railsdav.site_name, url: Railsdav.site_url) %></p>
 
-  <h2>1. Data We Collect</h2>
-  <p>We collect only what is necessary to provide the service:</p>
+  <h2><%= t(".collected.heading") %></h2>
+  <p><%= t(".collected.intro") %></p>
   <ul>
-    <li><strong>Account information:</strong> username, email address, and a securely hashed password.</li>
-    <li><strong>Contact data:</strong> vCard records you create, import, or sync to the service.</li>
-    <li><strong>Call information:</strong> if a call screening service is connected to your account, it tells us about calls you receive: the caller's phone number, the time and outcome of the call, a short summary, and the name or organization the caller stated. We use this to add callers to your contacts automatically (see section 5).</li>
-    <li><strong>Server logs:</strong> IP address, request timestamps, and user agent strings. Logs are retained for a limited period for security and debugging purposes.</li>
+    <% t(".collected.items_html").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>2. Data We Do NOT Collect</h2>
+  <h2><%= t(".not_collected.heading") %></h2>
   <ul>
-    <li>No analytics or tracking scripts.</li>
-    <li>No device fingerprinting.</li>
-    <li>No advertising identifiers.</li>
-    <li>No third-party cookies or tracking pixels.</li>
-    <li>No usage telemetry.</li>
+    <% t(".not_collected.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>3. How We Use Your Data</h2>
+  <h2><%= t(".use.heading") %></h2>
   <ul>
-    <li>To authenticate you and provide CardDAV sync.</li>
-    <li>To send essential service communications (if email is provided).</li>
-    <li>To add callers who are not yet in your contacts, and to fill those contacts in (see section 5).</li>
-    <li>To give members of your family a copy of a contact when that contact calls them (see section 6).</li>
+    <% t(".use.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
-  <p>We will never sell, rent, or share your personal data with third parties for marketing purposes.</p>
+  <p><%= t(".use.no_selling") %></p>
 
-  <h2>4. Third-Party Services</h2>
-  <p>This is a self-hosted application. There is no payment processor.</p>
-  <p>One optional feature sends data outside this server. When the operator has enabled the online lookup and you have not switched it off, the phone number of an automatically added caller &mdash; and the name the caller stated, if they gave one &mdash; is sent to:</p>
+  <h2><%= t(".third_parties.heading") %></h2>
+  <p><%= t(".third_parties.intro") %></p>
+  <p><%= t(".third_parties.lookup") %></p>
   <ul>
-    <li><strong>OpenRouter</strong> (openrouter.ai), which passes the request to the AI model chosen by the operator.</li>
-    <li><strong>Exa</strong> (exa.ai), the web search engine that model uses to look for a public listing of the number.</li>
+    <% t(".third_parties.recipients_html").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
-  <p>The request does not contain your name, your account details, or any of your other contacts. These providers handle it under their own privacy terms. Nothing is sent for contacts in encrypted address books.</p>
+  <p><%= t(".third_parties.not_sent") %></p>
 
-  <h2>5. Automatically Added Callers</h2>
-  <p>If a call screening service is connected to your account, a caller whose number is not in your contacts may be added to them automatically, in the &ldquo;<%= Railsdav.caller_group_name %>&rdquo; group. Calls classified as spam are never added. Nothing is added automatically if you have an encrypted address book, because the server cannot see who is already in it, or if every address book you have is shared or public.</p>
+  <h2><%= t(".callers.heading") %></h2>
+  <p><%= t(".callers.intro", group: Railsdav.caller_group_name) %></p>
   <ul>
-    <li>The new contact holds the caller's number and whatever name or organization they stated. Alongside it we keep the number of calls, the time and outcome of the last one, and the short summary of the call.</li>
-    <li>If the online lookup described in section 4 finds a public listing for the number, the contact is filled in with the name, organization, website, and address found, with links to the sources. An uncertain result is only shown to you on the Callers page. A contact you have edited yourself is never overwritten.</li>
-    <li>These contacts are unverified until you review them on the Callers page, where you can keep or delete each one.</li>
+    <% t(".callers.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
-  <p>You can switch off automatic adding of callers, and separately the online lookup, in your Profile. Both are on by default. With the online lookup switched off, callers' numbers do not leave this server.</p>
+  <p><%= t(".callers.opt_out") %></p>
 
-  <h2>6. Family Sharing</h2>
-  <p>You can join a family with other users of this service. You become a member only by creating a family or by accepting an invitation, and you can belong to one family at a time.</p>
-  <p>When someone in your contacts calls another member of your family who does not have that number, that member receives a copy of the contact in the &ldquo;<%= Railsdav.family_group_name %>&rdquo; group, with a note saying it came from your contacts. In the same way, you may receive copies of their contacts when those people call you. A copy is made only after such a call, never in bulk (at most <%= Contacts::CallerCapture::FAMILY_COPIES_PER_DAY %> per member per day), and never for a call classified as spam.</p>
-  <p>The following are never shared with your family:</p>
+  <h2><%= t(".family.heading") %></h2>
+  <p><%= t(".family.membership") %></p>
+  <p><%= t(".family.copies", group: Railsdav.family_group_name, limit: Contacts::CallerCapture::FAMILY_COPIES_PER_DAY) %></p>
+  <p><%= t(".family.never_shared") %></p>
   <ul>
-    <li>Contacts in encrypted address books.</li>
-    <li>Contacts in address books for which you have switched family sharing off.</li>
-    <li>Contacts you have blocked.</li>
-    <li>Your private notes on a contact and the groups you have put it in.</li>
-    <li>Contacts that were themselves added automatically and that you have not yet kept.</li>
+    <% t(".family.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
-  <p>To opt out, switch family sharing off for an address book on its edit page (it is on by default), or leave the family from the Family page. A copy a family member has already received stays in their contacts.</p>
+  <p><%= t(".family.opt_out") %></p>
 
-  <h2>7. Cookies</h2>
-  <p>We use a single session cookie to keep you logged in. No tracking or analytics cookies are used. See our <%= link_to "Cookie Policy", cookies_path %> for details.</p>
+  <h2><%= t(".cookies.heading") %></h2>
+  <p><%= t(".cookies.text_html", link: link_to(t(".cookies.link"), cookies_path)) %></p>
 
-  <h2>8. Data Security</h2>
+  <h2><%= t(".security.heading") %></h2>
   <ul>
-    <li>Passwords are hashed with bcrypt (never stored in plain text).</li>
-    <li>All connections are encrypted via HTTPS/TLS.</li>
-    <li>CardDAV authentication uses HTTP Basic Auth over TLS.</li>
+    <% t(".security.items").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>9. Data Retention</h2>
+  <h2><%= t(".retention.heading") %></h2>
   <ul>
-    <li>Your data is retained as long as your account is active.</li>
-    <li>You can delete individual contacts, entire address books, or export all your data at any time.</li>
-    <li>Automatically added contacts stay until you delete them. The call details and lookup result kept alongside one are removed when you keep or delete it.</li>
-    <li>You can delete your account and all associated data yourself, at any time, from your profile page.</li>
+    <% t(".retention.items", kept: ContactCall::KEPT_PER_CONTACT, shown: ContactsController::RECENT_CALLS).each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>10. Your Rights</h2>
-  <p>You have the right to:</p>
+  <h2><%= t(".rights.heading") %></h2>
+  <p><%= t(".rights.intro") %></p>
   <ul>
-    <li><strong>Access</strong> your data &mdash; all contacts are visible in the web UI and via CardDAV sync.</li>
-    <li><strong>Export</strong> your data &mdash; in vCard (.vcf), CSV, or JSON format.</li>
-    <li><strong>Delete</strong> your data &mdash; remove contacts and address books through the web UI.</li>
-    <li><strong>Rectify</strong> your data &mdash; edit any contact directly.</li>
+    <% t(".rights.items_html").each do |item| %>
+      <li><%= item %></li>
+    <% end %>
   </ul>
 
-  <h2>11. Changes to This Policy</h2>
-  <p>We may update this policy from time to time. Changes will be posted on this page with an updated date.</p>
+  <h2><%= t(".changes.heading") %></h2>
+  <p><%= t(".changes.text") %></p>
 
-  <h2>12. Contact</h2>
-  <p>For privacy-related questions, contact us at <strong><%= Railsdav.contact_email %></strong>.</p>
+  <h2><%= t(".contact.heading") %></h2>
+  <p><%= t(".contact.text_html", email: Railsdav.contact_email) %></p>
 </div>

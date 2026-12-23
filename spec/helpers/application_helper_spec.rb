@@ -22,6 +22,13 @@ RSpec.describe ApplicationHelper, type: :helper do
         expect(helper.format_vcard_date(stored)).to eq(stored)
       end
     end
+
+    it "names the month in the current language" do
+      I18n.with_locale(:it) do
+        expect(helper.format_vcard_date("1985-04-12")).to eq("12 aprile 1985")
+        expect(helper.format_vcard_date("--0229")).to eq("29 febbraio")
+      end
+    end
   end
 
   describe "#admin_time" do
@@ -30,10 +37,24 @@ RSpec.describe ApplicationHelper, type: :helper do
 
       expect(Time.use_zone("UTC") { helper.admin_time(time) }).to eq("8 Sep 2026 14:05 UTC")
       expect(Time.use_zone("Europe/Rome") { helper.admin_time(time) }).to eq("8 Sep 2026 16:05 CEST")
+      expect(Time.use_zone("UTC") { I18n.with_locale(:it) { helper.admin_time(time) } }).to eq("8 set 2026 14:05 UTC")
     end
 
     it "shows a dash for a missing time" do
       expect(helper.admin_time(nil)).to eq("—")
+    end
+  end
+
+  describe "the encryption labels" do
+    it "has one for everything the detector can answer" do
+      labels = %i[encrypted_blob encrypted_vcard bootstrap_vcard plaintext_vcard unknown]
+      expect(labels.map { |label| helper.encryption_classification_label(label) })
+        .to eq(["Encrypted blob", "Encrypted vCard", "E2E bootstrap marker", "Plaintext vCard", "Unknown"])
+    end
+
+    it "writes the confidence the way the language does" do
+      expect(helper.encryption_confidence_percent(0.98234)).to eq("98.2%")
+      expect(I18n.with_locale(:it) { helper.encryption_confidence_percent(0.98234) }).to eq("98,2%")
     end
   end
 

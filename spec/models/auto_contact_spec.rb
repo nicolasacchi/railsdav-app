@@ -366,6 +366,16 @@ RSpec.describe AutoContact, type: :model do
         .to eq("Filled in automatically from an online lookup on 2026-12-23.\nVia Roma 1, Roma")
     end
 
+    I18n.available_locales.product(%i[capture_note lookup_note]).each do |locale, kind|
+      it "takes the last sentence of the #{kind} back when it was written in #{locale}" do
+        note = I18n.with_locale(locale) { AutoContact.public_send(kind, Date.new(2026, 12, 22)) }
+        auto_contact = captured
+        auto_contact.contact.update!(vcard_data: AutoContact.caller_vcard(phone: phone, note: note))
+
+        expect(card_of(auto_contact.confirm!).note).to eq(note[/\A.*2026-12-22\./])
+      end
+    end
+
     it "leaves a note line the user changed alone" do
       auto_contact = captured
       auto_contact.contact.update!(vcard_data: auto_contact.contact.vcard_data.sub("Unverified.", "Unverified. Ask Anna"))

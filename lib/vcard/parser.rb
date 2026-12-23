@@ -304,6 +304,15 @@ module Vcard
       properties.join
     end
 
+    # Puts one member on a group card's list, written the way the card marks
+    # itself as a group; every other line stays as it is.
+    def self.add_member(vcard_data, uid)
+      properties = physical_properties(vcard_data.to_s.scrub(""))
+      apple = properties.any? { |property| property_name(property) == "X-ADDRESSBOOKSERVER-KIND" }
+      name = apple ? "X-ADDRESSBOOKSERVER-MEMBER" : "MEMBER"
+      append_properties(properties, ["#{name}:urn:uuid:#{escape_text(uid)}"]).join
+    end
+
     # Takes one member off a group card's list; every other line stays as it is.
     def self.remove_member(vcard_data, uid)
       physical_properties(vcard_data.to_s.scrub("")).reject do |property|

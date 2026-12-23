@@ -1,5 +1,8 @@
+<%= t(".greeting") %>
+
 <%= t(".intro", owner: @owner.username, addressbook: @addressbook.displayname, access: t(".access.#{@share.permission}")) %>
 
-<%= t(".accept_link") %> <%= @accept_url %>
+<%= t(".accept_link") %>
+<%= @accept_url %>
 
 <%= t(".expiry") %>

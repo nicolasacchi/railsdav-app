@@ -1,0 +1,43 @@
+<%# locals: (rows:) %>
+<% total = @all_ids.size %>
+<% confirm = ->(count, number) { t("tidy.cards.empty.confirm", count: count, number: number, days: ContactVersion::KEPT_FOR.in_days.to_i) } %>
+<%= form_with url: bulk_change_path, class: "stack", data: {
+      controller: "choice", action: "change->choice#change formdata->choice#fill", choice_ids_value: @all_ids.join(","),
+      turbo_confirm: t("tidy.cards.empty.confirm_chosen"), choice_one_value: confirm.(1, 1), choice_other_value: confirm.(2, "{n}") } do %>
+  <%= hidden_field_tag :change, "delete", id: nil %>
+  <%= hidden_field_tag :return_to, tidy_cards_path(problem: :empty), id: nil %>
+  <div class="panel">
+    <label class="check choice__all" data-choice-target="all" hidden>
+      <input type="checkbox">
+      <span><%= t("tidy.cards.empty.all", count: total, number: number_with_delimiter(total)) %></span>
+    </label>
+    <ul class="rows">
+      <% rows.each do |contact, card| %>
+        <li>
+          <label class="row choice__row">
+            <%= check_box_tag "ids[]", contact.id, false, id: nil, data: { choice_target: "box" } %>
+            <span class="row__main">
+              <span class="row__title"><%= card_title(contact) %></span>
+              <% if (details = [card&.organization, card_book(contact)].compact_blank).any? %><span class="row__sub"><%= details.join(" · ") %></span><% end %>
+            </span>
+          </label>
+        </li>
+      <% end %>
+    </ul>
+  </div>
+  <%= render "shared/pagination", pagy: @pagy, path: ->(page) { tidy_cards_path(problem: :empty, page: page) } %>
+  <div class="bottom-bar choice__bar" data-choice-target="bar">
+    <button class="btn btn--danger"><%= icon "trash" %><span data-choice-target="label" data-one="<%= t("tidy.cards.empty.delete", count: 1, number: 1) %>" data-other="<%= t("tidy.cards.empty.delete", count: 2, number: "{n}") %>"><%= t("tidy.cards.empty.delete_chosen") %></span></button>
+    <button type="button" class="btn btn--quiet choice__clear" data-action="choice#clear"><%= t("tidy.cards.clear") %></button>
+  </div>
+<% end %>
+
+<%# With a script the box above chooses all of them. %>
+<noscript>
+  <%= form_with url: bulk_change_path do %>
+    <%= hidden_field_tag :change, "delete", id: nil %>
+    <%= hidden_field_tag :return_to, tidy_cards_path(problem: :empty), id: nil %>
+    <%= hidden_field_tag "ids[]", @all_ids.join(","), id: nil %>
+    <button class="btn btn--danger"><%= t("tidy.cards.empty.delete", count: total, number: number_with_delimiter(total)) %></button>
+  <% end %>
+</noscript>

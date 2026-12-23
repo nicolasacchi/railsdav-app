@@ -1,0 +1,37 @@
+<%# locals: (auto_contact:, contact:, addressbook:, title:) %>
+<%# A contact the server made by itself: who it seems to be, and whether it stays.
+    What was said on the phone and found online is anybody's text. %>
+<%
+  who = ->(name, more) { safe_join([tag.strong(name.presence || more), (more if name.present? && more.present? && more != name)].compact, ", ") }
+  found = auto_contact.enrichment.is_a?(Hash) && auto_contact.enrichment["found"] == true ? auto_contact.enrichment : {}
+  found_name, found_kind = found.values_at("name", "category").map { |value| value if value.is_a?(String) }
+  edited = auto_contact.edited_by_user?
+  heading = if edited then t(".edited")
+            elsif auto_contact.caller? then t(".called")
+            elsif auto_contact.source_user then t(".family", username: auto_contact.source_user.username)
+            else t(".former_family")
+            end
+%>
+<div class="contact-review">
+  <%= contact_heading heading, below: 1 %>
+  <% if edited %>
+    <p><%= t(".edited_text") %></p>
+  <% elsif auto_contact.family? %>
+    <p><%= t(".family_text") %></p>
+  <% else %>
+    <% if [auto_contact.declared_name, auto_contact.declared_organization].any?(&:present?) %>
+      <p><%= t(".says_html", who: who.(auto_contact.declared_name, auto_contact.declared_organization)) %></p>
+    <% elsif auto_contact.call_summary.blank? %>
+      <p><%= t(".silent") %></p>
+    <% end %>
+    <% if auto_contact.call_summary.present? %><p class="contact-review__words"><%= auto_contact.call_summary %></p><% end %>
+    <% if found_name.present? %><p><%= t(".looked_up_html", who: who.(found_name, found_kind)) %></p><% end %>
+    <% if (origin = NumberInfo.describe(auto_contact.phone)) %><p class="muted small"><%= origin %></p><% end %>
+  <% end %>
+  <div class="cluster">
+    <%= button_to confirm_auto_contact_path(auto_contact), params: { return_to: addressbook_contact_path(addressbook.uri, contact.uri) }, class: "btn btn--primary" do %><%= icon "check" %><%= t(".keep") %><% end %>
+    <%# The contact's own page deletes it, and not the queue: from there it can be taken back. %>
+    <%= button_to addressbook_contact_path(addressbook.uri, contact.uri), method: :delete, class: "btn btn--quiet btn--danger",
+          form: { data: { turbo_confirm: t(".remove_confirm", name: title) } } do %><%= t(".remove") %><% end %>
+  </div>
+</div>

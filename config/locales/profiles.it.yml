@@ -1,40 +1,64 @@
 it:
+  activerecord:
+    attributes:
+      user:
+        password_challenge: "La password attuale"
+    errors:
+      models:
+        user:
+          attributes:
+            password_challenge:
+              invalid: "non è corretta"
   profiles:
+    too_many_passwords: "Troppi tentativi con la password. Riprova tra un'ora."
     edit:
       title: "Profilo"
-      email_required: "Il tuo account ora richiede un indirizzo email."
+      email_required: "Scrivi il tuo indirizzo email per continuare: serve per accedere e se dimentichi la password."
+
+      account_heading: "Il mio account"
+      username: "Nome utente"
+      username_hint: "Lo vedono i familiari e lo usa il telefono. Non si può cambiare."
       email: "Email"
-      email_placeholder: "tu@example.com"
       current_password: "Password attuale"
-      current_password_hint: "Serve solo se cambi l'indirizzo email."
+      current_password_hint: "Serve per cambiare l'indirizzo email."
       language: "Lingua"
-      language_automatic: "Automatica"
-      language_hint: "Automatica segue la lingua del tuo browser."
-      automation_heading: "Chiamate in automatico"
-      auto_capture_callers: "Aggiungi ai miei contatti chi chiama da un numero sconosciuto"
-      auto_capture_callers_hint: "I numeri che ti chiamano e non sono tra i tuoi contatti vengono aggiunti al gruppo \"%{group}\", da controllare, in una rubrica che non condividi con nessuno."
-      family_copies_hint_html: "Questa opzione riguarda solo i numeri sconosciuti: le copie dei contatti della tua famiglia si gestiscono nella %{family_page}."
-      family_page: "pagina Famiglia"
-      auto_contacts_book: "Rubrica per chi viene aggiunto in automatico"
-      auto_contacts_book_automatic: "Automatica"
-      auto_contacts_book_hint: "Vale per i numeri sconosciuti e per le copie dalla famiglia. Con una rubrica cifrata «Automatica» non aggiunge nessuno; se ne scegli una, chi è solo nella rubrica cifrata può essere aggiunto di nuovo qui, in chiaro."
-      online_enrichment: "Cerca online chi chiama da un numero sconosciuto"
-      online_enrichment_hint: "Il numero di chi chiama, e il nome se lo ha detto, viene inviato a un servizio di ricerca sul web per trovare una scheda pubblica; nient'altro della chiamata viene inviato."
-      online_enrichment_unavailable: "Non configurato su questo server."
-      review_callers: "Controlla chi ha chiamato"
-      family_sharing: "Condivisione in famiglia"
-      phone_setup: "Collega il telefono"
+      language_automatic: "Quella del browser"
       submit: "Salva"
+
+      password_heading: "Password"
+      new_password: "Nuova password"
+      new_password_hint: "Almeno 8 caratteri, al massimo 72. Gli altri dispositivi dovranno accedere di nuovo; i telefoni collegati continuano a funzionare."
+      change_password: "Cambia password"
+      forgotten: "Non ricordi quella attuale?"
+      forgotten_link: "Fatti mandare un link"
+
+      callers_heading: "Chi mi chiama"
+      auto_capture_callers: "Salva chi chiama da un numero sconosciuto"
+      auto_capture_callers_hint: "Lo trovi in «%{group}» e decidi tu se tenerlo. Va in una rubrica che non condividi con nessuno."
+      auto_contacts_book: "Rubrica in cui salvarli"
+      auto_contacts_book_automatic: "Scegli in automatico"
+      auto_contacts_book_hint: "Vale anche per le copie dalla famiglia."
+      auto_contacts_book_encrypted: "Hai una rubrica cifrata: in automatico non viene salvato nessuno. Se scegli una rubrica, chi è solo in quella cifrata può essere salvato di nuovo qui, in chiaro."
+      online_enrichment: "Cerca il numero online"
+      online_enrichment_hint: "Il numero, e il nome se chi chiama lo ha detto, va a un servizio di ricerca. Nient'altro della chiamata."
+      online_enrichment_unavailable: "Non è disponibile su questo server."
+
+      connections_heading: "Collegamenti"
+      phone_setup: "Collega il telefono"
+      phone_setup_hint: "iPhone, iPad o Android"
+      family: "Famiglia"
+      screening: "Filtro delle chiamate"
+      screening_hint: "Collegato: segue le scelte che fai qui per ogni contatto."
+
       delete_heading: "Elimina l'account"
-      delete_warning: "Il tuo account e tutti i tuoi dati, comprese rubriche, contatti e condivisioni, verranno eliminati per sempre. Non si può annullare."
-      delete_family_warning_html: "<strong>La famiglia “%{family}” è tua. Se elimini l'account, la famiglia viene eliminata per tutti i suoi membri.</strong> I contatti già copiati restano a chi li ha ricevuti."
-      delete_password: "Conferma la tua password"
-      delete_password_placeholder: "Inserisci la password per confermare"
+      delete_warning: "Le tue rubriche, i contatti e le condivisioni vengono eliminati per sempre. Non si può annullare."
+      delete_family_warning_html: "<strong>Hai creato «%{family}»: se elimini l'account, la famiglia viene eliminata per tutti.</strong> I contatti già copiati restano a chi li ha ricevuti."
+      delete_password: "La tua password, per conferma"
       delete_submit: "Elimina il mio account"
-      delete_confirm: "Vuoi davvero eliminarlo? Non si può annullare."
+      delete_confirm: "Eliminare il tuo account e tutti i tuoi contatti? Non si può annullare."
     update:
-      current_password_required: "Inserisci la password attuale per cambiare l'indirizzo email."
-      updated: "Profilo aggiornato."
+      updated: "Profilo salvato."
+      password_changed: "Password cambiata."
     destroy:
       deleted: "Il tuo account è stato eliminato."
       incorrect_password: "Password non corretta. L'account non è stato eliminato."

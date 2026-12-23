@@ -1,0 +1,22 @@
+<%# locals: (listing:) %>
+<%# Nobody is in the list yet: the three ways to fill it. %>
+<% book = listing.books.find { |candidate| candidate.user_id == current_user.id } %>
+<div class="contacts-start">
+  <h2><%= t(".heading") %></h2>
+  <ul class="rows">
+    <%
+      ways = [["smartphone", "phone", phone_setup_path]]
+      ways << ["upload", "import", addressbook_path(book.uri, section: "files", anchor: "import")] if book
+      ways << ["user-plus", "add", new_addressbook_contact_path(book.uri)] if book
+    %>
+    <% ways.each do |picture, way, path| %>
+      <li>
+        <%= link_to path, class: "row" do %>
+          <%= icon picture, size: 24 %>
+          <div class="row__main"><p class="row__title"><%= t(".#{way}.title") %></p><p class="row__sub"><%= t(".#{way}.text") %></p></div>
+          <%= icon "chevron-right" %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</div>

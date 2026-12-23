@@ -1,0 +1,6 @@
+<%# locals: (date:) %>
+<%# A date field shows whole dates only. One without a year, or written another
+    way, stays on the card as long as the field is empty. %>
+<% if date.present? && !Vcard::Parser.date_input?(date) %>
+  <p class="field__hint"><%= t("contact_form.kept_date", date: format_vcard_date(date)) %></p>
+<% end %>

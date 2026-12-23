@@ -81,15 +81,18 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
     patch call_policy_addressbook_contact_path(owner_addressbook.uri, shown.uri), params: { policy: choice }
   end
 
-  # The choice of the contact itself, and the one that applies to its calls.
-  def shown_choices
-    [page.css(".call-policy button[aria-pressed=true]"), page.css(".call-policy button.is-effective")].map do |buttons|
-      buttons.map { |button| button["value"] }
-    end
+  # The choice that applies to the contact's calls.
+  def shown_choice
+    page.css(".call-policy button[aria-pressed=true]").sole["value"]
+  end
+
+  # Offered only when the contact has a choice of its own to give up.
+  def can_give_up_choice?
+    page.at_css(".call-policy button[value=inherit]").present?
   end
 
   def source_line
-    page.css(".call-policy-current, .call-policy-source").map { |part| part.text.squish }.join(" · ")
+    page.at_css(".call-policy__source").text.squish
   end
 
   def waiting_for_review(shown)
@@ -125,8 +128,9 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
         expect(contact.reload.call_screening_policy).to eq(choice)
         follow_redirect!
         expect(page.at_css(".flash-notice").text).to include(label)
-        expect(shown_choices).to eq([[choice], [choice]])
-        expect(source_line).to eq("#{label} · Chosen for this contact.")
+        expect(shown_choice).to eq(choice)
+        expect(can_give_up_choice?).to be(true)
+        expect(source_line).to eq("Chosen for this contact.")
       end
     end
 
@@ -136,8 +140,9 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
 
       expect(contact.reload.call_screening_policy).to be_nil
       follow_redirect!
-      expect(shown_choices).to eq([["inherit"], ["screen"]])
-      expect(source_line).to eq('Screen · Chosen for the address book "Alice Shared Book".')
+      expect(shown_choice).to eq("screen")
+      expect(can_give_up_choice?).to be(false)
+      expect(source_line).to eq('Chosen for the address book "Alice Shared Book".')
     end
 
     it "names the group that decides, escaped" do
@@ -147,21 +152,13 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
 
       open_contact
 
-      expect(shown_choices).to eq([["inherit"], ["voicemail"]])
-      expect(source_line).to eq('Voicemail · Chosen for the group "Work <b>".')
-    end
-
-    it "is one closed row that names the choice, also right after a change" do
-      choose("voicemail")
-      follow_redirect!
-
-      row = page.at_css("details.call-policy")
-      expect(row.key?("open")).to be(false)
-      expect(row.at_css("summary").text.squish).to eq("When they call Voicemail Chosen for this contact. Change")
-      expect(row.css("form button").size).to eq(5)
+      expect(shown_choice).to eq("voicemail")
+      expect(can_give_up_choice?).to be(false)
+      expect(source_line).to eq('Chosen for the group "Work <b>".')
     end
 
     it "is a plain form that works without JavaScript" do
+      contact.update!(call_screening_policy: "block")
       open_contact
 
       form = page.at_css(".call-policy form")
@@ -192,17 +189,19 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       it "does not claim that somebody chose to screen the calls" do
         open_contact
 
-        expect(shown_choices).to eq([[], ["screen"]])
-        expect(source_line).to eq("Screen · #{I18n.t("calling.sources.automatic")}")
+        expect(shown_choice).to eq("screen")
+        expect(can_give_up_choice?).to be(false)
+        expect(source_line).to eq(I18n.t("calling.sources.automatic"))
       end
 
       it "still screens after Screen and then Keep, though the book lets everybody through" do
         owner_addressbook.update!(call_screening_policy: "allow")
         choose("screen")
         open_contact
-        expect(shown_choices).to eq([["screen"], ["screen"]])
-        expect(source_line).to eq("Screen · Chosen for this contact.")
-        post page.at_css(".auto-banner form")["action"]
+        expect(shown_choice).to eq("screen")
+        expect(can_give_up_choice?).to be(true)
+        expect(source_line).to eq("Chosen for this contact.")
+        post page.at_css(".contact-review form")["action"]
 
         expect(AutoContact.where(contact_id: contact.id)).to be_empty
         expect(Contact.find(contact.id).effective_screening.to_a).to eq(["screen", "contact", nil])
@@ -212,7 +211,7 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
         CallLists.create!(owner_addressbook)
         add_on_phone("voicemail")
         open_contact
-        post page.at_css(".auto-banner form")["action"]
+        post page.at_css(".contact-review form")["action"]
 
         expect(AutoContact.where(contact_id: contact.id)).to be_empty
         expect(Contact.find(contact.id).effective_screening.to_a).to eq(["voicemail", "group", list("voicemail").name])
@@ -247,15 +246,17 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       it "shows that the group decides, and lets the owner screen the caller all the same" do
         file_under_group
         open_contact
-        expect(shown_choices).to eq([["inherit"], ["allow"]])
-        expect(source_line).to eq('Let through · Chosen for the group "Work".')
+        expect(shown_choice).to eq("allow")
+        expect(can_give_up_choice?).to be(false)
+        expect(source_line).to eq('Chosen for the group "Work".')
 
         choose("screen")
 
         expect(Contact.find(contact.id).effective_screening.to_a).to eq(["screen", "contact", nil])
         expect(AutoContact.where(contact_id: contact.id)).to exist
         follow_redirect!
-        expect(shown_choices).to eq([["screen"], ["screen"]])
+        expect(shown_choice).to eq("screen")
+        expect(can_give_up_choice?).to be(true)
       end
 
       it "does not take the untouched select of the edit form for a choice when the group is ticked" do
@@ -316,11 +317,10 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
 
       open_contact
 
-      expect(page.at_css(".call-policy h3").text).to eq("Quando chiama")
-      expect(page.css(".call-policy-label").map(&:text))
-        .to eq(["Fallo passare", "Filtra", "Segreteria", "Blocca", "Come la rubrica"])
-      expect(source_line).to eq("Segreteria · Scelto per questo contatto.")
-      expect(page.at_css(".call-policy-change").text).to eq("Cambia")
+      expect(page.at_css(".call-policy__title").text).to eq("Quando chiama")
+      expect(page.css(".call-policy button").map { |button| button.text.squish })
+        .to eq(["Fallo passare", "Filtra", "Segreteria", "Blocca", "Segui il gruppo o la rubrica"])
+      expect(source_line).to eq("Scelto per questo contatto.")
     end
   end
 
@@ -348,16 +348,20 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       end
 
       it "is not shown them in the filter, the form or on the contact" do
+        member = create(:contact, addressbook: owner_addressbook)
+        create(:contact_group_membership, contact: member, contact_group: owner_addressbook.contact_groups.find_by!(name: "Tennis"))
+        blocked.contacts << member
+
         get all_contacts_path
-        expect(page.css(".group-filter").text).to include("Tennis")
-        expect(page.css(".group-filter").text).not_to include("☎")
+        expect(page.css(".contact-filters__groups").text).to include("Tennis")
+        expect(page.css(".contact-filters__groups").text).not_to include("☎")
         get all_contacts_path, params: { group_id: blocked.id }
-        expect(page.css(".contact-item")).to be_empty
+        expect(page.css(".contact-row")).to be_empty
 
         open_contact
-        expect(page.css(".group-badge")).to be_empty
+        expect(page.css(".contact-groups li")).to be_empty
         get edit_addressbook_contact_path(owner_addressbook.uri, contact.uri)
-        expect(page.css(".group-checkboxes label").map { |label| label.text.strip }).to eq(["Tennis"])
+        expect(page.css("label:has([name='group_ids[]'])").map { |label| label.text.strip }).to eq(["Tennis"])
         expect(page.at_css("[name=shown_group_ids]")["value"]).to eq("")
       end
 
@@ -385,15 +389,15 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       contact.update!(call_screening_policy: "block")
 
       get all_contacts_path
-      expect(page.css(".contact-item").text).to include("Spammer")
-      expect(page.at_css(".call-mark")).to be_nil
+      expect(page.css(".contact-row").text).to include("Spammer")
+      expect(page.at_css(".contact-row__calls")).to be_nil
 
       get all_contacts_path, params: { calls: "block" }
-      expect(page.css(".contact-item")).to be_empty
+      expect(page.css(".contact-row")).to be_empty
 
       get all_contacts_path, params: { calls: "block", addressbook_id: owner_addressbook.id }
-      expect(page.at_css(".call-filter")).to be_nil
-      expect(page.css(".contact-item").text).to include("Spammer")
+      expect(page.at_css(".contact-filters__calls")).to be_nil
+      expect(page.css(".contact-row").text).to include("Spammer")
     end
   end
 
@@ -406,18 +410,18 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       page.css(".contact-calls li")
     end
 
-    it "lists the last 20, newest first, with a link to the call" do
+    it "lists them all, newest first, with a link to the call" do
       (1..22).to_a.shuffle(random: Random.new(1)).each { |number| record(number, summary: "Call number #{number}.") }
       record(0, status: "voicemail", url: "https://calls.example.com/admin/calls/7")
       login_as(owner)
 
       open_contact
 
-      expect(calls.size).to eq(20)
+      expect(calls.size).to eq(23)
       expect(calls.first.text).to include("Left a message")
       expect(calls.first.at_css("a")["href"]).to eq("https://calls.example.com/admin/calls/7")
-      expect(calls.drop(1).map { |call| call.at_css(".contact-call-summary").text })
-        .to eq((1..19).map { |number| "Call number #{number}." })
+      expect(calls.drop(1).map { |call| call.at_css(".contact-call__summary").text })
+        .to eq((1..22).map { |number| "Call number #{number}." })
       expect(calls.last.at_css("a")).to be_nil
     end
 
@@ -427,7 +431,7 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
 
       open_contact
 
-      expect(calls.first.at_css(".contact-call-summary").text).to eq("<script>alert(1)</script><img src=x>")
+      expect(calls.first.at_css(".contact-call__summary").text).to eq("<script>alert(1)</script><img src=x>")
       expect(calls.css("script, img")).to be_empty
       expect(calls.first.text).to include("Handed over")
     end
@@ -454,11 +458,11 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
     end
 
     def names
-      page.css(".contact-item .contact-name a").map { |link| link.text.strip }
+      page.css(".contact-row__name").map { |link| link.text.strip }
     end
 
     def chip(label)
-      page.css(".call-filter a").find { |link| link.text.strip == label }
+      page.css(".contact-filters__calls a").find { |link| link.text.strip == label }
     end
 
     def query_count
@@ -473,8 +477,8 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
 
       get all_contacts_path
 
-      marks = page.css(".contact-item").to_h { |row| [row.at_css(".contact-name a").text.strip, row.at_css(".call-mark")&.text&.squish] }
-      expect(marks).to eq("Ann Blocked" => "Calls: Blocked", "Spammer" => nil)
+      marks = page.css(".contact-row").to_h { |row| [row.at_css(".contact-row__name").text.strip, row.at_css(".contact-row__calls")&.text&.squish] }
+      expect(marks).to eq("Ann Blocked" => "Calls: blocked", "Spammer" => nil)
     end
 
     it "neither marks nor finds a waiting caller as screened by choice" do
@@ -483,14 +487,14 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       AutoContact.create!(contact: waiting, kind: "caller", phone: "+390212345678", written_etag: waiting.etag)
 
       get all_contacts_path
-      expect(page.css(".contact-item:has(.call-mark) .contact-name a").map { |link| link.text.strip }).to eq(["Ann"])
+      expect(page.css(".contact-row:has(.contact-row__calls) .contact-row__name").map { |link| link.text.strip }).to eq(["Ann"])
 
       get all_contacts_path, params: { calls: "screen" }
       expect(names).to eq(["Ann"])
 
       choose("screen", waiting)
       get all_contacts_path, params: { calls: "screen" }
-      expect(names).to eq(["? Bea", "Ann"])
+      expect(names).to eq(["Ann", "? Bea"])
     end
 
     it "needs no query of its own for each marked contact" do
@@ -509,12 +513,15 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       add("Bea", policy: "voicemail")
 
       get all_contacts_path
-      expect(chip("All")["aria-current"]).to eq("true")
-      { "Let through" => ["Ann"], "Voicemail" => ["Bea"], "Screened" => [], "All" => %w[Ann Bea Spammer] }.each do |label, expected|
+      { "Let through" => ["Ann"], "Voicemail" => ["Bea"], "Screened" => [] }.each do |label, expected|
         get chip(label)["href"]
         expect(names).to eq(expected)
         expect(chip(label)["aria-current"]).to eq("true")
       end
+
+      # The one that is on takes itself away.
+      get chip("Screened")["href"]
+      expect(names).to eq(%w[Ann Bea Spammer])
     end
 
     it "finds and marks the people a group decides about, by the strictest of their groups" do
@@ -530,9 +537,9 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       waiting_for_review(add("Emma", group: managed.name))
 
       get all_contacts_path
-      marks = page.css(".contact-item").to_h { |row| [row.at_css(".contact-name a").text.strip, row.at_css(".call-mark")&.text&.squish] }
-      expect(marks).to eq("Ann" => "Calls: Voicemail", "Bea" => "Calls: Let through", "Cleo" => "Calls: Blocked",
-                          "Dora" => "Calls: Voicemail", "Emma" => nil, "Spammer" => nil)
+      marks = page.css(".contact-row").to_h { |row| [row.at_css(".contact-row__name").text.strip, row.at_css(".contact-row__calls")&.text&.squish] }
+      expect(marks).to eq("Ann" => "Calls: voicemail", "Bea" => "Calls: let through", "Cleo" => "Calls: blocked",
+                          "Dora" => "Calls: voicemail", "Emma" => nil, "Spammer" => nil)
 
       { "voicemail" => %w[Ann Dora], "allow" => %w[Bea], "block" => %w[Cleo], "screen" => [] }.each do |choice, expected|
         get all_contacts_path, params: { calls: choice }
@@ -545,8 +552,8 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
     it "does not claim that the book is empty when nobody has the choice" do
       get all_contacts_path, params: { calls: "voicemail" }
 
-      expect(page.at_css(".contacts-scroll").text).to include("No contacts with this choice")
-      expect(page.at_css(".contacts-scroll").text).not_to include("No contacts yet")
+      expect(page.at_css(".contacts__scroll").text).to include("No contacts with this choice")
+      expect(page.at_css(".contacts__scroll").text).not_to include("No contacts yet")
     end
 
     it "combines with the search and the group, and each control keeps the other filters" do
@@ -554,27 +561,27 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       add("José Due", policy: "block")
       add("José Tre", policy: "allow", group: "Work")
       add("Maria", policy: "block", group: "Work")
-      group = owner_addressbook.contact_groups.find_by!(name: "Work")
 
       get all_contacts_path, params: { q: "jose", calls: "block" }
       expect(names).to contain_exactly("José Uno", "José Due")
 
-      get page.css(".group-filter:not(.call-filter) a").find { |link| link.text.include?("Work") }["href"]
+      get page.css(".contact-filters__groups a").find { |link| link.text.include?("Work") }["href"]
       expect(names).to eq(["José Uno"])
       expect(page.at_css("#contact-search-form [name=calls]")["value"]).to eq("block")
-      expect(page.at_css("#contact-search-form [name=group_id]")["value"]).to eq(group.id.to_s)
+      expect(page.at_css("#contact-search-form [name=group_name]")["value"]).to eq("Work")
 
-      get page.at_css(".search-result-tools a")["href"]
-      expect(names).to contain_exactly("José Uno", "Maria")
+      get page.css(".contacts__active a").find { |link| link.text.include?("Work") }["href"]
+      expect(names).to contain_exactly("José Uno", "José Due")
     end
 
     it "keeps the filter on the next page" do
-      51.times { |number| add(format("Blocked %02d", number), policy: "block") }
+      stub_const("Contacts::Listing::PAGE_SIZE", 3)
+      4.times { |number| add(format("Blocked %02d", number), policy: "block") }
 
       get all_contacts_path, params: { calls: "block" }
-      get page.css(".pagination a").find { |link| link.text.include?("Next") }["href"]
+      get page.css(".contacts__pages a").find { |link| link.text.include?("Next") }["href"]
 
-      expect(names).to eq(["Blocked 50"])
+      expect(names).to eq(["Blocked 03"])
     end
 
     it "ignores a filter it does not know" do
@@ -601,18 +608,18 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
       contact.contact_calls.create!(call_ref: "1", occurred_at: 1.hour.ago, status: "voicemail", summary: "Ciao")
 
       get all_contacts_path
-      expect_italian("+ Nuovo", "Bloccati", "Tutti")
+      expect_italian("Nuovo", "Bloccati")
       get all_contacts_path, params: { q: "nessuno" }
-      expect_italian('Nessun contatto corrisponde a "nessuno".')
+      expect_italian("Nessun contatto per «nessuno».")
 
       open_contact
-      expect_italian("← Tutti i contatti", "Telefono", "Chiamate", "Ha lasciato un messaggio")
+      expect_italian("Contatti", "Telefono", "Chiamate", "Ha lasciato un messaggio")
       get edit_addressbook_contact_path(owner_addressbook.uri, contact.uri)
-      expect_italian("Modifica: Spammer", "Cognome", "Quando chiama", "Annulla")
+      expect_italian("Modifica contatto", "Cognome", "Quando chiama", "Annulla")
       get new_addressbook_contact_path(owner_addressbook.uri)
-      expect_italian("Nuovo contatto", "Incolla invece una vCard")
+      expect_italian("Nuovo contatto", "Incolla una scheda vCard")
       open_contact(sealed_contact)
-      expect_italian("Cifrato end-to-end")
+      expect_italian("Contatto cifrato")
     end
 
     it "translates errors and messages" do

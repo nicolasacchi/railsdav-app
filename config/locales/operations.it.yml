@@ -1,0 +1,72 @@
+it:
+  operations:
+    # %{number} è %{count} scritto con i punti: 4.200.
+    kinds:
+      merge: "Unione dei doppioni"
+      bulk: "Modifica di più schede"
+
+    label:
+      running: "%{what} in corso"
+      undoing: "%{what}: annullamento in corso"
+      merged:
+        one: "Doppioni uniti: 1 persona"
+        other: "Doppioni uniti: %{number} persone"
+      merged_one:
+        one: "%{name}: 1 scheda unita"
+        other: "%{name}: %{count} schede unite"
+      failed: "%{what}: interrotta da un errore"
+      undone: "%{what}: annullata"
+
+    errors:
+      unexpected: "Qualcosa è andato storto e il lavoro si è fermato. Puoi annullare quello che è stato fatto, oppure riprovare."
+
+    show:
+      back: "Riordina"
+      waiting: "Sto per cominciare."
+      running_merge: "%{done} persone su %{total}"
+      running_bulk: "%{done} schede su %{total}"
+      undoing: "Rimesse a posto %{done} schede su %{total}"
+      progress: "Avanzamento"
+      time_left: "Manca ancora: %{time}."
+      may_leave: "Puoi chiudere questa pagina: il lavoro continua da solo."
+      merged:
+        zero: "Nessuna scheda è stata unita."
+        one: "1 persona ora ha una scheda sola."
+        other: "%{number} persone ora hanno una scheda sola."
+      in_trash:
+        one: "1 scheda di troppo è nel Cestino, per %{days} giorni."
+        other: "%{number} schede di troppo sono nel Cestino, per %{days} giorni."
+      skipped:
+        set_aside:
+          one: "1 è rimasta com'era, perché compleanno o azienda non coincidono: la trovi tra i doppioni da controllare."
+          other: "%{number} sono rimaste com'erano, perché compleanno o azienda non coincidono: le trovi tra i doppioni da controllare."
+        too_large:
+          one: "1 è rimasta com'era, perché insieme le sue schede sono troppo grandi: la trovi tra i doppioni da controllare."
+          other: "%{number} sono rimaste com'erano, perché insieme le loro schede sono troppo grandi: le trovi tra i doppioni da controllare."
+        not_movable:
+          one: "1 è rimasta com'era, perché la sua scheda non si può spostare nella rubrica scelta: la trovi tra i doppioni da controllare."
+          other: "%{number} sono rimaste com'erano, perché le loro schede non si possono spostare nella rubrica scelta: le trovi tra i doppioni da controllare."
+        failed:
+          one: "1 è rimasta com'era, perché una delle sue schede ha un errore: la trovi tra i doppioni da controllare."
+          other: "%{number} sono rimaste com'erano, perché nelle loro schede c'è un errore: le trovi tra i doppioni da controllare."
+        changed:
+          one: "1 è rimasta com'era, perché nel frattempo è cambiata."
+          other: "%{number} sono rimaste com'erano, perché nel frattempo sono cambiate."
+      until_then:
+        zero: "Non è stato cambiato nulla."
+        one: "1 era già fatta."
+        other: "%{number} erano già fatte."
+      undone:
+        one: "Annullato: 1 scheda è tornata com'era."
+        other: "Annullato: %{number} schede sono tornate com'erano."
+      undone_plain: "Annullato."
+      undo_skipped:
+        one: "1 scheda è rimasta com'è ora, perché è stata modificata dopo o non si può più ripristinare."
+        other: "%{number} schede sono rimaste come sono ora, perché sono state modificate dopo o non si possono più ripristinare."
+      undo: "Annulla tutto"
+      undo_confirm: "Annullare tutto? Le schede tornano com'erano prima, anche quelle nel Cestino. Quelle modificate dopo restano come sono."
+      to_contacts: "Vai ai contatti"
+      to_duplicates: "Continua con i doppioni"
+
+    undo:
+      too_late: "Questa operazione non si può più annullare."

@@ -186,8 +186,8 @@ Lookups are background jobs, so Solid Queue must be running (it is in the bundle
 
 Users can form a **family**. A user belongs to at most one family, a family has at most 10 members (open invitations count), and nobody is added silently. The owner invites in one of two ways:
 
-- **By email**, an existing account; the invitation takes effect only once the invited user accepts it.
-- **With a link**, for people without an account too. Whoever opens it can log in or create an account — also when `ALLOW_REGISTRATION` is `false` — and joins after confirming. The link is valid for 7 days, for as many people as the family has room for, and is shown only once. Creating a new link replaces it, and removing a member turns it off; the owner can also turn it off by hand.
+- **By username or email**, an existing account; the invitation takes effect only once the invited user accepts it.
+- **With a link**, for people without an account too. Whoever opens it creates an account with an email address and a password — also when `ALLOW_REGISTRATION` is `false` — and joins with the same button; somebody with an account logs in and confirms. The Family page shows the link as a QR code too. The link is valid for 7 days, for as many people as the family has room for, and is shown only once. Creating a new link replaces it, and removing a member turns it off; the owner can also turn it off by hand.
 
 A copy is made when a number calls a user who does not have it, and another member of the same family does. The matching contact is copied into the called user's address book, in the **Shared by family** group, with a note saying whose contacts it came from. It is a one-time copy and it also waits in the review queue. Turning off auto-capture does not stop family copies; leaving the family does.
 
@@ -211,11 +211,11 @@ A family match only identifies the caller. The first time, the call is screened 
 
 | Page | Setting |
 | --- | --- |
-| **Profile** | Choose the language; switch auto-capture of unknown callers on or off; switch the online lookup on or off (both on by default) |
+| **Profile** | Change the email address, the password or the language; switch auto-capture of unknown callers on or off; switch the online lookup on or off (both on by default) |
 | **Contact** | Choose what happens when this contact calls; see its last calls |
 | **Address book** | Choose what happens when a member of a group calls; create the lists for the phone |
 | **Address book → Edit** | Choose what happens when anyone in that book calls; switch family sharing on or off for it (on by default) |
-| **Family** | Create, rename or delete a family, invite by email or with a link, remove members, accept an invitation, leave |
+| **Family** | Create, rename or delete a family, invite with a link or QR code, or by username or email, remove members, accept an invitation, leave |
 | **Callers** | Review auto contacts: keep and let through, keep and screen, block, remove, or repeat the online lookup |
 
 ### Internal API
@@ -262,6 +262,8 @@ It answers `200` with `{ "ok": true, "action": …, "contact_id": …, "reason":
 | `contact_too_large` | A family member has the contact, but the card is too large to copy, and the user switched auto-capture off (with it on, the caller is captured as unknown instead) |
 
 A number that cannot be normalized or a malformed status answers `422` with `{ "ok": false, "error": "invalid_phone" }` or `"invalid_status"`.
+
+`DELETE /api/call_events` takes a deleted call back out: from the history of the user's contacts (deleted ones that can be restored included), and its summary from the auto contact. It needs the `call_id` the call was reported with, and `username` as above; `phone` is ignored. It answers like the report, with the `action` `removed`, or `skipped` and the `reason` `not_found` when nothing is left to remove, so it can be repeated. Without a `call_id` it answers `422` with `"missing_call_id"`.
 
 `GET /api/contact_lookup` (and `POST /api/contact_lookup/bulk`) return, among others, these keys on a match:
 

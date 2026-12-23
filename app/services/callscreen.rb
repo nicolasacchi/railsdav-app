@@ -3,9 +3,9 @@ module Callscreen
   # an operator changes a caller's policy here, instead of waiting for its next
   # poll of /api/contact_lookup. No-op unless CALLSCREEN_WEBHOOK_URL is set.
   #
-  # Deliberately fired only when somebody decides about one caller
-  # (Contacts::PolicyChange and the contact_policies endpoint), not from bulk
-  # import / DAV / other edits — those are many-at-a-time and are covered by
+  # Deliberately fired only when somebody decides about one caller or a few
+  # (Contacts::PolicyChange and the contact_policies endpoint), not from large
+  # bulk changes / import / DAV / other edits — those are many-at-a-time and are covered by
   # callscreen's polling, so pushing each one would flood the endpoint for no
   # benefit.
   module_function

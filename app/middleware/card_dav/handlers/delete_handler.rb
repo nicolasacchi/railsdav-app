@@ -28,18 +28,23 @@ module CardDav
 
         contact = find_contact(addressbook, context)
         return not_found unless contact
-
-        if context.if_match && context.if_match != ["*"] && !context.if_match.include?(contact.etag)
-          return precondition_failed
-        end
+        return forbidden if context.share && addressbook.card_of_deciding_group?(contact)
 
         was_encrypted = contact.encrypted?
         was_bootstrap = contact.bootstrap_vcard?
 
-        ActiveRecord::Base.transaction do
-          contact.destroy!
-          addressbook.record_sync_change!(uri: context.contact_uri, change_type: "deleted")
+        deleted = ContactHistory.track(source: "dav", user: context.user) do
+          ActiveRecord::Base.transaction do
+            # Read again, as in PutHandler.
+            contact.lock!
+            next false unless etag_matches?(context, contact)
+
+            contact.destroy!
+            addressbook.record_sync_change!(uri: context.contact_uri, change_type: "deleted")
+            true
+          end
         end
+        return precondition_failed unless deleted
 
         addressbook.update_encryption_status! if was_encrypted || was_bootstrap
 

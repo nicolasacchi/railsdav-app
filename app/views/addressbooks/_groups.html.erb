@@ -1,0 +1,42 @@
+<%= render layout: "addressbooks/section_head", locals: { title: t("addressbooks.sections.groups") } do %>
+  <button type="button" class="btn" popovertarget="new-group"><%= icon "plus" %><%= t("addressbooks.groups.new") %></button>
+<% end %>
+
+<section class="panel" aria-label="<%= t("addressbooks.sections.groups") %>">
+  <% if @groups.empty? %>
+    <%= render "shared/empty", icon: "tag", text: t(".none") %>
+  <% else %>
+    <ul class="rows">
+      <% @groups.each do |group| %>
+        <%= render "addressbooks/group", group: group, count: @group_counts[group.id].to_i %>
+      <% end %>
+    </ul>
+  <% end %>
+</section>
+
+<% unless @addressbook.encryption_enabled? %>
+  <section class="panel book-lists" id="call-lists" aria-labelledby="call-lists-title">
+    <h2 id="call-lists-title"><%= icon "smartphone" %><%= t(".lists_heading") %></h2>
+    <p><%= t(".lists_text_html", names: to_sentence(CallLists.names.map { |name| tag.strong(name) })) %></p>
+    <p class="muted"><%= t(".lists_example", block: CallLists.names.last) %></p>
+    <% if @groups.count { |group| call_list?(group) } < CallLists::POLICIES.size %>
+      <%= button_to t(".create_lists"), create_call_lists_addressbook_path(@addressbook.uri), class: "btn" %>
+    <% end %>
+  </section>
+<% end %>
+
+<div class="sheet" id="new-group" popover role="dialog" aria-labelledby="new-group-title">
+  <%= form_with url: addressbook_groups_path(@addressbook.uri) do %>
+    <div class="sheet__head">
+      <h2 id="new-group-title"><%= t(".new") %></h2>
+      <button type="button" class="btn btn--icon btn--quiet" popovertarget="new-group" popovertargetaction="hide" aria-label="<%= t("ui.close") %>"><%= icon "x" %></button>
+    </div>
+    <div class="sheet__body">
+      <div class="field">
+        <label class="field__label" for="new-group-name"><%= t(".name") %></label>
+        <input class="input" id="new-group-name" name="name" required autofocus autocomplete="off" placeholder="<%= t(".name_example") %>">
+      </div>
+    </div>
+    <div class="sheet__foot"><button type="submit" class="btn btn--primary"><%= t(".create") %></button></div>
+  <% end %>
+</div>

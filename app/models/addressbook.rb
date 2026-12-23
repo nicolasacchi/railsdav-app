@@ -7,6 +7,7 @@ class Addressbook < ApplicationRecord
   belongs_to :user
   has_many :contacts, dependent: :destroy
   has_many :sync_changes, dependent: :delete_all
+  has_many :contact_versions, dependent: :delete_all
   has_many :contact_groups, dependent: :destroy
   has_many :shares, class_name: "AddressbookShare", dependent: :destroy
 
@@ -73,10 +74,25 @@ class Addressbook < ApplicationRecord
     has_encrypted = contacts.where(encrypted: true).exists?
 
     if has_bootstrap || has_encrypted
-      update!(encryption_enabled: true) unless encryption_enabled?
+      enable_encryption! unless encryption_enabled?
     else
       update!(encryption_enabled: false) if encryption_enabled?
     end
+  end
+
+  # Whether +contact+ is the card of a group with a choice for calls. It says who
+  # is blocked or let through, so only the owner of the book may change it.
+  def card_of_deciding_group?(contact)
+    return false unless contact.kind == "group"
+
+    deciding = contact_groups.with_call_choice
+    deciding.where(name: contact.stored_group_name).or(deciding.where(group_contact_id: contact.id)).exists?
+  end
+
+  # The same for the text of a card that is not stored yet.
+  def deciding_group_named_by?(vcard_data)
+    card = Vcard::Parser.parse(vcard_data)
+    card&.kind == "group" && contact_groups.with_call_choice.exists?(name: ContactGroup.label(card.full_name))
   end
 
   def sync_token_url
@@ -90,6 +106,16 @@ class Addressbook < ApplicationRecord
   end
 
   private
+
+  # What the server had kept of the book's contacts, deleted ones included, must
+  # not stay readable next to their encrypted cards.
+  def enable_encryption!
+    transaction do
+      update!(encryption_enabled: true)
+      ContactVersion.readable.where(addressbook_id: id)
+                    .or(ContactVersion.readable.where(contact_id: contacts.select(:id))).delete_all
+    end
+  end
 
   def set_initial_dav_password
     if dav_password_digest.blank?

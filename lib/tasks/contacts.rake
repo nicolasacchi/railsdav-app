@@ -35,6 +35,7 @@ namespace :contacts do
       uid_taken << contact.id unless contact.rebuild_uid!
       contact.rebuild_cached_columns!
       contact.rebuild_phone_numbers!
+      contact.rebuild_emails!
     end
     each_contact.call(Contact.all) { |contact| contact.add_group_memberships! }
     each_contact.call(Contact.group_vcards) { |contact| contact.release_stale_groups! }

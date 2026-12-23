@@ -110,10 +110,10 @@ module CardDav
           end
         when :addressbook
           addressbook = resource
-          contacts_for_props(addressbook.contacts, props).each do |contact|
+          contacts_for_props(visible_contacts(context, addressbook), props).each do |contact|
             href = contact_href(context, addressbook, contact.uri)
             ms.add_response(href: href) do |resp|
-              resolve_props(resp, props, :contact, contact, context)
+              resolve_props(resp, props, :contact, visible_contact(context, contact), context)
             end
           end
         end

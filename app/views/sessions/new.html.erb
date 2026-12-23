@@ -1,24 +1,23 @@
-<% content_for :title, t(".title") %>
-<div class="auth-form">
-  <h1><%= t(".title") %></h1>
-  <p class="auth-subtitle"><%= t(".subtitle") %></p>
+<div class="door">
+  <%= book_sheet t(".title") do %>
+    <%= page_title t(".title") %>
 
-  <%= form_with url: login_path, method: :post, local: true, class: "form" do |f| %>
-    <div class="form-group">
-      <%= f.label :email, t(".email") %>
-      <%= f.email_field :email, value: params[:email], autofocus: true, autocomplete: "email", placeholder: t(".email_placeholder") %>
-    </div>
-    <div class="form-group">
-      <%= f.label :password, t(".password") %>
-      <%= f.password_field :password, autocomplete: "current-password", placeholder: t(".password_placeholder") %>
-    </div>
-    <p style="text-align: right; margin-top: -0.5rem; margin-bottom: 0.5rem;">
-      <%= link_to t(".forgot_password"), forgot_password_path, style: "font-size: 0.85rem;" %>
-    </p>
-    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
+    <%= form_with url: login_path, class: "stack" do %>
+      <div class="field">
+        <%= label_tag :email, t(".email"), class: "field__label" %>
+        <%= email_field_tag :email, params[:email].to_s, class: "input", autofocus: @refused.nil?, autocomplete: "username", required: true,
+              aria: { invalid: @refused, describedby: ("password-error" if @refused) } %>
+      </div>
+      <%= render "shared/password_field", name: "password", label: t(".password"), autocomplete: "current-password",
+            autofocus: @refused, error: (t("sessions.create.invalid_credentials") if @refused) %>
+      <label class="check door__check"><%= check_box_tag :stay, "1", @stay %><span><%= t(".stay") %></span></label>
+      <button class="btn btn--primary btn--block"><%= t(".submit") %></button>
+    <% end %>
+
+    <p class="door__link"><%= link_to t(".forgot_password"), forgot_password_path %></p>
   <% end %>
 
   <% if Railsdav.allow_registration? %>
-    <p class="auth-footer"><%= t(".no_account") %> <%= link_to t(".sign_up"), register_path %></p>
+    <p class="door__foot"><%= t(".no_account") %> <%= link_to t(".sign_up"), register_path %></p>
   <% end %>
 </div>

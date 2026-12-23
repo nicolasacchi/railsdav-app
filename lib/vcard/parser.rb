@@ -13,6 +13,15 @@ module Vcard
       :geo, :logo, :sound, :rev, :prodid
     )
 
+    # What a number, an e-mail address or a website can be called in the form.
+    # #parse gives each of them a :label: one of these, or the card's own word
+    # for it ("Ufficio", "PAGER"). OTHER also stands for a line without a type.
+    LABELS = {
+      "TEL" => %w[CELL HOME WORK MAIN FAX OTHER].freeze,
+      "EMAIL" => %w[HOME WORK OTHER].freeze,
+      "URL" => %w[HOME WORK OTHER].freeze
+    }.freeze
+
     def self.parse(vcard_string)
       return nil if vcard_string.nil? || vcard_string.strip.empty?
 
@@ -183,9 +192,9 @@ module Vcard
         prefix = params[:name_prefix].presence || ""
         suffix = params[:name_suffix].presence || ""
         fn ||= [prefix, first, middle, last, suffix].reject(&:empty?).join(" ").presence
-        fn ||= params[:organization].presence ||
-               Array(params[:emails]).find(&:present?) ||
-               Array(params[:phones]).find(&:present?) || ""
+        emails = labelled_entries(params[:emails])
+        phones = labelled_entries(params[:phones])
+        fn ||= params[:organization].presence || (emails.first || phones.first)&.fetch(:value) || ""
         lines << "FN:#{escape_text(fn)}"
         lines << "N:#{[last, first, middle, prefix, suffix].map { |p| escape_text(p) }.join(';')}"
 
@@ -193,15 +202,8 @@ module Vcard
         lines << "PRONOUNS:#{escape_text(params[:pronouns])}" if params[:pronouns].present?
         lines << "GENDER:#{escape_text(params[:gender])}" if params[:gender].present?
 
-        Array(params[:emails]).each do |email|
-          next if email.blank?
-          lines << "EMAIL:#{escape_text(email)}"
-        end
-
-        Array(params[:phones]).each do |phone|
-          next if phone.blank?
-          lines << "TEL:#{escape_text(phone)}"
-        end
+        lines.concat(emails.map { |entry| labelled_line("EMAIL", entry) })
+        lines.concat(phones.map { |entry| labelled_line("TEL", entry) })
 
         Array(params[:impp]).each do |im|
           next unless im.is_a?(Hash) || im.respond_to?(:to_h)
@@ -220,10 +222,7 @@ module Vcard
         lines << "BDAY:#{escape_text(params[:birthday])}" if params[:birthday].present?
         lines << "ANNIVERSARY:#{escape_text(params[:anniversary])}" if params[:anniversary].present?
 
-        Array(params[:urls]).each do |url|
-          next if url.blank?
-          lines << "URL:#{escape_text(url)}"
-        end
+        lines.concat(labelled_entries(params[:urls]).map { |entry| labelled_line("URL", entry) })
 
         Array(params[:addresses]).each do |addr|
           next unless addr.is_a?(Hash) || addr.respond_to?(:to_h)
@@ -262,6 +261,20 @@ module Vcard
       lines.join("\r\n") + "\r\n"
     end
 
+    # Numbers, e-mail addresses or websites as a form or an import has them:
+    # values alone, or { type:, value: } with a label for the type. Empty ones
+    # are left out.
+    def self.labelled_entries(list)
+      entries = Array(list).map { |entry| entry.is_a?(Hash) ? entry.to_h.symbolize_keys.slice(:type, :value) : { value: entry } }
+      entries.select { |entry| entry[:value].present? }
+    end
+
+    def self.labelled_line(name, entry, bare: false)
+      head = "#{name}:"
+      head = relabelled_head(head, entry[:type], bare: bare) if LABELS.fetch(name).include?(entry[:type])
+      "#{head}#{escape_text(entry[:value])}"
+    end
+
     # Escape a vCard TEXT value per RFC 6350 §3.4: backslash, comma and semicolon
     # are escaped, and CR/LF become a literal "\n". Critically this neutralizes
     # embedded newlines so user input can't inject additional vCard lines or
@@ -296,6 +309,61 @@ module Vcard
       append_properties(properties, added).join
     end
 
+    # Puts a picture on the card in the place of the ones it has, written the
+    # way the card's version wants it. What was said about the old picture
+    # (Apple's crop rectangle) goes away with its line.
+    def self.update_photo(vcard_data, data:, content_type:)
+      properties = physical_properties(vcard_data.to_s.scrub(""))
+      line_end = line_end_of(properties)
+      type = content_type.delete_prefix("image/").upcase
+      base64 = [data].pack("m0")
+      photo = case card_version(properties)
+      when /\A4/ then fold("PHOTO:data:#{content_type};base64,#{base64}", line_end)
+      # An empty line ends base64 data there.
+      when "2.1" then fold("PHOTO;ENCODING=BASE64;#{type}:#{base64}", line_end) + line_end
+      else fold("PHOTO;ENCODING=b;TYPE=#{type}:#{base64}", line_end)
+      end
+
+      place = properties.index { |property| property_name(property) == "PHOTO" }
+      removed = take_photos(properties)
+      place ? properties.insert(place, "#{photo}#{line_end}") : append_properties(properties, [photo])
+      drop_orphaned_labels(properties, removed)
+      properties.join
+    end
+
+    # Takes every picture off the card, so that a second one does not come to
+    # light when the first is removed.
+    def self.remove_photo(vcard_data)
+      properties = physical_properties(vcard_data.to_s.scrub(""))
+      drop_orphaned_labels(properties, take_photos(properties))
+      properties.join
+    end
+
+    # Cuts the PHOTO properties out of +properties+ and returns them, with the
+    # empty line that ends base64 data in a vCard 2.1.
+    def self.take_photos(properties)
+      inside = false
+      photos, others = properties.partition do |property|
+        inside = property_name(property) == "PHOTO" || (inside && property.strip.empty?)
+      end
+      properties.replace(others)
+      photos
+    end
+
+    # At most 75 bytes a line (RFC 6350 §3.2); +line+ is ASCII.
+    def self.fold(line, line_end)
+      [line[0, 75], *line[75..].to_s.scan(/.{1,74}/).map { |part| " #{part}" }].join(line_end)
+    end
+
+    def self.card_version(properties)
+      line = properties.find { |property| property_name(property) == "VERSION" }
+      line && unfold(line).partition(":").last.strip
+    end
+
+    def self.line_end_of(properties)
+      properties.first.to_s[/\r?\n\z/] || "\r\n"
+    end
+
     # Renames a card, whatever form its FN line has (folded, with parameters or
     # with a group prefix).
     def self.update_full_name(vcard_data, name)
@@ -307,16 +375,26 @@ module Vcard
     # Puts one member on a group card's list, written the way the card marks
     # itself as a group; every other line stays as it is.
     def self.add_member(vcard_data, uid)
+      add_members(vcard_data, [uid])
+    end
+
+    # Many at once go through the card once: it can list thousands.
+    def self.add_members(vcard_data, uids)
       properties = physical_properties(vcard_data.to_s.scrub(""))
       apple = properties.any? { |property| property_name(property) == "X-ADDRESSBOOKSERVER-KIND" }
       name = apple ? "X-ADDRESSBOOKSERVER-MEMBER" : "MEMBER"
-      append_properties(properties, ["#{name}:urn:uuid:#{escape_text(uid)}"]).join
+      append_properties(properties, uids.map { |uid| "#{name}:urn:uuid:#{escape_text(uid)}" }).join
     end
 
     # Takes one member off a group card's list; every other line stays as it is.
     def self.remove_member(vcard_data, uid)
+      remove_members(vcard_data, [uid])
+    end
+
+    def self.remove_members(vcard_data, uids)
+      gone = uids.to_set
       physical_properties(vcard_data.to_s.scrub("")).reject do |property|
-        extract_member_uids([unfold(property)]).include?(uid)
+        extract_member_uids([unfold(property)]).any? { |uid| gone.include?(uid) }
       end.join
     end
 
@@ -370,6 +448,11 @@ module Vcard
       card = existing_vcard.to_s.scrub("")
       stored = parse(card)
       shown = shown_in_form(stored)
+      # A client may send the values alone; then nothing is said about labels.
+      LABELS.each_key do |name|
+        field = FORM_MULTI.fetch(name)
+        shown[field] = labelled_inputs(stored, field) if Array(params[field]).first.is_a?(Hash)
+      end
       submitted = shown.merge(as_inputs(params.slice(*FORM_FIELDS)))
       # A client that sends back a date the browser's date field cannot hold.
       FORM_DATES.each { |date| submitted[date] = shown[date] if submitted[date] == stored.public_send(date) }
@@ -389,7 +472,8 @@ module Vcard
       removed << replace_property(properties, "FN", after["FN"].first) if renamed || derived
 
       FORM_MULTI.each do |name, field|
-        next if before[name] == after[name]
+        # The lines of a form do not show a label of the card's own.
+        next if before[name] == after[name] && shown[field] == submitted[field]
 
         removed.concat(merge_values(properties, name, shown[field], submitted[field]))
       end
@@ -403,42 +487,92 @@ module Vcard
       properties.join
     end
 
-    # One repeatable field. A value that is still there keeps its line. An edited
-    # one is written into the line that showed it: the page lists the stored
-    # values in order and one empty row, so a value left over pairs with the
-    # stored line at the same index. Returns the properties that went away.
+    # One repeatable field. A value that is still there keeps its line, an edited
+    # one is written into the line that showed it (see .pair_rows). Returns the
+    # properties that went away.
     def self.merge_values(properties, name, shown, submitted)
-      write = ->(value) { form_lines(FORM_MULTI.fetch(name) => [value])[name].first }
-      lines = properties.select { |property| property_name(property) == name }
-      # nil: a row with nothing in it.
-      was = lines.each_index.map { |index| write.(shown[index]) }
-      now = submitted.map(&write)
+      labelled = LABELS.key?(name) && submitted.first.is_a?(Hash)
+      bare = card_version(properties) == "2.1"
+      write = lambda do |value|
+        next form_lines(FORM_MULTI.fetch(name) => [value])[name].first unless labelled
 
-      kept = was.each_index.select { |index| was[index] && was[index] == now[index] }
-      kept.each { |index| now[index] = nil }
-      was.each_index do |index|
-        next if was[index].nil? || kept.include?(index) || (found = now.index(was[index])).nil?
-
-        now[found] = nil
-        kept << index
+        labelled_line(name, value, bare: bare) if value[:value].present?
       end
+      # What tells two rows apart; nil: a row with nothing in it.
+      row = ->(value) { (line = write.(value)) && (labelled ? value : line) }
+      lines = properties.select { |property| property_name(property) == name }
+      was = lines.each_index.map { |index| row.(shown[index]) }
+      now = submitted.map(&row)
+      pairs = pair_rows(was, now, labelled ? LABELS.fetch(name) : nil)
+      own_label_groups = labelled ? properties.filter_map { |line| property_group(line) if property_name(line) == "X-ABLABEL" }.to_set : []
 
       removed = []
       lines.each_with_index do |property, index|
-        next if kept.include?(index) || (was[index].nil? && now[index].nil?)
+        from = pairs[index]
+        next if from ? was[index] == now[from] : was[index].nil?
 
         position = properties.index { |candidate| candidate.equal?(property) }
-        if now[index]
-          properties[position] = edited_property(name, property, shown[index], submitted[index], now[index])
-          removed << property unless property_group(property) == property_group(properties[position])
-          now[index] = nil
-        else
+        if from.nil?
           properties.delete_at(position)
           removed << property
+          next
         end
+
+        properties[position] = if labelled
+          edited_labelled_property(name, property, shown[index], submitted[from], bare: bare,
+                                   own_label: own_label_groups.include?(property_group(property)))
+        else
+          edited_property(name, property, shown[index], submitted[from], write.(submitted[from]))
+        end
+        removed << property unless property_group(property) == property_group(properties[position])
       end
-      append_properties(properties, now.compact)
+      added = now.each_index.select { |index| now[index] } - pairs.values
+      append_properties(properties, added.map { |index| write.(submitted[index]) })
       removed
+    end
+
+    # Stored row => submitted row. Rows that say the same come first, at the same
+    # place before any other. With labels (+standard+ are those of the form) a row
+    # that kept its value follows, then one that kept a label of the card's own,
+    # which no other row offers. The page lists the stored values in order, so a
+    # row left over belongs to the line at its place.
+    def self.pair_rows(was, now, standard)
+      open = now.each_index.select { |index| now[index] }.to_set
+      pairs = {}
+      take = ->(row, found) { pairs[row] = found if found && open.delete?(found) }
+
+      sameness = [:itself.to_proc]
+      if standard
+        sameness << ->(entry) { entry[:value] }
+        sameness << ->(entry) { entry[:type] unless standard.include?(entry[:type]) }
+      end
+      sameness.each do |key|
+        rows = was.each_index.select { |row| was[row] && !pairs.key?(row) && key.(was[row]) }
+        rows.each { |row| take.(row, row) if open.include?(row) && key.(now[row]) == key.(was[row]) }
+        (rows - pairs.keys).each { |row| take.(row, open.find { |index| key.(now[index]) == key.(was[row]) }) }
+      end
+      was.each_index { |row| take.(row, row) unless pairs.key?(row) }
+      pairs
+    end
+
+    # A number, e-mail address or website with another value, label or both. The
+    # part nobody changed keeps its text. +own_label+: the line's group carries
+    # an X-ABLabel, which a new label takes it out of.
+    def self.edited_labelled_property(name, property, was, now, bare:, own_label:)
+      line = unfold(property)
+      head = PROPERTY_NAME.match(line)
+      start, value = head[0], head.post_match
+      if was[:value] != now[:value]
+        start = without_encoding(start)
+        value = escape_text(now[:value])
+      end
+      if was[:type] != now[:type] && LABELS.fetch(name).include?(now[:type])
+        start = relabelled_head(start, now[:type], bare: bare)
+        start = start.sub(/\A[^.;:]+\./, "") if own_label
+      elsif was[:value] == now[:value]
+        return property
+      end
+      "#{start}#{value}#{property[/\r?\n\z/]}"
     end
 
     # +property+ with the edited value in it: its group, parameters and the
@@ -465,10 +599,83 @@ module Vcard
       start = if typed && was[:type].to_s != now[:type].to_s
         fresh[0]
       else
-        # The value is plain text now, and LABEL spells out the old address.
-        head[0].gsub(/;(?:ENCODING=)?QUOTED-PRINTABLE(?=[;:])|;CHARSET=[^;:]*|;LABEL=(?:"[^"]*"|[^;:]*)/i, "")
+        # LABEL spells out the old address.
+        without_encoding(head[0]).gsub(/;LABEL=(?:"[^"]*"|[^;:]*)/i, "")
       end
       "#{start}#{value}#{property[/\r?\n\z/]}"
+    end
+
+    # The start of a line whose value is written as plain text from now on.
+    def self.without_encoding(head)
+      head.gsub(/;(?:ENCODING=)?QUOTED-PRINTABLE(?=[;:])|;CHARSET=[^;:]*/i, "")
+    end
+
+    # Types that do not say whose number it is.
+    PLAIN_TYPES = %w[VOICE PREF INTERNET MSG TEXT VIDEO].freeze
+    # The most telling one first, for a line with several types.
+    LABEL_ORDER = %w[FAX CELL MAIN WORK HOME].freeze
+    APPLE_LABEL = /\A_\$!<(.*)>!\$_\z/m
+    APPLE_NAMES = { "MOBILE" => "CELL", "HOMEFAX" => "FAX", "WORKFAX" => "FAX", "OTHERFAX" => "FAX" }.freeze
+    ENCODING_WORDS = %w[QUOTED-PRINTABLE BASE64 7BIT 8BIT].freeze
+
+    # What a line that starts with +head+ is called, see LABELS. A label the user
+    # wrote on an Apple device comes before the types next to it.
+    def self.label_of(name, head, group_label)
+      words = type_words(head)
+      if group_label.present?
+        built_in = group_label[APPLE_LABEL, 1]
+        return group_label unless built_in
+
+        words = [APPLE_NAMES.fetch(built_in.upcase, built_in)]
+      end
+
+      telling = words.reject { |word| PLAIN_TYPES.include?(word.upcase) || word.casecmp?("OTHER") }
+      known = (LABEL_ORDER & LABELS.fetch(name)).find { |label| telling.any? { |word| word.casecmp?(label) } }
+      known || telling.first&.sub(/\AX-(?=.)/i, "") || "OTHER"
+    end
+
+    # The types in "TEL;TYPE=CELL,VOICE;type=pref:" or, as in a vCard 2.1,
+    # "TEL;CELL;PREF:".
+    def self.type_words(head)
+      words = head_parts(head).drop(1).flat_map do |param|
+        key, value = param.split("=", 2)
+        next (key.casecmp?("TYPE") ? value.delete('"').split(",") : []) if value
+
+        ENCODING_WORDS.include?(key.upcase) ? [] : [key]
+      end
+      words.map(&:strip).reject(&:empty?)
+    end
+
+    # The property name and its parameters.
+    def self.head_parts(head)
+      head.delete_suffix(":").scan(/(?:"[^"]*"|[^;])+/)
+    end
+
+    # +head+ with another label: it takes the place of the type that said the old
+    # one, and types like PREF stay. +bare+: a vCard 2.1, which writes types
+    # without "TYPE=".
+    def self.relabelled_head(head, label, bare:)
+      word = label unless label == "OTHER"
+      swap = lambda do |type|
+        plain = PLAIN_TYPES.include?(type.strip.upcase) && !(label == "FAX" && type.strip.casecmp?("VOICE"))
+        next type if plain
+
+        placed, word = word, nil
+        placed
+      end
+
+      name, *params = head_parts(head)
+      params = params.filter_map do |param|
+        key, value = param.split("=", 2)
+        next (ENCODING_WORDS.include?(key.upcase) ? param : swap.(key)) if value.nil?
+        next param unless key.casecmp?("TYPE")
+
+        types = value.delete('"').split(",").filter_map(&swap)
+        quote = '"' if value.start_with?('"')
+        "#{key}=#{quote}#{types.join(",")}#{quote}" if types.any?
+      end
+      params << (bare ? word : "TYPE=#{word}") if word
+      "#{[name, *params].join(";")}:"
     end
 
     # "item1" of "item1.TEL:…", in lower case.
@@ -492,6 +699,12 @@ module Vcard
       nameless = inputs.values_at(*FORM_NAMES).all?(&:empty?)
       repeats = nameless && form_lines(inputs)["FN"] == form_lines(inputs.except(:full_name))["FN"]
       repeats ? inputs.merge(full_name: "") : inputs
+    end
+
+    # The numbers, addresses or websites of a card as the form's rows of label
+    # and value submit them.
+    def self.labelled_inputs(stored, field)
+      one_line(stored.public_send(field).map { |entry| { type: entry[:label], value: entry[:value] } })
     end
 
     # The form's address type is a select with these options, the first one
@@ -548,20 +761,22 @@ module Vcard
     def self.append_properties(properties, lines)
       return properties if lines.empty?
 
-      line_end = properties.first.to_s[/\r?\n\z/] || "\r\n"
+      line_end = line_end_of(properties)
       index = properties.rindex { |property| property.match?(/\AEND:VCARD/i) } || properties.size
       properties[index - 1] += line_end if index.positive? && !properties[index - 1].end_with?("\n")
       properties.insert(index, *lines.map { |line| "#{line}#{line_end}" })
     end
 
     # A label line (item1.X-ABLabel) is meaningless once its property is gone.
+    # Goes through the card once, however many labels there are: it may be a
+    # stranger's file with thousands.
     def self.drop_orphaned_labels(properties, removed)
-      removed.filter_map { |property| property_group(property) }.uniq.each do |group|
-        members = properties.select { |property| property.downcase.start_with?("#{group}.") }
-        next unless members.all? { |property| property.match?(/\A[^.]+\.X-AB/i) }
+      groups = removed.filter_map { |property| property_group(property) }.uniq
+      return if groups.empty?
 
-        properties.reject! { |property| members.include?(property) }
-      end
+      members = properties.group_by { |property| property_group(property) }.slice(*groups)
+      orphaned = members.select { |_group, lines| lines.all? { |property| property.match?(/\A[^.]+\.X-AB/i) } }
+      properties.reject! { |property| orphaned.key?(property_group(property)) }
     end
 
     # Upper-cased, without the group prefix; nil for a line that is no property.
@@ -672,7 +887,7 @@ module Vcard
       labels = {}
       lines.each do |line|
         m = line.match(re)
-        labels[m[1].downcase] = m.post_match.strip if m && m[1]
+        labels[m[1].downcase] = decode_value(line, m.post_match).strip if m && m[1]
       end
       labels
     end
@@ -698,7 +913,9 @@ module Vcard
       lines.each do |line|
         next unless (m = line.match(re))
         type = resolve_type(line, m[1]&.downcase, group_labels)
-        results << { type: type, value: decode_value(line, m.post_match, unescape: unescape) }
+        entry = { type: type, value: decode_value(line, m.post_match, unescape: unescape) }
+        entry[:label] = label_of(property, m[0], group_labels[m[1]&.downcase]) if LABELS.key?(property)
+        results << entry
       end
       results
     end

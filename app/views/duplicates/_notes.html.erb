@@ -1,0 +1,4 @@
+<%# What the page cannot look at. %>
+<% if @encrypted_books.any? %>
+  <p class="small muted"><%= t("duplicates.index.encrypted", names: @encrypted_books.map(&:displayname).to_sentence) %></p>
+<% end %>

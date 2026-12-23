@@ -1,7 +1,10 @@
+<%= t(".greeting") %>
+
 <%= t(".intro", owner: @owner.username, site: Railsdav.site_name, addressbook: @addressbook.displayname) %>
 
-<%= t(".accept_link") %> <%= @accept_url %>
-
 <%= t(".no_account") %>
+
+<%= t(".accept_link") %>
+<%= @accept_url %>
 
 <%= t(".expiry") %>

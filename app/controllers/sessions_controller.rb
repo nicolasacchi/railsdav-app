@@ -1,24 +1,32 @@
 class SessionsController < ApplicationController
+  include RecognizesPhone
+
   skip_before_action :require_login, only: [:new, :create]
   skip_before_action :require_email, only: [:new, :create]
 
   def new
+    @stay = phone_of_browser.present?
   end
 
   def create
-    user = User.find_by(email: params[:email].to_s.strip.downcase)
-    if user&.authenticate(params[:password].to_s)
+    @stay = params[:stay] == "1"
+    # Takes as long for an address nobody has as for a wrong password.
+    user = User.authenticate_by(email: params[:email].to_s, password: params[:password].to_s)
+    if user
       return_to = session[:return_to]
-      start_session_for(user)
-      redirect_to return_to || all_contacts_path, notice: t(".logged_in")
+      start_session_for(user, stay: @stay)
+      redirect_to return_to || all_contacts_path, notice: t(".logged_in", user: user.username)
     else
-      flash.now[:alert] = t(".invalid_credentials")
+      @refused = true
       render :new, status: :unprocessable_content
     end
   end
 
   def destroy
-    reset_session
+    end_session
+    # Whoever uses the computer next must not find the contacts with "Back", nor
+    # their pictures.
+    response.headers["Clear-Site-Data"] = '"cache"'
     redirect_to login_path, notice: t(".logged_out")
   end
 end

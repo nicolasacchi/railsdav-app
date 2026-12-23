@@ -1,0 +1,26 @@
+it:
+  contacts:
+    overview:
+      heading: "In breve"
+      hint: "Scegli un contatto dalla lista per aprirlo qui."
+      to_decide:
+        one: "Una chiamata da decidere"
+        other: "%{count} chiamate da decidere"
+      allow: "Fallo passare"
+      allow_named: "Fai passare le chiamate di %{name}"
+      block: "Blocca"
+      block_named: "Blocca le chiamate di %{name}"
+      see_all: "Vedi tutte"
+      recent_calls: "Ultime chiamate"
+      birthdays: "Compleanni"
+      today: "Oggi"
+      tomorrow: "Domani"
+      day_format: "%-d %B"
+      call_time_format: "%-d %b, %H:%M"
+      turns:
+        one: "compie 1 anno"
+        other: "compie %{count} anni"
+      duplicates:
+        one: "1 doppione da unire"
+        other: "%{count} doppioni da unire"
+      keys: "Tasti rapidi"

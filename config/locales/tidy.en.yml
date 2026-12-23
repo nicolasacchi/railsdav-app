@@ -1,0 +1,73 @@
+en:
+  tidy:
+    # %{number} is %{count} with its delimiters: 4,200.
+    jobs:
+      duplicates:
+        title: "Merge duplicates"
+        text:
+          one: "1 person is saved more than once: merging leaves %{after} cards instead of %{before}."
+          other: "%{number} people are saved more than once: merging leaves %{after} cards instead of %{before}."
+        start: "See the duplicates"
+      empty:
+        title: "Delete empty cards"
+        text:
+          one: "1 card has only a name: no number, e-mail, address or note."
+          other: "%{number} cards have only a name: no number, e-mail, address or note."
+        start: "See the empty cards"
+      unnamed:
+        title: "Name those who have no name"
+        text:
+          one: "1 card has an e-mail address or a number instead of a name."
+          other: "%{number} cards have an e-mail address or a number instead of a name."
+        start: "Add names"
+      bad_number:
+        title: "Correct wrong numbers"
+        text:
+          one: "1 card has only a number that cannot be called."
+          other: "%{number} cards have only numbers that cannot be called."
+        start: "Correct the numbers"
+    show:
+      title: "Tidy up"
+      all_done: "Your address book is in order: there is nothing to sort out."
+      trash: "Trash"
+      trash_text:
+        zero: "It is empty."
+        one: "1 card can still be brought back."
+        other: "%{number} cards can still be brought back."
+      operations: "Done recently"
+      undo: "Undo"
+    cards:
+      back: "Tidy up"
+      unnamed_card: "No name"
+      save: "Save"
+      saved: "Saved"
+      more: "Go on with the others"
+      finished: "Back to Tidy up"
+      clear: "Clear"
+      edit_card_of: "Open and edit the card of %{name}"
+      done:
+        empty: "There are no empty cards."
+        unnamed: "Every card has a name."
+        bad_number: "Every number can be called."
+      empty:
+        intro: "What you see here is all they contain. You can delete them: they stay in the Trash for 60 days."
+        all:
+          one: "Select this card"
+          other: "Select all: %{number} cards"
+        delete:
+          one: "Delete 1 card"
+          other: "Delete %{number} cards"
+        delete_chosen: "Delete the chosen cards"
+        confirm:
+          one: "Delete 1 empty card? It stays in the Trash for %{days} days."
+          other: "Delete %{number} empty cards? They stay in the Trash for %{days} days."
+        confirm_chosen: "Delete the chosen cards? They stay in the Trash, where you can bring them back."
+      unnamed:
+        intro: "Where a name is filled in, we took it from the e-mail address or the organization: if it is right, just press “Save”."
+        first_name: "First name"
+        last_name: "Last name"
+      bad_number:
+        intro: "Where it is clear what is wrong, the number is corrected already: check it and press “Save”."
+        number: "Number"
+        written: "It was written %{number}"
+        unchanged: "Type the right number, then save."

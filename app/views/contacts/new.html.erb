@@ -1,15 +1,14 @@
 <% content_for :title, t(".title") %>
-<div class="container">
-<h1 class="visually-hidden"><%= t("contacts.heading") %></h1>
-<p class="back-link"><%= link_to t("contacts.back"), all_contacts_path %></p>
-<turbo-frame id="contact-detail">
-<div class="detail-header">
-  <h2><%= t(".heading") %></h2>
-  <p class="contact-meta"><%= t(".in_book", addressbook: @addressbook.displayname) %><% if @addressbook.user_id != current_user.id %> <%= t("contacts.from_user", username: @addressbook.user.username) %><% end %></p>
-</div>
+<div class="page">
+  <%# Alone on its page it is an ordinary form; the list loads it into its own frame. %>
+  <turbo-frame id="contact-detail" data-turbo="false">
+    <div class="page-head">
+      <%= contact_heading t(".title"), class: "page-title" %>
+      <p class="page-head__sub"><%= t(".in_book", addressbook: book_label(@addressbook)) %></p>
+    </div>
 
-<%= render "contacts/form",
-           url: addressbook_contacts_path(@addressbook.uri, **contact_route_params(@addressbook)),
-           http_method: :post, submit_label: t(".submit"), cancel_path: all_contacts_path %>
-</turbo-frame>
+    <%= render "contacts/form",
+               url: addressbook_contacts_path(@addressbook.uri, **contact_route_params(@addressbook)),
+               http_method: :post, submit_label: t(".submit"), cancel_path: way_back.first %>
+  </turbo-frame>
 </div>

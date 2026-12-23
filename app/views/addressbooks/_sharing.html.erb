@@ -1,0 +1,59 @@
+<%= render "addressbooks/section_head", title: t("addressbooks.sections.sharing") %>
+
+<% if @people_shares.any? %>
+  <section class="panel" aria-label="<%= t(".people") %>">
+    <ul class="rows">
+      <% @people_shares.each do |share| %>
+        <%= render "addressbooks/share", share: share %>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<section class="panel" aria-labelledby="invite">
+  <h3 class="book-part__title" id="invite"><%= t(".invite") %></h3>
+  <%= form_with url: addressbook_shares_path(@addressbook.uri), class: "stack book-stack" do %>
+    <div class="field">
+      <label class="field__label" for="share-email"><%= t(".email") %></label>
+      <input class="input" type="email" id="share-email" name="email" required autocomplete="off" aria-describedby="share-email-hint">
+      <span class="field__hint" id="share-email-hint"><%= t(".email_hint") %></span>
+    </div>
+    <fieldset class="share-rights">
+      <legend class="visually-hidden"><%= t(".permission") %></legend>
+      <% %w[read write].each do |permission| %>
+        <label class="check">
+          <%= radio_button_tag :permission, permission, permission == "read" %>
+          <span><strong><%= t("addressbooks.may.#{permission}") %></strong><span class="share-rights__means"><%= t(".means.#{permission}") %></span></span>
+        </label>
+      <% end %>
+    </fieldset>
+    <div><button type="submit" class="btn btn--primary"><%= icon "mail" %><%= t(".send") %></button></div>
+  <% end %>
+</section>
+
+<section class="panel" aria-labelledby="public-link">
+  <h3 class="book-part__title" id="public-link"><%= icon "link" %><%= t(".link") %></h3>
+  <p><%= t(".link_means") %></p>
+  <% if @public_link %>
+    <% url = public_share_url(@public_link.token) %>
+    <div class="public-link stack">
+      <input class="input" type="text" value="<%= url %>" readonly aria-label="<%= t(".link") %>" data-select-on-click>
+      <div class="cluster">
+        <button type="button" class="btn copy-btn" data-copy="<%= url %>"><%= t(".copy_link") %></button>
+        <%= link_to url, class: "btn", target: "_blank", rel: "noopener" do %><%= icon "external-link" %><%= t(".open_link") %><% end %>
+        <%= button_to t(".turn_off"), destroy_public_link_addressbook_path(@addressbook.uri), method: :delete, class: "btn btn--quiet btn--danger",
+              form: { class: "public-link__off", data: { turbo_confirm: t(".turn_off_confirm") } } %>
+      </div>
+      <details class="disclosure">
+        <summary><%= t(".link_for_apps") %><%= icon "chevron-down" %></summary>
+        <% dav_url = "#{Railsdav.site_url.to_s.chomp("/")}/dav/public/#{@public_link.token}/" %>
+        <div class="input-group">
+          <input class="input" type="text" value="<%= dav_url %>" readonly aria-label="<%= t(".link_for_apps") %>" data-select-on-click>
+          <%= render "shared/copy_button", text: dav_url, label: t(".copy_link_for_apps") %>
+        </div>
+      </details>
+    </div>
+  <% else %>
+    <%= button_to t(".create_link"), create_public_link_addressbook_path(@addressbook.uri), class: "btn", form_class: "public-link" %>
+  <% end %>
+</section>

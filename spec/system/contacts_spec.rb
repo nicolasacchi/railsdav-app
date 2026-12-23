@@ -14,7 +14,7 @@ RSpec.describe "Contacts", type: :system do
   describe "Contacts list" do
     it "shows empty state when no contacts" do
       visit all_contacts_path
-      expect(page).to have_content("Contacts (0)")
+      expect(page).to have_css("#contact-count", text: "no contacts")
       expect(page).to have_content("No contacts yet")
     end
 
@@ -25,7 +25,7 @@ RSpec.describe "Contacts", type: :system do
       )
 
       visit all_contacts_path
-      expect(page).to have_content("Contacts (1)")
+      expect(page).to have_css("#contact-count", text: "1 contact")
       expect(page).to have_content("Alice Smith")
       expect(page).to have_content("alice@smith.com")
     end
@@ -36,7 +36,7 @@ RSpec.describe "Contacts", type: :system do
       addressbook.contacts.create!(uri: "bad.vcf", vcard_data: bad_vcard)
 
       visit all_contacts_path
-      expect(page).to have_content("Contacts (1)")
+      expect(page).to have_css("#contact-count", text: "1 contact")
       expect(page).to have_content("Bad Contact")
     end
   end
@@ -44,15 +44,15 @@ RSpec.describe "Contacts", type: :system do
   describe "Create contact" do
     it "creates a contact via form" do
       visit all_contacts_path
-      click_link "+ New"
+      click_link "New"
 
-      fill_in "First Name", with: "John"
-      fill_in "Last Name", with: "Doe"
+      fill_in "First name", with: "John"
+      fill_in "Last name", with: "Doe"
       fill_in "Email", with: "john@example.com"
       fill_in "Phone", with: "+1-555-0100"
-      click_button "Create Contact"
+      click_button "Save"
 
-      expect(page).to have_content("Contact created")
+      expect(page).to have_content("Contact saved")
       expect(page).to have_content("John Doe")
       expect(page).to have_content("john@example.com")
       expect(page).to have_content("+1-555-0100")

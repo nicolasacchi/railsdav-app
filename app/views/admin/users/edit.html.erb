@@ -1,43 +1,26 @@
-<% content_for :title, t(".title", username: @user.username_was) %>
-<%= render "admin/nav" %>
+<div class="page page--wide">
+  <%= render "admin/nav" %>
 
-<div class="container">
-  <div class="page-header">
-    <h1><%= t(".title", username: @user.username_was) %></h1>
+  <div class="page-head">
+    <%= page_title t(".title", username: @user.username_was) %>
   </div>
 
-  <div class="card">
-    <%= form_with model: @user, url: admin_user_path(@user), method: :patch, local: true do |f| %>
-      <%= render "shared/form_errors", record: @user %>
+  <%= form_with model: @user, url: admin_user_path(@user), class: "panel stack admin-narrow" do |f| %>
+    <%= admin_field f, :username, :text_field, hint: t("admin.users.form.username_hint"), required: true, autocomplete: "off", autocapitalize: "none", spellcheck: false %>
+    <%= admin_field f, :email, :email_field, required: true, autocomplete: "off" %>
+    <%= render "admin/users/role", f: f %>
 
-      <div class="form-group">
-        <%= f.label :username %>
-        <%= f.text_field :username %>
+    <details class="disclosure"<%= " open" if @user.errors.include?(:password) || @user.errors.include?(:password_confirmation) %>>
+      <summary><%= t(".change_password") %><%= icon "chevron-down" %></summary>
+      <div class="stack">
+        <%= admin_field f, :password, :password_field, label: t(".new_password"), hint: t(".password_hint", username: @user.username_was), minlength: 8, autocomplete: "new-password" %>
+        <%= admin_field f, :password_confirmation, :password_field, autocomplete: "new-password" %>
       </div>
-      <div class="form-group">
-        <%= f.label :email %>
-        <%= f.email_field :email %>
-      </div>
-      <div class="form-group">
-        <%= f.label :admin %>
-        <%= f.check_box :admin, disabled: @user == current_user %>
-        <% if @user == current_user %>
-          <small class="text-muted" style="display: block;"><%= t(".own_admin_rights") %></small>
-        <% end %>
-      </div>
-      <div class="form-group">
-        <%= f.label :password, t(".new_password") %>
-        <%= f.password_field :password, minlength: 8, autocomplete: "new-password" %>
-      </div>
-      <div class="form-group">
-        <%= f.label :password_confirmation %>
-        <%= f.password_field :password_confirmation, autocomplete: "new-password" %>
-      </div>
+    </details>
 
-      <div class="actions">
-        <%= f.submit t(".submit"), class: "btn btn-primary" %>
-        <%= link_to t(".cancel"), admin_user_path(@user), class: "btn" %>
-      </div>
-    <% end %>
-  </div>
+    <div class="cluster">
+      <%= f.button t(".submit"), class: "btn btn--primary" %>
+      <%= link_to t("admin.cancel"), admin_user_path(@user), class: "btn btn--quiet" %>
+    </div>
+  <% end %>
 </div>

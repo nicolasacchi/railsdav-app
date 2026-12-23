@@ -1,0 +1,16 @@
+<% name = @contact.cached_display_name.presence || t(".unnamed") %>
+<div class="page">
+  <%= link_to addressbook_contact_path(@addressbook.uri, @contact.uri, **contact_route_params(@addressbook)), class: "btn btn--quiet contact-back" do %><%= icon "chevron-left" %><%= t(".back") %><% end %>
+  <div class="page-head"><%= page_title(t(".title", name: name)) %></div>
+
+  <div class="panel">
+    <%# The contact's page shows this part in a sheet. %>
+    <%= turbo_frame_tag "contact_qr" do %>
+      <div class="contact-qr">
+        <%= qr_code(@card.text, label: t(".label", name: name)) %>
+        <p><%= t(".instructions") %></p>
+        <p class="muted small"><%= @card.complete? ? t(".contents") : t(".shortened") %></p>
+      </div>
+    <% end %>
+  </div>
+</div>

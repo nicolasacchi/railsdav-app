@@ -1,0 +1,65 @@
+<div class="page">
+  <header class="page-head">
+    <%= page_title(t(".title")) %>
+  </header>
+
+  <div class="stack">
+    <% @running.each do |operation| %>
+      <section class="stack running" aria-labelledby="running-<%= operation.id %>">
+        <h2 id="running-<%= operation.id %>"><%= operation_label(operation) %></h2>
+        <%= render "operations/operation", operation: operation %>
+      </section>
+    <% end %>
+
+    <% if @jobs.empty? %>
+      <%= render "shared/empty", icon: "check", text: t(".all_done") %>
+    <% else %>
+      <% (first, first_size), *others = @jobs %>
+      <section class="panel first-job" aria-labelledby="first-job">
+        <h2 id="first-job" class="first-job__title"><%= t("tidy.jobs.#{first}.title") %></h2>
+        <p><%= job_text(first, first_size) %></p>
+        <%= link_to t("tidy.jobs.#{first}.start"), job_path(first), class: "btn btn--primary" %>
+      </section>
+      <% if others.any? %>
+        <div class="panel">
+          <ul class="rows">
+            <% others.each do |job, size| %>
+              <%= render "tidy/task", href: job_path(job), icon_name: TidyHelper::JOB_ICONS.fetch(job), title: t("tidy.jobs.#{job}.title"), text: job_text(job, size) %>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+    <% end %>
+
+    <% if @operations.any? %>
+      <section class="stack later" aria-labelledby="tidy-operations">
+        <h2 id="tidy-operations"><%= t(".operations") %></h2>
+        <div class="panel">
+          <ul class="rows">
+            <% @operations.each do |operation| %>
+              <li class="row">
+                <div class="row__main">
+                  <p class="row__title"><%= link_to operation_label(operation), operation_path(operation) %></p>
+                  <p class="row__sub"><%= call_moment(operation.created_at) %></p>
+                </div>
+                <% if operation.undoable? %>
+                  <div class="row__end">
+                    <%= button_to undo_operation_path(operation), class: "btn btn--sm", params: { return_to: tidy_path },
+                          form: { data: { turbo_confirm: t("operations.show.undo_confirm") } } do %><%= t(".undo") %><span class="visually-hidden">: <%= operation_label(operation) %></span><% end %>
+                  </div>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      </section>
+    <% end %>
+
+    <div class="panel later">
+      <ul class="rows">
+        <%= render "tidy/task", href: trash_path, icon_name: "history", title: t(".trash"),
+              text: t(".trash_text", count: @deleted_count, number: number_with_delimiter(@deleted_count)) %>
+      </ul>
+    </div>
+  </div>
+</div>

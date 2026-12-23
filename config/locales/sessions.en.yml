@@ -1,18 +1,21 @@
 en:
+  password_field:
+    show: "Show"
+    show_label: "Show the password"
+    hide: "Hide"
+    hide_label: "Hide the password"
   sessions:
     new:
       title: "Log in"
-      subtitle: "Welcome back."
       email: "Email"
-      email_placeholder: "you@example.com"
       password: "Password"
-      password_placeholder: "Your password"
+      stay: "Stay logged in on this device"
       forgot_password: "Forgot password?"
       submit: "Log in"
       no_account: "Don't have an account?"
-      sign_up: "Sign up"
+      sign_up: "Create one"
     create:
-      logged_in: "Logged in successfully."
-      invalid_credentials: "Invalid email or password."
+      logged_in: "Hello, %{user}."
+      invalid_credentials: "Invalid email or password. Check them and try again."
     destroy:
-      logged_out: "Logged out."
+      logged_out: "You are logged out."

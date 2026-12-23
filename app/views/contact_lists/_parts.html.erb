@@ -1,0 +1,11 @@
+<%# locals: (listing:, page:, rows:) %>
+<%# What the script puts into the elements with these ids, see show. %>
+<template data-part="contact-count"><%= render "contact_lists/count", listing: listing %></template>
+<template data-part="contact-top"><%= render "contact_lists/top", listing: listing %></template>
+<template data-part="contact-results"><%= render "contact_lists/results", listing: listing, page: page, rows: rows %></template>
+<template data-part="contact-letters"><%= render "contact_lists/letters", listing: listing %></template>
+<template data-part="contact-active-filters"><%= render "contact_lists/active_filters", listing: listing %></template>
+<template data-part="contact-filters-side"><%= render "contact_lists/filters", listing: listing %></template>
+<template data-part="contact-filters-sheet"><%= render "contact_lists/filter_sheet", listing: listing %></template>
+<template data-part="contact-search-filters"><%= contact_filter_fields(listing, except: [:q]) %></template>
+<template data-part="selection-filters"><%= render "contact_lists/selection_filters", listing: listing %></template>

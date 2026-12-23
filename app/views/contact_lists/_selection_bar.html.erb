@@ -1,0 +1,104 @@
+<%# locals: (listing:) %>
+<%# The boxes of the rows belong to this form. The script sends them as one value,
+    or the filters instead ("all that match"). The token must fit both addresses
+    the buttons send it to. %>
+<%
+  books = listing.writable_books.reject(&:encryption_enabled?)
+  books = [] unless listing.books.many?
+  writable = listing.writable_books.any?
+  group_names = listing.groups.map(&:name).uniq
+%>
+<%= form_with url: bulk_change_path, id: "selection-form", authenticity_token: form_authenticity_token,
+      class: "bottom-bar selection-bar", html: { hidden: true, "aria-label": t(".label") }, data: { selection_target: "bar" } do %>
+  <%# The first button is what Enter in the name of a new group presses. %>
+  <button type="submit" hidden formaction="<%= bulk_change_path(change: "add_group") %>"></button>
+  <span id="selection-filters" hidden><%= render "contact_lists/selection_filters", listing: listing %></span>
+  <div class="selection-bar__state">
+    <button type="button" class="btn btn--icon btn--quiet" data-action="selection#clear" aria-label="<%= t(".clear") %>"><%= icon "x" %></button>
+    <strong role="status" data-selection-target="count" data-one="<%= t(".chosen.one") %>" data-other="<%= t(".chosen.other") %>"></strong>
+    <button type="button" class="btn btn--quiet btn--sm" data-selection-target="all" data-action="selection#selectAll" data-text="<%= t(".select_all") %>" hidden></button>
+  </div>
+
+  <%# What is done most; everything else is in the menu at the end. %>
+  <div class="selection-bar__actions">
+    <% if writable %>
+      <button type="button" class="btn btn--quiet btn--sm" popovertarget="selection-add-group"><%= icon "tag" %><span><%= t(".group") %></span></button>
+    <% end %>
+    <% if books.any? %>
+      <button type="button" class="btn btn--quiet btn--sm" popovertarget="selection-move"><%= icon "folder-input" %><span><%= t(".move") %></span></button>
+    <% elsif listing.own_books? %>
+      <button type="button" class="btn btn--quiet btn--sm" popovertarget="selection-calls"><%= icon "phone-incoming" %><span><%= t(".calls") %></span></button>
+    <% end %>
+    <% if writable %>
+      <button type="submit" class="btn btn--quiet btn--sm" formaction="<%= merge_duplicates_path %>" title="<%= t(".merge_hint") %>" data-selection-target="merge" data-text="<%= t(".merge_confirm") %>"><%= icon "users" %><span><%= t(".merge") %></span></button>
+      <button type="submit" class="btn btn--quiet btn--danger btn--sm" name="change" value="delete" data-selection-target="delete"
+              data-one="<%= t(".delete_confirm.one") %>" data-other="<%= t(".delete_confirm.other") %>" data-turbo-confirm="<%= t(".delete_confirm.unknown") %>"><%= icon "trash" %><span><%= t(".delete") %></span></button>
+    <% end %>
+    <button type="button" class="btn btn--quiet btn--sm" popovertarget="selection-more"><%= icon "more-horizontal" %><span><%= t(".more") %></span></button>
+  </div>
+
+  <div class="menu menu--up" popover id="selection-more">
+    <% if listing.own_books? %>
+      <% if books.any? %>
+        <button type="button" class="menu__item" popovertarget="selection-calls"><%= icon "phone-incoming" %><%= t(".calls_title") %>…</button>
+      <% end %>
+      <button type="submit" class="menu__item" name="change" value="star"><%= icon "star" %><%= t(".star") %></button>
+      <button type="submit" class="menu__item" name="change" value="unstar"><%= icon "x" %><%= t(".unstar") %></button>
+      <hr class="menu__sep">
+    <% end %>
+    <% if writable && group_names.any? %>
+      <button type="button" class="menu__item" popovertarget="selection-remove-group"><%= icon "tag" %><%= t(".remove_group") %>…</button>
+    <% end %>
+    <% if books.any? %>
+      <button type="button" class="menu__item" popovertarget="selection-copy"><%= icon "copy" %><%= t(".copy") %>…</button>
+    <% end %>
+    <button type="button" class="menu__item" popovertarget="selection-export"><%= icon "download" %><%= t(".export") %>…</button>
+  </div>
+
+  <% { "move" => "selection-move", "copy" => "selection-copy" }.each do |change, id| %>
+    <div class="menu menu--up" popover id="<%= id %>">
+      <p class="menu__title"><%= t(".#{change}_title") %></p>
+      <% books.each do |book| %>
+        <button type="submit" class="menu__item" formaction="<%= bulk_change_path(change: change, to: book.id) %>"><%= book_label(book) %></button>
+      <% end %>
+    </div>
+  <% end if books.any? %>
+
+  <% if writable %>
+    <div class="menu menu--up" popover id="selection-add-group">
+      <p class="menu__title"><%= t(".add_group_title") %></p>
+      <% group_names.each do |name| %>
+        <button type="submit" class="menu__item" formaction="<%= bulk_change_path(change: "add_group", group: name) %>"><%= name %></button>
+      <% end %>
+      <div class="field selection-bar__new-group">
+        <label class="field__label" for="selection-new-group"><%= t(".new_group") %></label>
+        <div class="input-group">
+          <input type="text" class="input" id="selection-new-group" name="new_group" maxlength="100" autocomplete="off">
+          <button type="submit" class="btn" formaction="<%= bulk_change_path(change: "add_group") %>"><%= t(".create_group") %></button>
+        </div>
+      </div>
+    </div>
+    <div class="menu menu--up" popover id="selection-remove-group">
+      <p class="menu__title"><%= t(".remove_group_title") %></p>
+      <% group_names.each do |name| %>
+        <button type="submit" class="menu__item" formaction="<%= bulk_change_path(change: "remove_group", group: name) %>"><%= name %></button>
+      <% end %>
+    </div>
+  <% end %>
+  <% if listing.own_books? %>
+    <div class="menu menu--up" popover id="selection-calls">
+      <p class="menu__title"><%= t(".calls_title") %></p>
+      <% CallingHelper::CHOICES.each do |choice| %>
+        <button type="submit" class="menu__item" formaction="<%= bulk_change_path(change: "call_choice", policy: choice) %>">
+          <%= UiHelper::POLICY_ICONS.key?(choice) ? icon(UiHelper::POLICY_ICONS[choice], class: "policy-icon--#{choice}") : icon("undo") %><%= t("calling.policies.#{choice}") %>
+        </button>
+      <% end %>
+    </div>
+  <% end %>
+  <div class="menu menu--up" popover id="selection-export">
+    <p class="menu__title"><%= t(".export_title") %></p>
+    <% BulkChangesController::EXPORT_FORMATS.each do |format| %>
+      <button type="submit" class="menu__item" formaction="<%= bulk_change_path(change: "export", export_format: format) %>"><%= t(".export_formats.#{format}") %></button>
+    <% end %>
+  </div>
+<% end %>

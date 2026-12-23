@@ -2,6 +2,10 @@ require "e2ee/detection"
 
 class Contact < ApplicationRecord
   include ContactSearchNormalization
+  include ContactSorting
+  include ContactPicture
+  include ContactEmailIndex
+  include ContactVersioning
 
   belongs_to :addressbook
   # delete_all: neither model has callbacks, and deleting a large address book
@@ -44,7 +48,6 @@ class Contact < ApplicationRecord
       *names.map { |name| name.first(DISPLAY_NAME_LENGTH) }
     )
   end
-  scope :display_order, -> { order(Arel.sql("CASE WHEN cached_display_name = '' THEN 1 ELSE 0 END, LOWER(cached_display_name)")) }
   scope :encrypted, -> { where(encrypted: true) }
   scope :unencrypted, -> { where(encrypted: false) }
   scope :non_bootstrap, -> { where.not(uid: E2ee::Detection::BOOTSTRAP_UID) }
@@ -57,6 +60,7 @@ class Contact < ApplicationRecord
   after_save :leave_groups_of_card, if: -> { saved_change_to_kind? && kind_before_last_save == "group" }
   after_save :sync_groups_from_vcard, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
   after_save :sync_phone_numbers, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
+  after_save :sync_emails, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
   after_save :clear_plaintext_index, if: -> { saved_change_to_encrypted? && encrypted? }
   # Ahead of the dependent: options above, which would cut the link to the
   # group first. A book that is being deleted removes its groups itself.
@@ -206,6 +210,7 @@ class Contact < ApplicationRecord
 
     owned_groups.reload.each { |group| group.settle!(leaving: self) }
     contact_phone_numbers.delete_all
+    contact_emails.delete_all
     contact_group_memberships.delete_all
   end
 
@@ -297,6 +302,7 @@ class Contact < ApplicationRecord
   # row holds the caller's name; it and the call rows hold call summaries.
   def clear_plaintext_index
     contact_phone_numbers.delete_all
+    contact_emails.delete_all
     contact_calls.delete_all
     contact_group_memberships.delete_all
     auto_contact&.destroy!
@@ -316,6 +322,8 @@ class Contact < ApplicationRecord
       name = kind == "group" ? card_group_name : parsed_vcard&.full_name.to_s.gsub(/[\x00-\x1F\x7F]/, "").strip
       self.cached_display_name = name.first(DISPLAY_NAME_LENGTH)
     end
+    cache_sort_name
+    cache_has_photo
   end
 
   def sync_groups_from_vcard

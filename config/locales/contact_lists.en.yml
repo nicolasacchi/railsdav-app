@@ -1,0 +1,144 @@
+en:
+  contact_lists:
+    new_contact: "New"
+    new_in_book: "In which address book?"
+    shared_book: "%{book} (%{user})"
+    encrypted_not_searched: "Encrypted contacts cannot be searched from here."
+    clear_filters: "Remove the filters"
+    search_everywhere: "Search all contacts"
+    create_named: "Create “%{name}”"
+    show_all: "Show all contacts"
+    show_results:
+      zero: "No contacts"
+      one: "Show 1 contact"
+      other: "Show %{number} contacts"
+    to_decide:
+      one: "1 call to decide on"
+      other: "%{count} calls to decide on"
+    remove_filter: "Remove the filter: %{filter}"
+    count:
+      zero: "no contacts"
+      one: "1 contact"
+      other: "%{number} contacts"
+    show:
+      title: "Contacts"
+      select: "Select"
+      search_label: "Search contacts"
+      search_placeholder: "Name, number, email"
+      filter: "Filters"
+    pages:
+      label: "Pages"
+      previous: "Previous"
+      next: "Next"
+      current: "Page %{page} of %{pages}"
+    row:
+      select: "Select %{name}"
+      call: "Call %{name}"
+      starred: "Favourite"
+      nameless: "No name"
+      encrypted: "Encrypted contact"
+    letters:
+      label: "Jump to letter"
+      one:
+        one: "%{letter}, one contact"
+        other: "%{letter}, %{count} contacts"
+      other:
+        one: "Other signs and no name, one contact"
+        other: "Other signs and no name, %{count} contacts"
+      none: "%{letter}, no contacts"
+    calls:
+      filter:
+        allow: "Let through"
+        screen: "Screened"
+        voicemail: "Voicemail"
+        block: "Blocked"
+      mark:
+        allow: "Calls: let through"
+        screen: "Calls: screened"
+        voicemail: "Calls: voicemail"
+        block: "Calls: blocked"
+    with:
+      star: "Favourites"
+      phone: "With number"
+      photo: "With photo"
+    sort:
+      name: "By name"
+      recent: "Recently changed"
+    filters:
+      books: "Address books"
+      all_books: "All address books"
+      every_book: "All"
+      groups: "Groups"
+      more_groups:
+        one: "One more group"
+        other: "%{count} more groups"
+      unknown_group: "A group that is gone"
+      calls: "When they call"
+      with: "Show only"
+      sort: "Order"
+    empty:
+      no_match: "No contact for “%{query}”."
+      no_match_filtered: "No contact for “%{query}” with the chosen filters."
+      group: "The group “%{group}” is empty. To fill it, select some contacts and press “Group”."
+      no_star: "No favourites yet. Open a contact and tap the star: you will find it at the top of the list."
+      none_for_calls: "No contacts with this choice for calls."
+      none_for_filters: "No contacts with these filters."
+    start:
+      heading: "No contacts yet"
+      phone:
+        title: "Connect your phone"
+        text: "Whoever you save in this address book on the phone arrives here too."
+      import:
+        title: "Import a file"
+        text: "From another service: vCard, CSV or JSON."
+      add:
+        title: "Add a contact"
+        text: "A name or a number is enough."
+    keys:
+      title: "Keyboard shortcuts"
+      enter: "Enter"
+      search: "Search"
+      move: "Next or previous contact"
+      open: "Open"
+      edit: "Edit"
+      new: "New contact"
+      select: "Select"
+      clear: "Back to the list, or clear the selection"
+      help: "Show these keys"
+      letters: "Keyboard shortcuts on"
+    selection_bar:
+      label: "Selected contacts"
+      clear: "Clear the selection"
+      chosen:
+        one: "1 selected"
+        other: "{n} selected"
+      select_all: "All {n}"
+      group: "Group"
+      move: "Move"
+      move_title: "Move to which address book?"
+      copy: "Copy to another address book"
+      copy_title: "Copy to which address book?"
+      add_group_title: "Add to which group?"
+      new_group: "A new group"
+      create_group: "Add"
+      remove_group: "Remove from a group"
+      remove_group_title: "Remove from which group?"
+      calls: "Calls"
+      calls_title: "When they call"
+      star: "Add to favourites"
+      unstar: "Remove from favourites"
+      export: "Export"
+      export_title: "In which format?"
+      export_formats:
+        vcf: "For a phone or another address book (vCard)"
+        csv: "For a spreadsheet (CSV)"
+        json: "For a program (JSON)"
+      merge: "Merge"
+      merge_hint: "2 to 10 cards of the same person"
+      merge_confirm: "Merge {n} cards into one? Only do it if they are the same person."
+      more: "More"
+      delete: "Delete"
+      delete_confirm:
+        one: "Delete 1 contact? It goes to the trash."
+        other: "Delete {n} contacts? They go to the trash."
+        unknown: "Delete the selected contacts? They go to the trash."

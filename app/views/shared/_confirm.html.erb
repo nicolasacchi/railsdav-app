@@ -1,0 +1,11 @@
+<%# Asks before a form with data-turbo-confirm is sent (app/javascript/lib/confirm.js).
+    The second button gets the words of the button that was pressed. %>
+<dialog class="sheet confirm" id="confirm" aria-labelledby="confirm-message">
+  <form method="dialog">
+    <p class="sheet__body" id="confirm-message"></p>
+    <div class="sheet__foot">
+      <button class="btn" value="cancel"><%= t("ui.cancel") %></button>
+      <button class="btn" value="confirm"><%= t("ui.confirm") %></button>
+    </div>
+  </form>
+</dialog>

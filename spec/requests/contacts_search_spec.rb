@@ -20,33 +20,35 @@ RSpec.describe "Contact search", type: :request do
   end
 
   def rendered_names
-    response.parsed_body.css(".contact-name a").map { |link| link.text.strip }
+    response.parsed_body.css(".contact-row__name").map { |link| link.text.strip }
   end
 
   def expect_contact_count(count)
-    expect(response.parsed_body.at_css(".contact-count").text).to match(/\A\(#{count}(?:\)|\s)/)
+    expect(response.parsed_body.at_css("#contact-count").text.strip).to eq(count == 1 ? "1 contact" : "#{count} contacts")
   end
 
   it "searches across pagination boundary" do
-    60.times do |index|
+    stub_const("Contacts::Listing::PAGE_SIZE", 5)
+    8.times do |index|
       name = format("Search Target %02d", index + 1)
-      name += " José" if index == 50
+      name += " José" if index == 6
       create_search_contact(name)
     end
 
     get all_contacts_path, params: { q: "jose" }
 
     expect(response).to have_http_status(:ok)
-    expect(rendered_names).to eq(["Search Target 51 José"])
+    expect(rendered_names).to eq(["Search Target 07 José"])
     expect_contact_count(1)
   end
 
   context "with email and phone matches beyond the first page" do
     before do
-      60.times do |index|
+      stub_const("Contacts::Listing::PAGE_SIZE", 5)
+      8.times do |index|
         properties = case index
-        when 50 then ["EMAIL:pagination-target@example.net"]
-        when 51 then ["TEL:+39 333 123 4567"]
+        when 6 then ["EMAIL:pagination-target@example.net"]
+        when 7 then ["TEL:+39 333 123 4567"]
         else []
         end
         create_search_contact(format("Search Target %02d", index + 1), properties: properties)
@@ -57,7 +59,7 @@ RSpec.describe "Contact search", type: :request do
       get all_contacts_path, params: { q: "pagination-target@example.net" }
 
       expect(response).to have_http_status(:ok)
-      expect(rendered_names).to eq(["Search Target 51"])
+      expect(rendered_names).to eq(["Search Target 07"])
       expect_contact_count(1)
     end
 
@@ -65,7 +67,7 @@ RSpec.describe "Contact search", type: :request do
       get all_contacts_path, params: { q: "333 123 4567" }
 
       expect(response).to have_http_status(:ok)
-      expect(rendered_names).to eq(["Search Target 52"])
+      expect(rendered_names).to eq(["Search Target 08"])
       expect_contact_count(1)
     end
   end
@@ -167,20 +169,25 @@ RSpec.describe "Contact search", type: :request do
     end
   end
 
-  it "points every letter of the alphabet bar at a section that exists" do
-    create_search_contact("Alpha Person")
-    create_search_contact("123 Taxi")
+  it "leads every letter to the page and the row where it starts, an empty one to the next" do
+    stub_const("Contacts::Listing::PAGE_SIZE", 2)
+    ["Alpha Person", "Anna Person", "Carla Person", "123 Taxi"].each { |name| create_search_contact(name) }
 
     get all_contacts_path
+    hrefs = response.parsed_body.css(".letter-index a").to_h { |link| [link.text, link["href"]] }
+    expect(hrefs.size).to eq(27)
+    expect(response.parsed_body.css(".letter-index .is-empty").size).to eq(24)
 
-    page = response.parsed_body
-    targets = page.css(".alphabet-bar a").map { |link| link["href"].delete_prefix("#") }
-    names = targets.map { |id| page.at_css(%([id="#{id}"] .contact-name a)).text.strip }
-    expect(names).to eq(["Alpha Person", "123 Taxi"])
+    { "A" => "Alpha Person", "B" => "Carla Person", "D" => "123 Taxi", "#" => "123 Taxi" }.each do |letter, name|
+      path, anchor = hrefs[letter].split("#", 2)
+      get path
+      expect(response.parsed_body.at_css(%([id="#{anchor}"] .contact-row__name)).text).to eq(name)
+    end
   end
 
   it "preserves the query when following pagination to later matching results" do
-    60.times do |index|
+    stub_const("Contacts::Listing::PAGE_SIZE", 3)
+    5.times do |index|
       create_search_contact(format("José Search Target %02d", index + 1))
     end
     create_search_contact("Unmatched Person")
@@ -188,16 +195,16 @@ RSpec.describe "Contact search", type: :request do
     get all_contacts_path, params: { q: "jose" }
 
     expect(response).to have_http_status(:ok)
-    expect(rendered_names).to eq((1..50).map { |n| format("José Search Target %02d", n) })
-    expect_contact_count(60)
-    next_link = response.parsed_body.css(".pagination a").find { |link| link.text.include?("Next") }
+    expect(rendered_names).to eq((1..3).map { |n| format("José Search Target %02d", n) })
+    expect_contact_count(5)
+    next_link = response.parsed_body.css(".contacts__pages a").find { |link| link.text.include?("Next") }
     expect(next_link).to be_present
 
     get next_link["href"]
 
     expect(response).to have_http_status(:ok)
-    expect(rendered_names).to eq((51..60).map { |n| format("José Search Target %02d", n) })
-    expect_contact_count(60)
-    expect(response.parsed_body.at_css(".pagination-info").text).to eq("Page 2 of 2")
+    expect(rendered_names).to eq((4..5).map { |n| format("José Search Target %02d", n) })
+    expect_contact_count(5)
+    expect(response.parsed_body.at_css(".contacts__pages").text).to include("Page 2 of 2")
   end
 end

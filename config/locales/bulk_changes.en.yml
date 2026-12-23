@@ -1,0 +1,101 @@
+en:
+  bulk_changes:
+    create:
+      export_filename: "contacts"
+      problems:
+        nothing_chosen: "Choose at least one contact first."
+        list_changed: "The list changed while you were choosing, so nothing was done. Check the filters and choose again."
+        no_book: "You cannot write to that address book. Choose another one."
+        no_group: "Choose a group or type the name of a new one."
+        no_choice: "Choose one of the options for calls."
+        unknown_change: "Choose what to do with the contacts."
+    done:
+      move:
+        one: "1 contact moved to “%{book}”."
+        other: "%{count} contacts moved to “%{book}”."
+      copy:
+        one: "1 contact copied to “%{book}”."
+        other: "%{count} contacts copied to “%{book}”."
+      add_group:
+        one: "1 contact added to the group “%{group}”."
+        other: "%{count} contacts added to the group “%{group}”."
+      remove_group:
+        one: "1 contact removed from the group “%{group}”."
+        other: "%{count} contacts removed from the group “%{group}”."
+      call_choice:
+        one: "Choice for calls saved for 1 contact: %{choice}."
+        other: "Choice for calls saved for %{count} contacts: %{choice}."
+      star:
+        one: "1 contact added to favourites."
+        other: "%{count} contacts added to favourites."
+      unstar:
+        one: "1 contact removed from favourites."
+        other: "%{count} contacts removed from favourites."
+      delete:
+        one: "1 contact deleted."
+        other: "%{count} contacts deleted."
+    skipped:
+      gone:
+        one: "1 is no longer there."
+        other: "%{count} are no longer there."
+      read_only:
+        one: "1 left alone: it is in an address book you can only read."
+        other: "%{count} left alone: they are in an address book you can only read."
+      not_yours:
+        one: "1 left alone: it is in somebody else's address book, and they decide."
+        other: "%{count} left alone: they are in somebody else's address book, and they decide."
+      encrypted:
+        one: "1 left alone: it is encrypted and the server cannot read it."
+        other: "%{count} left alone: they are encrypted and the server cannot read them."
+      in_group:
+        one: "1 was in the group already."
+        other: "%{count} were in the group already."
+      not_in_group:
+        one: "1 was not in the group."
+        other: "%{count} were not in the group."
+      hidden_group:
+        one: "1 left alone: you cannot use this group in its address book."
+        other: "%{count} left alone: you cannot use this group in their address book."
+      same_choice:
+        one: "1 had this choice already."
+        other: "%{count} had this choice already."
+      starred:
+        one: "1 was a favourite already."
+        other: "%{count} were favourites already."
+      not_starred:
+        one: "1 was no favourite."
+        other: "%{count} were no favourites."
+      same_book:
+        one: "1 was in that address book already."
+        other: "%{count} were in that address book already."
+      uid_taken:
+        one: "1 left alone: that address book has the same card already. Merge them under Tidy up."
+        other: "%{count} left alone: that address book has the same cards already. Merge them under Tidy up."
+      target_read_only:
+        one: "1 left alone: you cannot write to that address book."
+        other: "%{count} left alone: you cannot write to that address book."
+      target_encrypted:
+        one: "1 left alone: that address book is encrypted."
+        other: "%{count} left alone: that address book is encrypted."
+      not_a_contact:
+        one: "1 left alone: it is not a contact."
+        other: "%{count} left alone: they are not contacts."
+      invalid:
+        one: "1 left alone: its card has a mistake. Open it and correct it."
+        other: "%{count} left alone: their cards have a mistake. Open and correct them."
+      failed:
+        one: "1 left alone: something went wrong. Open its card, check it and try again."
+        other: "%{count} left alone: something went wrong. Open their cards, check them and try again."
+    refused:
+      same_book: "The contact is in this address book already."
+      read_only: "You can only read this address book: copy the contact instead of moving it."
+      target_read_only: "You cannot write to that address book. Choose another one."
+      target_encrypted: "That address book is encrypted: add the contact from the app that has the key."
+      encrypted: "The contact is encrypted: move it from the app that has the key."
+      not_a_contact: "This card is not a contact and stays where it is."
+      uid_taken: "That address book has the same card already. Merge them under Tidy up."
+      invalid: "The card has a mistake. Correct it and try again."
+  contact_locations:
+    update:
+      copied: "Contact copied to “%{book}”."
+      moved: "Contact moved to “%{book}”."

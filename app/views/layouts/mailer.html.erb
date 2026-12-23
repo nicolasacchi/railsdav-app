@@ -1,57 +1,43 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml" lang="<%= I18n.locale %>">
+<!DOCTYPE html>
+<html lang="<%= I18n.locale %>">
 <head>
-  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
   <title><%= Railsdav.site_name %></title>
+  <%# The colours of the site (20_base.css). The light ones stand on the elements
+      as well, for the many mail programs that drop this block. %>
+  <style>
+    :root { color-scheme: light dark; supported-color-schemes: light dark; }
+    @media (prefers-color-scheme: dark) {
+      .mail-bg { background-color: #11141B !important; }
+      .mail-sheet { background-color: #1A1E28 !important; border-color: #353C4C !important; }
+      .mail-text, .mail-text a { color: #E8EBF2 !important; }
+      .mail-muted, .mail-muted a { color: #98A1B5 !important; }
+      .mail-button, .mail-button a { background-color: #AAB5FF !important; color: #141A47 !important; }
+    }
+  </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: #f8f9fa; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color: #f8f9fa;">
+<body class="mail-bg" style="margin: 0; padding: 0; background-color: #EBEEF1; font-family: 'Atkinson Hyperlegible Next', Verdana, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <table role="presentation" class="mail-bg" width="100%" cellpadding="0" cellspacing="0" style="background-color: #EBEEF1;">
     <tr>
-      <td align="center" style="padding: 40px 16px;">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width: 600px; width: 100%;">
-
-          <%# Header %>
+      <td align="center" style="padding: 32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 520px;">
           <tr>
-            <td align="center" style="padding-bottom: 32px;">
-              <table role="presentation" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td style="font-size: 22px; font-weight: 800; color: #212529; letter-spacing: -0.02em;">
-                    <span style="display: inline-block; width: 28px; height: 28px; background-color: #0d6efd; border-radius: 6px; color: #ffffff; font-size: 14px; font-weight: 700; text-align: center; line-height: 28px; vertical-align: middle; margin-right: 6px;">C</span><%= Railsdav.site_name %>
-                  </td>
-                </tr>
-              </table>
+            <td class="mail-text" style="padding: 0 4px 16px; color: #171B26; font-size: 18px; line-height: 24px; font-weight: bold;"><%= Railsdav.site_name %></td>
+          </tr>
+          <tr>
+            <td class="mail-sheet mail-text" style="padding: 28px 24px; background-color: #FFFFFF; border: 1px solid #D3D9E0; border-radius: 12px; color: #171B26; font-size: 16px; line-height: 24px;">
+              <%= yield %>
             </td>
           </tr>
-
-          <%# Body card %>
           <tr>
-            <td style="background-color: #ffffff; border: 1px solid #dee2e6; border-radius: 16px; padding: 40px 36px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td style="color: #212529; font-size: 16px; line-height: 1.6;">
-                    <%= yield %>
-                  </td>
-                </tr>
-              </table>
+            <td class="mail-muted" style="padding: 16px 4px 0; color: #5B6376; font-size: 14px; line-height: 20px;">
+              <%= t(".tagline") %><br>
+              <a href="<%= Railsdav.site_url %>" style="color: #5B6376;"><%= Railsdav.site_url.sub(%r{\Ahttps?://}, "") %></a>
             </td>
           </tr>
-
-          <%# Footer %>
-          <tr>
-            <td align="center" style="padding-top: 32px;">
-              <table role="presentation" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td align="center" style="color: #5c636a; font-size: 13px; line-height: 1.6;">
-                    <p style="margin: 0 0 4px;"><%= Railsdav.site_name %> &mdash; <%= t(".tagline") %></p>
-                    <% if Railsdav.site_url.present? %>
-                      <p style="margin: 0;"><a href="<%= Railsdav.site_url %>" style="color: #5c636a; text-decoration: underline;"><%= Railsdav.site_url.to_s.sub(/\Ahttps?:\/\//, '') %></a></p>
-                    <% end %>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
         </table>
       </td>
     </tr>

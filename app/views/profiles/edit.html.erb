@@ -1,97 +1,151 @@
-<% content_for :title, t(".title") %>
-<div class="auth-form">
-  <% if @user.email.blank? %>
-    <h1><%= t(".title") %></h1>
-    <p class="auth-subtitle"><%= t(".email_required") %></p>
-  <% else %>
-    <h1 style="margin-bottom: 1.5rem;"><%= t(".title") %></h1>
-  <% end %>
+<%# Every part has its own form and button, and sends its own fields only. %>
+<% error_in = ->(section, attribute) { field_error_text(@user, attribute) if @section == section } %>
+<div class="page people profile">
+  <div class="page-head"><%= page_title t(".title") %></div>
 
-  <%= form_with model: @user, url: profile_path, method: :patch, class: "form" do |f| %>
-    <%= render "shared/form_errors", record: @user %>
+  <div class="stack">
+    <section class="panel stack" id="account">
+      <% if @user.email_was.blank? %>
+        <div class="notice notice--warn"><%= icon "mail" %><p class="notice__text"><%= t(".email_required") %></p></div>
+      <% end %>
+      <h2><%= t(".account_heading") %></h2>
+      <div class="profile__name">
+        <span class="avatar" aria-hidden="true"><%= initials(@user.username) || icon("user") %></span>
+        <div>
+          <p><span class="visually-hidden"><%= t(".username") %>: </span><strong><%= @user.username %></strong></p>
+          <p class="muted small"><%= t(".username_hint") %></p>
+        </div>
+      </div>
 
-    <div class="form-group">
-      <%= f.label :email, t(".email") %>
-      <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: t(".email_placeholder") %>
-    </div>
+      <%= form_with model: @user, url: profile_path, method: :patch, class: "stack" do |f| %>
+        <%= hidden_field_tag :section, "account", id: nil %>
+        <div class="stack" data-controller="email-change" data-email-change-saved-value="<%= @user.email_was %>">
+          <div class="field">
+            <%= f.label :email, t(".email"), class: "field__label" %>
+            <%= f.email_field :email, class: "input", autocomplete: "email", required: true, autofocus: @user.email_was.blank?,
+                  aria: { invalid: (true if error_in.("account", :email)), describedby: ("user_email-error" if error_in.("account", :email)) },
+                  data: { email_change_target: "email", action: "email-change#update" } %>
+            <%= field_error(@user, :email, id: "user_email-error") if @section == "account" %>
+          </div>
+          <% if @user.email_was.present? %>
+            <div data-email-change-target="password">
+              <%= render "shared/password_field", name: "current_password", label: t(".current_password"), autocomplete: "current-password",
+                    required: false, hint: t(".current_password_hint"), error: error_in.("account", :password_challenge) %>
+            </div>
+          <% end %>
+        </div>
+        <div class="field">
+          <%= f.label :locale, t(".language"), class: "field__label" %>
+          <%= f.select :locale, language_options, { include_blank: t(".language_automatic") }, class: "select" %>
+          <%= field_error(@user, :locale, id: "user_locale-error") %>
+        </div>
+        <button class="btn btn--primary profile__save"><%= t(".submit") %></button>
+      <% end %>
+    </section>
 
     <% if @user.email_was.present? %>
-      <div class="form-group">
-        <%= label_tag :current_password, t(".current_password") %>
-        <%= password_field_tag :current_password, nil, autocomplete: "current-password" %>
-        <small class="text-muted" style="display: block;"><%= t(".current_password_hint") %></small>
-      </div>
-    <% end %>
+      <section class="panel" id="password">
+        <h2><%= t(".password_heading") %></h2>
+        <details class="disclosure"<%= " open" if @section == "password" %>>
+          <summary><%= t(".change_password") %><%= icon "chevron-down" %></summary>
+          <%= form_with url: profile_path, method: :patch, class: "stack" do %>
+            <%= hidden_field_tag :section, "password", id: nil %>
+            <input type="email" value="<%= @user.email_was %>" autocomplete="username" readonly hidden>
+            <%= render "shared/password_field", name: "current_password", id: "old_password", label: t(".current_password"),
+                  autocomplete: "current-password", error: error_in.("password", :password_challenge) %>
+            <%= render "shared/password_field", name: "user[password]", id: "user_password", label: t(".new_password"),
+                  autocomplete: "new-password", minlength: 8, hint: t(".new_password_hint"), error: error_in.("password", :password) %>
+            <button class="btn profile__save"><%= t(".change_password") %></button>
+          <% end %>
+          <p class="small profile__forgotten"><%= t(".forgotten") %> <%= link_to t(".forgotten_link"), forgot_password_path %></p>
+        </details>
+      </section>
 
-    <div class="form-group">
-      <%= f.label :locale, t(".language") %>
-      <%= f.select :locale, language_options, { include_blank: t(".language_automatic") }, aria: { describedby: "language-hint" } %>
-      <small class="text-muted" id="language-hint" style="display: block;"><%= t(".language_hint") %></small>
-    </div>
+      <section class="panel stack" id="callers">
+        <h2><%= t(".callers_heading") %></h2>
+        <% unavailable_reason = Contacts::CallerCapture.unavailable_reason(@user) %>
+        <%= render "auto_contacts/unavailable", reason: unavailable_reason if unavailable_reason %>
 
-    <h2 style="font-size: 1.1rem; margin: 1.5rem 0 0.75rem;"><%= t(".automation_heading") %></h2>
+        <%= form_with model: @user, url: profile_path, method: :patch, class: "stack" do |f| %>
+          <%= hidden_field_tag :section, "callers", id: nil %>
+          <div>
+            <label class="switch">
+              <%= f.check_box :auto_capture_callers, role: "switch", aria: { describedby: "capture-hint" } %>
+              <span><%= t(".auto_capture_callers") %></span>
+            </label>
+            <p class="field__hint" id="capture-hint"><%= t(".auto_capture_callers_hint", group: Railsdav.caller_group_name) %></p>
+          </div>
 
-    <% if (unavailable_reason = Contacts::CallerCapture.unavailable_reason(@user)) %>
-      <%= render "auto_contacts/unavailable", reason: unavailable_reason %>
-    <% end %>
+          <% private_books = Contacts::CallerCapture.private_addressbooks(@user).order(:displayname, :id).to_a %>
+          <% if private_books.any? %>
+            <div class="field" id="auto-contacts-book">
+              <%= f.label :auto_contacts_addressbook_id, t(".auto_contacts_book"), class: "field__label" %>
+              <%= f.select :auto_contacts_addressbook_id, private_books.map { |book| [book.displayname, book.id] },
+                    { include_blank: t(".auto_contacts_book_automatic") }, class: "select", aria: { describedby: "auto-contacts-book-hint" } %>
+              <span class="field__hint" id="auto-contacts-book-hint"><%= @user.addressbooks.exists?(encryption_enabled: true) ? t(".auto_contacts_book_encrypted") : t(".auto_contacts_book_hint") %></span>
+            </div>
+          <% end %>
+          <%= field_error(@user, :auto_contacts_addressbook_id, id: "auto-contacts-book-error") %>
 
-    <div class="form-group">
-      <label class="checkbox-label" style="display: flex; padding-left: 0;">
-        <%= f.check_box :auto_capture_callers %>
-        <%= t(".auto_capture_callers") %>
-      </label>
-      <small class="text-muted" style="display: block;">
-        <%= t(".auto_capture_callers_hint", group: Railsdav.caller_group_name) %>
-        <%= t(".family_copies_hint_html", family_page: link_to(t(".family_page"), family_path)) %>
-      </small>
-    </div>
-
-    <% private_books = Contacts::CallerCapture.private_addressbooks(@user).order(:displayname, :id).to_a %>
-    <% if private_books.any? %>
-      <div class="form-group" id="auto-contacts-book">
-        <%= f.label :auto_contacts_addressbook_id, t(".auto_contacts_book") %>
-        <%= f.select :auto_contacts_addressbook_id, private_books.map { |book| [book.displayname, book.id] },
-                     { include_blank: t(".auto_contacts_book_automatic") }, aria: { describedby: "auto-contacts-book-hint" } %>
-        <small class="text-muted" id="auto-contacts-book-hint" style="display: block;"><%= t(".auto_contacts_book_hint") %></small>
-      </div>
-    <% end %>
-
-    <% lookup_enabled = Contacts::NumberLookup.enabled? %>
-    <div class="form-group">
-      <label class="checkbox-label" style="display: flex; padding-left: 0;">
-        <%= f.check_box :online_enrichment, disabled: !lookup_enabled %>
-        <%= t(".online_enrichment") %>
-      </label>
-      <small class="text-muted" style="display: block;">
-        <%= t(".online_enrichment_hint") %>
-        <% unless lookup_enabled %>
-          <strong><%= t(".online_enrichment_unavailable") %></strong>
+          <% lookup_enabled = Contacts::NumberLookup.enabled? %>
+          <div>
+            <label class="switch">
+              <%= f.check_box :online_enrichment, disabled: !lookup_enabled, checked: lookup_enabled && @user.online_enrichment, role: "switch", aria: { describedby: "lookup-hint" } %>
+              <span><%= t(".online_enrichment") %></span>
+            </label>
+            <p class="field__hint" id="lookup-hint"><%= lookup_enabled ? t(".online_enrichment_hint") : t(".online_enrichment_unavailable") %></p>
+          </div>
+          <button class="btn profile__save"><%= t(".submit") %></button>
         <% end %>
-      </small>
-    </div>
+      </section>
 
-    <p class="text-muted" style="margin-bottom: 1rem;">
-      <%= link_to t(".review_callers"), auto_contacts_path %> ·
-      <%= link_to t(".family_sharing"), family_path %> ·
-      <%= link_to t(".phone_setup"), phone_setup_path %>
-    </p>
+      <section class="panel">
+        <div class="panel__head"><h2><%= t(".connections_heading") %></h2></div>
+        <ul class="rows">
+          <li class="row">
+            <%= icon "smartphone" %>
+            <div class="row__main">
+              <p class="row__title"><%= link_to t(".phone_setup"), phone_setup_path %></p>
+              <p class="row__sub"><%= t(".phone_setup_hint") %></p>
+            </div>
+            <div class="row__end"><%= icon "chevron-right" %></div>
+          </li>
+          <% if @user.family %>
+            <li class="row">
+              <%= icon "users" %>
+              <div class="row__main">
+                <p class="row__title"><%= link_to t(".family"), family_path %></p>
+                <p class="row__sub"><%= @user.family.name %></p>
+              </div>
+              <div class="row__end"><%= icon "chevron-right" %></div>
+            </li>
+          <% end %>
+          <% if @user.api_token? %>
+            <li class="row">
+              <%= icon "headset" %>
+              <div class="row__main">
+                <p class="row__title"><%= t(".screening") %></p>
+                <p class="row__sub"><%= t(".screening_hint") %></p>
+              </div>
+            </li>
+          <% end %>
+        </ul>
+      </section>
 
-    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
-  <% end %>
-
-  <hr style="margin: 2rem 0;">
-
-  <h2 style="color: var(--danger);"><%= t(".delete_heading") %></h2>
-  <p class="auth-subtitle"><%= t(".delete_warning") %></p>
-  <% @user.owned_families.each do |family| %>
-    <p class="auth-subtitle"><%= t(".delete_family_warning_html", family: family.name) %></p>
-  <% end %>
-
-  <%= form_with url: profile_path, method: :delete, class: "form", data: { turbo: false } do |f| %>
-    <div class="form-group">
-      <%= f.label :password, t(".delete_password") %>
-      <%= f.password_field :password, autocomplete: "current-password", placeholder: t(".delete_password_placeholder") %>
-    </div>
-    <%= f.submit t(".delete_submit"), class: "btn btn-danger btn-block", data: { confirm: t(".delete_confirm") } %>
-  <% end %>
+      <details class="disclosure profile__delete" id="delete"<%= " open" if @refused %>>
+        <summary><%= t(".delete_heading") %><%= icon "chevron-down" %></summary>
+        <div class="stack">
+          <p><%= t(".delete_warning") %></p>
+          <% @user.owned_families.each do |family| %>
+            <p><%= t(".delete_family_warning_html", family: family.name) %></p>
+          <% end %>
+          <%= form_with url: profile_path, method: :delete, class: "stack", data: { turbo_confirm: t(".delete_confirm") } do %>
+            <%= render "shared/password_field", name: "password", id: "delete_password", label: t(".delete_password"),
+                  autocomplete: "current-password", autofocus: @refused || false, error: (t("profiles.destroy.incorrect_password") if @refused) %>
+            <button class="btn btn--danger profile__save"><%= t(".delete_submit") %></button>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
+  </div>
 </div>

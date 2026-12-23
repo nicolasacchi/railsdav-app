@@ -1,230 +1,50 @@
 <% content_for :title, t(".title") %>
-<%
-  tabs = [
-    [t(".tabs.caller"), "caller", @counts.fetch("caller", 0)],
-    [t(".tabs.family"), "family", @counts.fetch("family", 0)],
-    [t(".tabs.all"), nil, @total]
-  ]
-  skip_reasons = %w[daily_limit disabled_by_user lookup_disabled encrypted]
-  unverified_mark = AutoContact::UNVERIFIED_PREFIX.strip
-  unavailable_reason = Contacts::CallerCapture.unavailable_reason(current_user)
-%>
-<div class="container">
-  <div class="page-header">
-    <h1><%= t(".title") %></h1>
-  </div>
-  <p class="text-muted auto-intro"><%= t(".intro") %></p>
+<% unavailable_reason = Contacts::CallerCapture.unavailable_reason(current_user) %>
+<div class="page" data-controller="caller-queue"
+     data-action="click->caller-queue#rest:capture turbo:submit-start->caller-queue#remember turbo:frame-render->caller-queue#moveOn">
+  <div class="page-head"><h1 class="page-title"><%= t("calls.index.title") %></h1></div>
 
-  <%= render "auto_contacts/unavailable", reason: unavailable_reason if unavailable_reason %>
+  <%# Decisions are answered in the frame; every link leaves it. %>
+  <%= turbo_frame_tag "callers", class: "caller-queue", target: "_top" do %>
+    <span hidden data-caller-queue-target="count" data-number="<%= callers_to_decide_count %>"
+          data-words="<%= t("layouts.nav.to_decide", count: callers_to_decide_count) %>"></span>
+    <%= render "calls/tabs" %>
+    <%= render "auto_contacts/unavailable", reason: unavailable_reason if unavailable_reason %>
 
-  <% if @auto_contacts.any? %>
-    <details class="card auto-help">
-      <summary><%= t(".help.summary", mark: unverified_mark) %></summary>
-      <ul class="family-explainer">
-        <li><%= t(".help.keep_html", caller_group: Railsdav.caller_group_name, family_group: Railsdav.family_group_name) %></li>
-        <li><%= t(".help.keep_choice_html") %></li>
-        <li><%= t(".help.block_html") %></li>
-        <li><%= t(".help.remove_html") %></li>
-        <li><%= t(".help.waiting") %></li>
-        <li><%= t(".help.unverified", mark: unverified_mark) %></li>
-        <li><%= t(".help.edited_html") %></li>
-      </ul>
-    </details>
-  <% end %>
-
-  <nav class="auto-tabs" aria-label="<%= t(".filter_label") %>">
-    <% tabs.each do |label, kind, count| %>
-      <a href="<%= auto_contacts_path(kind: kind) %>" class="group-tag <%= 'active' if @kind == kind %>"<% if @kind == kind %> aria-current="page"<% end %>>
-        <%= label %> <span class="group-count">(<%= count %>)</span>
-      </a>
-    <% end %>
-  </nav>
-
-  <% if @auto_contacts.empty? %>
-    <div class="card">
-      <div class="empty-state">
-        <p><%= t(".empty.title") %></p>
-        <% if @kind != "family" %>
-          <p><%= t(".empty.callers", group: Railsdav.caller_group_name, mark: unverified_mark) %></p>
-          <p>
-            <% unless unavailable_reason %><%= current_user.auto_capture_callers? ? t(".empty.capture_enabled") : t(".empty.capture_disabled") %><% end %>
-            <%= t(".empty.switch_html", link: link_to(t(".empty.switch_link"), edit_profile_path)) %>
-          </p>
-        <% end %>
-        <% if @kind != "caller" %>
-          <p><%= t(".empty.family_html", link: link_to(t(".empty.family_link"), family_path)) %></p>
-        <% end %>
-      </div>
-    </div>
-  <% end %>
-
-  <% @auto_contacts.each do |auto_contact| %>
-    <%
-      contact = auto_contact.contact
-      screening = contact.effective_screening
-      number_info = NumberInfo.describe(auto_contact.phone)
-    %>
-    <article class="card auto-card">
-      <div class="auto-card-head">
-        <div class="auto-card-title">
-          <h2 style="margin: 0;"><%= link_to contact.cached_display_name.presence || auto_contact.phone,
-                      addressbook_contact_path(contact.addressbook.uri, contact.uri), class: "contact-name" %></h2>
-          <% if auto_contact.edited_by_user? %>
-            <span class="status-badge"><%= t(".edited") %></span>
-          <% elsif auto_contact.caller? %>
-            <span class="status-badge status-warning"><%= t(".unverified") %></span>
-          <% end %>
-        </div>
-        <div class="auto-card-number">
-          <a href="tel:<%= auto_contact.phone %>" class="contact-meta"><%= auto_contact.phone %></a>
-          <% if number_info %>
-            <span class="contact-meta auto-number-info"><%= number_info %></span>
-          <% end %>
-        </div>
-      </div>
-
-      <% unless screening.automatic? %>
-        <p class="contact-meta"><strong><%= screening.source == "group" ? t(".group_choice.#{screening.policy}", group: screening.group) : t(".own_choice.#{screening.policy}") %></strong></p>
-      <% end %>
-
-      <% if auto_contact.family? %>
-        <p class="contact-meta"><%= auto_contact.source_user ? t(".shared_from", username: auto_contact.source_user.username) : t(".shared_from_former") %></p>
-      <% else %>
-        <p class="contact-meta">
-          <%= t(".calls", count: auto_contact.call_count) %><% if auto_contact.last_call_at %>
-            &middot; <%= t(".last_call_html", time: time_tag(auto_contact.last_call_at, t(".ago", time: time_ago_in_words(auto_contact.last_call_at)), title: admin_time(auto_contact.last_call_at))) %><% end %><% if auto_contact.last_call_status.present? %>
-            &middot; <%= t(".call_outcomes.#{auto_contact.last_call_status}", default: auto_contact.last_call_status.humanize(capitalize: false)) %><% end %>
-        </p>
-
-        <% said = [
-             [t(".stated.name"), auto_contact.declared_name],
-             [t(".stated.organization"), auto_contact.declared_organization],
-             [t(".stated.call"), auto_contact.call_summary]
-           ].select { |_, value| value.present? } %>
-        <% if said.any? %>
-          <div class="auto-section">
-            <h3><%= t(".stated.heading") %></h3>
-            <dl class="auto-facts">
-              <% said.each do |label, value| %>
-                <dt><%= label %></dt>
-                <dd><%= value %></dd>
-              <% end %>
-            </dl>
-          </div>
-        <% end %>
-
-        <div class="auto-section">
-          <h3><%= t(".lookup.heading") %></h3>
-          <%
-            # Written by a web search: every value may be missing, mistyped or hostile.
-            enrichment = auto_contact.enrichment.is_a?(Hash) ? auto_contact.enrichment : {}
-            status = auto_contact.enrichment_status
-            no_credit = status == "failed" && enrichment["failure"] == Contacts::CallerEnrichment::NO_CREDIT
-            lookup_label =
-              if status == "skipped"
-                t(".lookup.skipped.#{enrichment["reason"].presence_in(skip_reasons) || "other"}")
-              elsif status == "pending" && !auto_contact.lookup_in_progress?
-                t(".lookup.status.unfinished")
-              else
-                t(".lookup.status.#{no_credit ? "no_credit" : status}")
-              end
-            last_attempt = enrichment["last_attempt"].is_a?(Hash) ? enrichment["last_attempt"] : {}
-            attempt_outcome = last_attempt["outcome"].presence_in(["not_found", *skip_reasons])
-            attempt_at = parse_time(last_attempt["at"])
-            # A repeated lookup that is running or failed leaves the earlier hit in place.
-            result_shown = status == "found" || enrichment["found"] == true
-          %>
-          <p class="contact-meta"><%= result_shown && status != "found" && status != "pending" ? t(".lookup.earlier_result", status: lookup_label) : lookup_label %></p>
-          <% if no_credit %>
-            <p class="contact-meta"><%= t(".lookup.no_credit_hint") %></p>
-          <% end %>
-          <% if attempt_outcome && status == "found" %>
-            <% outcome = t(".lookup.attempt_outcomes.#{attempt_outcome}") %>
-            <p class="contact-meta"><%= attempt_at ? t(".lookup.last_attempt_at", time: admin_time(attempt_at), outcome: outcome) : t(".lookup.last_attempt", outcome: outcome) %></p>
-          <% end %>
-
-          <% if result_shown %>
-            <% if enrichment["applied"] == false %>
-              <p class="contact-meta"><strong><%= t(".lookup.not_applied.#{enrichment["not_applied_reason"].presence_in(%w[low_confidence edited]) || "other"}") %></strong></p>
-            <% end %>
-            <%
-              facts = %w[name organization category address summary].filter_map do |key|
-                [t(".lookup.facts.#{key}"), enrichment[key]] if enrichment[key].is_a?(String) && enrichment[key].present?
-              end
-              website = enrichment["website"] if enrichment["website"].is_a?(String) && enrichment["website"].present?
-              confidence = enrichment["confidence"] if enrichment["confidence"].is_a?(Numeric)
-              sources = enrichment["sources"].is_a?(Array) ? enrichment["sources"].grep(String).reject(&:blank?).first(5) : []
-            %>
-            <% if facts.any? || website || confidence %>
-              <dl class="auto-facts">
-                <% facts.each do |label, value| %>
-                  <dt><%= label %></dt>
-                  <dd><%= value %></dd>
-                <% end %>
-                <% if website %>
-                  <dt><%= t(".lookup.facts.website") %></dt>
-                  <dd>
-                    <% if http_url?(website) %>
-                      <a href="<%= website %>" target="_blank" rel="noopener noreferrer nofollow"><%= website %></a>
-                    <% else %>
-                      <%= website %>
-                    <% end %>
-                  </dd>
-                <% end %>
-                <% if confidence %>
-                  <dt><%= t(".lookup.facts.confidence") %></dt>
-                  <dd><%= number_to_percentage(confidence.clamp(0, 1) * 100, precision: 0) %></dd>
-                <% end %>
-              </dl>
-            <% end %>
-            <% if sources.any? %>
-              <ul class="auto-sources" aria-label="<%= t(".lookup.sources") %>">
-                <% sources.each do |source| %>
-                  <li>
-                    <% if http_url?(source) %>
-                      <a href="<%= source %>" target="_blank" rel="noopener noreferrer nofollow"><%= source %></a>
-                    <% else %>
-                      <%= source %>
-                    <% end %>
-                  </li>
-                <% end %>
-              </ul>
-            <% end %>
-          <% end %>
-        </div>
-      <% end %>
-
-      <div class="auto-card-actions">
-        <%= button_to t(".keep_and_allow"), confirm_auto_contact_path(auto_contact, kind: @kind, policy: "allow"), class: "btn btn-sm btn-primary" %>
-        <%= button_to t(".keep_and_screen"), confirm_auto_contact_path(auto_contact, kind: @kind, policy: "screen"), class: "btn btn-sm" %>
-        <% if screening.policy == "block" %>
-          <%= button_to t(".keep_blocked"), confirm_auto_contact_path(auto_contact, kind: @kind), class: "btn btn-sm" %>
+    <% if @callers.any? %>
+      <p class="muted"><%= t(".intro") %></p>
+      <%= render partial: "auto_contacts/caller", collection: @callers, as: :auto_contact %>
+    <% elsif @kind != "family" %>
+      <div tabindex="-1" data-caller-queue-target="empty">
+        <% if unavailable_reason || current_user.auto_capture_callers? %>
+          <%= render "shared/empty", icon: "check", text: t(unavailable_reason ? ".empty.nobody" : ".empty.callers"),
+                action: link_to(t(".empty.log"), calls_path, class: "btn") %>
         <% else %>
-          <%= button_to t("calling.policies.block"), block_auto_contact_path(auto_contact, kind: @kind), class: "btn btn-sm" %>
+          <%= render "shared/empty", icon: "check", text: t(".empty.switched_off"),
+                action: link_to(t(".empty.profile"), edit_profile_path, class: "btn") %>
         <% end %>
-        <% if auto_contact.caller? && lookup_enabled? && !auto_contact.lookup_in_progress? %>
-          <% never_looked_up = auto_contact.enriched_at.nil? && auto_contact.enrichment_status.in?(%w[none skipped]) %>
-          <%= button_to never_looked_up ? t(".look_up") : t(".look_up_again"), retry_enrichment_auto_contact_path(auto_contact, kind: @kind), class: "btn btn-sm" %>
-        <% end %>
-        <%= button_to t(".remove"), auto_contact_path(auto_contact, kind: @kind), method: :delete,
-              class: "btn btn-sm btn-danger", data: { turbo_confirm: t(".remove_confirm") } %>
       </div>
-    </article>
-  <% end %>
+    <% end %>
 
-  <% if @pagy.pages > 1 %>
-    <div class="pagination">
-      <% if @pagy.previous %>
-        <a href="<%= auto_contacts_path({ page: @pagy.previous, kind: @kind }.compact) %>" class="btn btn-sm"><%= t(".previous") %></a>
-      <% else %>
-        <span class="btn btn-sm disabled"><%= t(".previous") %></span>
-      <% end %>
-      <span class="pagination-info"><%= t(".page_of", page: @pagy.page, pages: @pagy.pages) %></span>
-      <% if @pagy.next %>
-        <a href="<%= auto_contacts_path({ page: @pagy.next, kind: @kind }.compact) %>" class="btn btn-sm"><%= t(".next") %></a>
-      <% else %>
-        <span class="btn btn-sm disabled"><%= t(".next") %></span>
-      <% end %>
-    </div>
+    <% if @family.any? %>
+      <section class="family-copies" aria-labelledby="family-copies">
+        <h2 id="family-copies"><%= t(".family.heading") %></h2>
+        <p class="muted"><%= t(".family.intro") %></p>
+        <div class="panel">
+          <ul class="rows">
+            <%= render partial: "auto_contacts/family_copy", collection: @family, as: :auto_contact %>
+          </ul>
+        </div>
+        <% if @kind.nil? && @family_count > @family.size %>
+          <p><%= link_to t(".family.all", count: @family_count), auto_contacts_path(kind: "family"), class: "btn btn--quiet" %></p>
+        <% end %>
+      </section>
+    <% elsif @kind == "family" %>
+      <div tabindex="-1" data-caller-queue-target="empty">
+        <%= render "shared/empty", icon: "users", text: t(".empty.family"), action: link_to(t(".empty.family_link"), family_path, class: "btn") %>
+      </div>
+    <% end %>
+
+    <%= render "shared/pagination", pagy: @pagy, path: ->(page) { auto_contacts_path(kind: @kind, page: page) } %>
   <% end %>
 </div>

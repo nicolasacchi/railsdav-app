@@ -1,0 +1,30 @@
+<%# The card that remains, with what comes from the other ones marked. %>
+<%# locals: (outcome:) %>
+<% if outcome.nil? %>
+  <div class="notice notice--warn"><%= icon "alert-triangle" %><p class="notice__text"><%= t(".impossible") %></p></div>
+<% else %>
+  <div class="merged">
+    <div class="merged__head">
+      <%= avatar outcome.pictured %>
+      <div>
+        <p class="row__title"><%= outcome.name.presence || t("duplicates.nameless") %></p>
+        <% if outcome.picture_added %><p class="small"><ins class="added"><%= icon "plus", size: 16 %><%= t(".picture_added") %></ins></p><% end %>
+        <% unless outcome.adds? %><p class="small muted"><%= t(".nothing_added") %></p><% end %>
+      </div>
+    </div>
+    <dl class="facts merged__facts">
+      <% outcome.fields.each do |name, values| %>
+        <dt><%= t("duplicates.fields.#{name}") %></dt>
+        <dd>
+          <% values.each do |value| %>
+            <% if value.marked %>
+              <p><ins class="added"><%= icon "plus", size: 16, label: t(".added") %><span><%= breakable(name, value.text) %></span></ins></p>
+            <% else %>
+              <p><%= breakable(name, value.text) %></p>
+            <% end %>
+          <% end %>
+        </dd>
+      <% end %>
+    </dl>
+  </div>
+<% end %>

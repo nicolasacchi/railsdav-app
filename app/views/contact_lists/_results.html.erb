@@ -1,0 +1,30 @@
+<%# locals: (listing:, page:, rows:) %>
+<%# One block per page. Only one holds its rows; the others have the height of
+    theirs and the address to fetch them from (contact_list_controller.js). %>
+<% if rows.empty? %>
+  <%= render "contact_lists/empty", listing: listing %>
+<% else %>
+  <% (1..listing.pages).each do |number| %>
+    <%
+      full = ("contact-block--full" if number < listing.pages)
+      data = { contact_list_target: "block", total: (listing.count if number == 1) }
+    %>
+    <% if number == page %>
+      <%= tag.ul class: ["contact-block", full], data: data do %><%= render "contact_lists/rows", listing: listing, rows: rows %><% end %>
+    <% else %>
+      <%= tag.ul class: ["contact-block", "is-waiting", full], "aria-hidden": true,
+                 data: { **data, url: contact_rows_path(listing.filters.merge(page: number)) } do %>
+        <% if number == listing.pages %><%= safe_join(Array.new(listing.count - (number - 1) * Contacts::Listing::PAGE_SIZE) { tag.li(class: "contact-row") }) %><% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if listing.pages > 1 %>
+    <%# For browsers without JavaScript only (page_contact_list.css). %>
+    <nav class="contacts__pages cluster" aria-label="<%= t("contact_lists.pages.label") %>">
+      <% if page > 1 %><%= link_to t("contact_lists.pages.previous"), contact_list_path(listing, page: page - 1), class: "btn", rel: "prev" %><% end %>
+      <span><%= t("contact_lists.pages.current", page: page, pages: listing.pages) %></span>
+      <% if page < listing.pages %><%= link_to t("contact_lists.pages.next"), contact_list_path(listing, page: page + 1), class: "btn", rel: "next" %><% end %>
+    </nav>
+  <% end %>
+<% end %>

@@ -12,7 +12,7 @@ RSpec.describe "AddressbookShares", type: :request do
   describe "POST /addressbooks/:uri/shares" do
     it "creates a pending share for existing user" do
       post addressbook_shares_path(addressbook.uri), params: { email: other_user.email, permission: "read" }
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "sharing"))
       share = addressbook.shares.find_by(user: other_user)
       expect(share).to be_present
       expect(share.permission).to eq("read")
@@ -28,7 +28,7 @@ RSpec.describe "AddressbookShares", type: :request do
 
     it "creates a pending invitation for unregistered email" do
       post addressbook_shares_path(addressbook.uri), params: { email: "newperson@example.com", permission: "read" }
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "sharing"))
       share = addressbook.shares.find_by(invited_email: "newperson@example.com")
       expect(share).to be_present
       expect(share.status).to eq("pending")
@@ -37,7 +37,7 @@ RSpec.describe "AddressbookShares", type: :request do
 
     it "rejects sharing with yourself" do
       post addressbook_shares_path(addressbook.uri), params: { email: owner.email }
-      expect(flash[:alert]).to include("Cannot share with yourself")
+      expect(flash[:alert]).to include("your own email")
     end
 
     it "rejects invalid email" do
@@ -55,6 +55,32 @@ RSpec.describe "AddressbookShares", type: :request do
       expect {
         post addressbook_shares_path(addressbook.uri), params: { email: "brand-new@example.com" }
       }.to change { ActionMailer::Base.deliveries.count }.by(1)
+    end
+  end
+
+  describe "the page" do
+    def page
+      get addressbook_path(addressbook.uri, section: "sharing")
+      Nokogiri::HTML(response.body)
+    end
+
+    it "changes the right of somebody who is in already, from their row" do
+      share = create(:addressbook_share, addressbook: addressbook, user: other_user, permission: "read")
+      form = page.at_css("#share-#{share.id} form")
+
+      expect(form.at_css("button[aria-pressed=true]").text.strip).to eq("Can view")
+      post form["action"], params: { email: form.at_css("input[name=email]")["value"], permission: "write" }
+
+      expect(flash[:notice]).to eq("#{other_user.username} can now edit the address book.")
+      expect(share.reload).to be_writable
+    end
+
+    it "tells open invitations from people and withdraws them" do
+      share = addressbook.shares.create!(invited_email: "bob@example.com", permission: "write", status: "pending")
+      expect(page.at_css("li:has(#share-#{share.id})").text).to include("bob@example.com", "not accepted yet", "Can edit")
+
+      delete addressbook_share_path(addressbook.uri, share)
+      expect(flash[:notice]).to eq("Invitation to bob@example.com withdrawn.")
     end
   end
 

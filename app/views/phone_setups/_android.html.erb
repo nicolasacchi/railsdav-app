@@ -1,0 +1,46 @@
+<%# locals: (password_step:, password:) -%>
+<li class="step">
+  <div class="step__body stack">
+    <h2><%= t("phone_setups.show.android_install_heading") %></h2>
+    <p><%= t("phone_setups.show.android_install") %></p>
+    <div class="cluster">
+      <%= link_to "https://play.google.com/store/apps/details?id=at.bitfire.davdroid", class: "btn", target: "_blank", rel: "noopener noreferrer" do %><%= icon "external-link" %><%= t("phone_setups.show.android_button") %><% end %>
+      <%= link_to t("phone_setups.show.android_free"), "https://f-droid.org/packages/at.bitfire.davdroid/", class: "btn btn--quiet", target: "_blank", rel: "noopener noreferrer" %>
+    </div>
+  </div>
+</li>
+<%= password_step %>
+<li class="step">
+  <div class="step__body stack">
+    <h2><%= t("phone_setups.show.android_fill_in_heading") %></h2>
+    <p><%= t("phone_setups.show.android_fill_in") %></p>
+    <% server_url = "#{Railsdav.site_url.chomp("/")}/dav/" %>
+    <dl class="phone-values">
+      <div>
+        <dt><%= t("phone_setups.show.server") %></dt>
+        <dd><code><%= server_url %></code></dd>
+        <%= render "shared/copy_button", text: server_url, label: t("phone_setups.show.copy_server") %>
+      </div>
+      <div>
+        <dt><%= t("phone_setups.show.username") %></dt>
+        <dd><code><%= current_user.username %></code></dd>
+        <%= render "shared/copy_button", text: current_user.username, label: t("phone_setups.show.copy_username") %>
+      </div>
+      <div>
+        <dt><%= t("phone_setups.show.password") %></dt>
+        <% if password %>
+          <dd><code><%= password %></code></dd>
+          <%= render "shared/copy_button", text: password, label: t("phone_setups.show.copy_password") %>
+        <% else %>
+          <dd class="muted"><%= t("phone_setups.show.password_above") %></dd>
+        <% end %>
+      </div>
+    </dl>
+  </div>
+</li>
+<li class="step">
+  <div class="step__body stack">
+    <h2><%= t("phone_setups.show.android_sync_heading") %></h2>
+    <p><%= t("phone_setups.show.android_sync") %></p>
+  </div>
+</li>

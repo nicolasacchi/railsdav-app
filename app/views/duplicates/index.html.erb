@@ -1,0 +1,22 @@
+<%# Nothing (more) to decide. %>
+<div class="page">
+  <header class="page-head">
+    <div>
+      <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
+      <%= page_title(t(".title")) %>
+    </div>
+  </header>
+
+  <div class="stack">
+    <%= render "duplicates/scope" if @books.many? %>
+    <% if @running %>
+      <%= render "operations/operation", operation: @running %>
+    <% elsif @doubtful_count.zero? %>
+      <%= render "shared/empty", icon: "check", text: t(".none") %>
+    <% else %>
+      <%= render "shared/empty", icon: "check", text: t(".seen_all", count: @doubtful_count),
+            action: tag.div(class: "cluster") { link_to(t(".back"), tidy_path, class: "btn btn--primary") + link_to(t(".from_the_start"), duplicates_path(**page_options, page: 1), class: "btn") } %>
+    <% end %>
+    <%= render "duplicates/notes" %>
+  </div>
+</div>

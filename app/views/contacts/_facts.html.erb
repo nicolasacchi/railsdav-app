@@ -1,0 +1,51 @@
+<%# locals: (contact:, display:, addressbook:, group_names:, groups:, writable:, stand_in:) %>
+<% facts = contact_facts(display) %>
+<% edit = edit_addressbook_contact_path(addressbook.uri, contact.uri, **contact_route_params(addressbook)) %>
+<section class="panel contact-facts" aria-label="<%= t("contacts.detail.facts") %>">
+  <% if facts.any? || group_names.any? || display.note.present? %>
+    <ul class="rows">
+      <% previous = nil %>
+      <% facts.each do |fact| %>
+        <li class="row contact-fact">
+          <span class="contact-fact__icon"><%= icon fact.icon unless fact.icon == previous %></span>
+          <div class="row__main">
+            <p class="contact-fact__label"><%= fact.label %></p>
+            <p class="row__title contact-fact__value"><%= link_to_if fact.href, fact.text, fact.href, (fact.href&.start_with?("http") ? { target: "_blank", rel: "noopener noreferrer" } : {}) %></p>
+            <% if fact.note %><p class="contact-fact__note"><%= fact.note %></p><% end %>
+          </div>
+          <% if fact.copy %><div class="row__end"><%= render "shared/copy_button", text: fact.copy, label: t("contacts.detail.copy", what: fact.label) %></div><% end %>
+        </li>
+        <% previous = fact.icon %>
+      <% end %>
+
+      <% if group_names.any? %>
+        <li class="row contact-fact">
+          <span class="contact-fact__icon"><%= icon "tag" %></span>
+          <div class="row__main">
+            <p class="contact-fact__label"><%= t("contacts.detail.groups") %></p>
+            <ul class="cluster contact-groups">
+              <% group_names.each do |name| %>
+                <% group = groups.find { |candidate| candidate.name == name } %>
+                <li><% if group %><%= link_to name, all_contacts_path(group_id: group.id), class: "chip", data: { turbo_frame: "_top" } %><% else %><span class="chip"><%= name %></span><% end %></li>
+              <% end %>
+            </ul>
+          </div>
+        </li>
+      <% end %>
+
+      <% if display.note.present? %>
+        <li class="row contact-fact">
+          <span class="contact-fact__icon"><%= icon "info" %></span>
+          <div class="row__main">
+            <p class="contact-fact__label"><%= t("contacts.detail.note") %></p>
+            <p class="contact-fact__value contact-fact__value--note"><%= display.note %></p>
+          </div>
+          <div class="row__end"><%= render "shared/copy_button", text: display.note, label: t("contacts.detail.copy", what: t("contacts.detail.note")) %></div>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <%= render "shared/empty", icon: "phone", text: t(stand_in ? "contacts.detail.nothing" : "contacts.detail.only_name"),
+               action: (link_to(t("contacts.detail.complete"), edit, class: "btn") if writable) %>
+  <% end %>
+</section>

@@ -1,54 +1,73 @@
-<% content_for :title, t(".title") %>
-<div class="container">
-<div class="page-header">
-  <h1><%= t(".title") %></h1>
-  <%= link_to t(".new"), new_addressbook_path, class: "btn btn-primary" %>
-</div>
-
-<% if @addressbooks.any? %>
-  <% dav_base = "#{Railsdav.site_url}/dav/#{current_user.username}/contacts/" %>
-  <% dav_login = current_user.email.presence || current_user.username %>
-  <div class="card">
-    <h2><%= t(".connection") %></h2>
-    <div class="dav-url">
-      <span><%= t(".url") %> <code><%= dav_base %></code></span>
-      <%= render "shared/copy_button", text: dav_base, label: t(".copy_url") %>
-    </div>
-    <div class="dav-url">
-      <span><%= t(".username") %> <code><%= dav_login %></code></span>
-      <%= render "shared/copy_button", text: dav_login, label: t(".copy_username") %>
-    </div>
-    <div class="dav-url">
-      <span><%= t(".password") %></span>
-    </div>
-    <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.85rem;"><%= t(".password_hint") %></p>
-  </div>
-<% end %>
-
-<% @addressbooks.each do |ab| %>
-  <div class="card">
-    <h2>
-      <%= link_to ab.displayname, addressbook_path(ab.uri) %>
-      <% if ab.encryption_enabled? %><span class="status-badge" title="<%= t(".encrypted_title") %>">🔒 <%= t("addressbooks.encrypted") %></span><% end %>
-    </h2>
-    <p><%= ab.description %></p>
-    <p><%= t("addressbooks.contact_count", count: @contact_counts[ab.id].to_i) %></p>
-  </div>
-<% end %>
-
-<% shared = current_user.addressbook_shares.accepted.includes(addressbook: :user) %>
-<% if shared.any? %>
-  <div class="page-header" style="margin-top: 2rem;">
-    <h2><%= t(".shared_with_me") %></h2>
+<div class="page">
+  <div class="page-head">
+    <%= page_title t(".title") %>
+    <%= link_to new_addressbook_path, class: "btn" do %><%= icon "plus" %><%= t(".new") %><% end %>
   </div>
 
-  <% shared.each do |share| %>
-    <% ab = share.addressbook %>
-    <div class="card">
-      <h2><%= link_to ab.displayname, all_contacts_path(addressbook_id: ab.id) %></h2>
-      <p><%= t(".shared_by_html", owner: ab.user.username) %> &mdash; <span class="status-badge <%= share.writable? ? 'status-active' : '' %>"><%= t("addressbooks.show.permissions.#{share.permission}") %></span></p>
-      <p><%= t("addressbooks.contact_count", count: @contact_counts[ab.id].to_i) %></p>
-    </div>
-  <% end %>
-<% end %>
+  <div class="stack book-stack">
+    <section class="panel" aria-label="<%= t(".own") %>">
+      <% if @addressbooks.empty? %>
+        <%= render "shared/empty", icon: "library", text: t(".none") %>
+      <% else %>
+        <ul class="rows">
+          <% @addressbooks.each do |book| %>
+            <% people = shared_with(book.shares) %>
+            <li class="row book-row">
+              <div class="row__main">
+                <h2 class="row__title"><%= link_to book.displayname, addressbook_path(book.uri) %></h2>
+                <ul class="book-facts">
+                  <li><%= people_count(@people_counts[book.id].to_i) %></li>
+                  <li><span class="visually-hidden"><%= t("addressbooks.when_calling") %> </span><%= policy_badge book.call_screening_policy %></li>
+                  <% if people %><li><%= icon "users", size: 16 %><%= people %></li><% end %>
+                  <% if book.shares.any?(&:public_link?) %><li><%= icon "link", size: 16 %><%= t("addressbooks.public_link_on") %></li><% end %>
+                  <% if book.encryption_enabled? %><li><%= icon "lock", size: 16 %><%= t("addressbooks.encrypted") %></li><% end %>
+                </ul>
+              </div>
+              <div class="row__end"><%= icon "chevron-right" %></div>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+
+    <% if @shares.any? %>
+      <section class="panel" aria-labelledby="shared-books">
+        <div class="panel__head"><h2 id="shared-books"><%= t(".shared_with_me") %></h2></div>
+        <ul class="rows">
+          <% @shares.each do |share| %>
+            <% book = share.addressbook %>
+            <li class="row book-row">
+              <div class="row__main">
+                <h3 class="row__title"><%= link_to book.displayname, all_contacts_path(addressbook_id: book.id) %></h3>
+                <ul class="book-facts">
+                  <li><%= people_count(@people_counts[book.id].to_i) %></li>
+                  <li><%= icon "user", size: 16 %><%= t(".from", owner: book.user.username) %></li>
+                  <li><%= icon share.writable? ? "pencil" : "eye", size: 16 %><%= t(".you_may.#{share.permission}") %></li>
+                  <% if book.encryption_enabled? %><li><%= icon "lock", size: 16 %><%= t("addressbooks.encrypted") %></li><% end %>
+                </ul>
+              </div>
+              <div class="row__end"><%= icon "chevron-right" %></div>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+
+    <% if @addressbooks.any? %>
+      <section class="panel" aria-labelledby="connect-phone">
+        <div class="book-connect">
+          <%= icon "smartphone", size: 32 %>
+          <div class="book-connect__text">
+            <h2 id="connect-phone"><%= t(".connect_heading") %></h2>
+            <p><%= t(".connect_text") %></p>
+          </div>
+          <%= link_to t("addressbooks.connect_phone"), phone_setup_path, class: "btn btn--primary" %>
+        </div>
+        <details class="disclosure">
+          <summary><%= t(".by_hand") %><%= icon "chevron-down" %></summary>
+          <%= render "addressbooks/dav_facts", url: book_dav_url, password: t(".password_hint") %>
+        </details>
+      </section>
+    <% end %>
+  </div>
 </div>

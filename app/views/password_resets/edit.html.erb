@@ -1,22 +1,15 @@
-<% content_for :title, t(".title") %>
-<div class="auth-form">
-  <h1><%= t(".title") %></h1>
-  <p class="auth-subtitle"><%= t(".subtitle") %></p>
+<div class="door">
+  <%= book_sheet t(".title") do %>
+    <%= page_title t(".title") %>
 
-  <%= form_with url: reset_password_path(token: params[:token]), method: :patch, local: true, class: "form" do |f| %>
-    <%= render "shared/form_errors", record: @user %>
+    <%= form_with url: reset_password_path(token: params[:token]), method: :patch, class: "stack" do %>
+      <%# For the browser that saves the new password under the right name. %>
+      <input type="email" value="<%= @user.email_was %>" autocomplete="username" readonly hidden>
+      <%= render "shared/password_field", name: "password", label: t(".password"), autocomplete: "new-password", minlength: 8,
+            autofocus: true, hint: t(".password_hint"), error: field_error_text(@user, :password) %>
+      <button class="btn btn--primary btn--block"><%= t(".submit") %></button>
+    <% end %>
 
-    <div class="form-group">
-      <%= f.label :password, t(".password") %>
-      <%= f.password_field :password, autofocus: true, autocomplete: "new-password", minlength: 8, required: true, aria: { describedby: "password-hint" } %>
-      <small class="text-muted" id="password-hint" style="display: block;"><%= t(".password_hint") %></small>
-    </div>
-    <div class="form-group">
-      <%= f.label :password_confirmation, t(".password_confirmation") %>
-      <%= f.password_field :password_confirmation, autocomplete: "new-password", minlength: 8, required: true %>
-    </div>
-    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
+    <p class="door__link"><%= link_to t(".back_to_login"), login_path %></p>
   <% end %>
-
-  <p class="auth-footer"><%= link_to t(".back_to_login"), login_path %></p>
 </div>

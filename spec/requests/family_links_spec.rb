@@ -73,7 +73,7 @@ RSpec.describe "Family join links", type: :request do
 
       delete family_link_path
 
-      expect(flash[:notice]).to eq("The link is turned off.")
+      expect(flash[:notice]).to eq("The invitation is turned off.")
       expect(Family.for_join_token(token)).to be_nil
     end
 
@@ -136,7 +136,7 @@ RSpec.describe "Family join links", type: :request do
     [-> { post family_link_path }, -> { delete family_link_path }].each do |request|
       request.call
       expect(response).to redirect_to(family_path)
-      expect(flash[:alert]).to eq("Only the family owner can do that.")
+      expect(flash[:alert]).to eq("Only the person who created the family can do that.")
     end
 
     expect(Family.for_join_token(token)).to eq(family)
@@ -155,33 +155,21 @@ RSpec.describe "Family join links", type: :request do
 
     before { allow(Railsdav).to receive(:allow_registration?).and_return(false) }
 
-    it "registers, confirms, and finds themselves in the family on the next visit" do
+    it "joins with an email address and a password, and goes on to connecting the phone" do
       get family_join_path(token)
       expect(response).to have_http_status(:ok)
       expect(doc.at_css("main").text).to include("anna", "Rossi", "What is shared")
       expect(doc.at_css(%(main a[href="#{login_path}"]))).to be_present
       expect(join_form(token)).to be_nil
+      form = doc.at_css(%(main form[action="#{register_path}"]))
+      fields = form.css("input:not([type=hidden])").map { |input| input["name"] }
+      expect(fields).to eq(%w[user[email] user[password]])
 
-      get doc.at_css(%(main a[href="#{register_path}"]))["href"]
-      expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Rossi")
-      expect(response.body).not_to include(token)
-
-      post register_path, params: new_account
-      expect(response).to redirect_to(family_join_path(token))
+      post register_path, params: { user: { email: "new@example.com", password: "password123" } }
+      expect(response).to redirect_to(phone_setup_path)
+      expect(flash[:notice]).to include("you are in the family")
       user = User.find_by!(email: "new@example.com")
-      expect(user.family).to be_nil
-      expect(family.memberships.pending.where(user: user)).to be_present
-
-      follow_redirect!
-      expect(join_form(token)).to be_present
-
-      post family_join_path(token)
-      expect(response).to redirect_to(family_path)
-      expect(user.reload.family).to eq(family)
-
-      follow_redirect!
-      expect(doc.at_css(%(a[href="#{phone_setup_path}"]))).to be_present
+      expect(user.family).to eq(family)
 
       get family_join_path(token)
       expect(response.body).to include("You are already in this family.")
@@ -192,9 +180,12 @@ RSpec.describe "Family join links", type: :request do
       get family_join_path(token)
       post register_path, params: new_account(email: "")
       expect(response).to have_http_status(:unprocessable_content)
+      expect(doc.at_css("h1").text).to eq("Join the family")
+      expect(doc.at_css(".field__error")).to be_present
+      expect(response.body).not_to include(token)
 
       post register_path, params: new_account
-      expect(response).to redirect_to(family_join_path(token))
+      expect(response).to redirect_to(phone_setup_path)
     end
 
     it "cannot register with a link that was turned off in the meantime" do
@@ -232,36 +223,24 @@ RSpec.describe "Family join links", type: :request do
       expect(family.memberships.count).to eq(Family::MAX_MEMBERS)
     end
 
-    it "stops creating accounts with one link, also when each new one declines" do
+    it "stops creating accounts with one link, also when each new one leaves again" do
       allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
       token = family.create_join_link!
       12.times do |n|
         reset!
         get family_join_path(token)
         post register_path, params: new_account(email: "new#{n}@example.com")
-        invited = User.find_by(email: "new#{n}@example.com")&.family_memberships&.sole
-        delete family_membership_path(invited) if invited
+        delete leave_family_path
       end
 
       expect(User.where("email LIKE 'new%'").count).to eq(Family::MAX_MEMBERS)
       expect(family.reload).not_to be_join_link
     end
 
-    it "keeps the place of a new account until it is confirmed" do
-      create_list(:user, Family::MAX_MEMBERS - 2).each { |user| family.invite!(user) }
-      get family_join_path(token)
-      post register_path, params: new_account
-
-      expect { family.join!(person, token: token) }.to raise_error(ActiveRecord::RecordInvalid)
-      post family_join_path(token)
-
-      expect(User.find_by!(email: "new@example.com").family).to eq(family)
-    end
-
     [
       ["the last place is taken", 200, "This family is full.",
        ->(family) { FactoryBot.create_list(:user, Family::MAX_MEMBERS - 1).each { |user| family.invite!(user) } }],
-      ["the link is turned off", 404, "This link does not work", ->(family) { family.revoke_join_link! }]
+      ["the link is turned off", 404, "This invitation does not work", ->(family) { family.revoke_join_link! }]
     ].each do |event, status, message, happen|
       it "leaves no account behind when #{event} while registering" do
         get family_join_path(token)
@@ -289,7 +268,7 @@ RSpec.describe "Family join links", type: :request do
     it "cannot register without having opened a link" do
       expect { post register_path, params: new_account }.not_to change(User, :count)
       expect(response).to redirect_to(login_path)
-      expect(flash[:alert]).to eq("Registration is not available.")
+      expect(flash[:alert]).to eq("You need an invitation to create an account.")
     end
   end
 
@@ -319,14 +298,14 @@ RSpec.describe "Family join links", type: :request do
     end
   end
 
-  it "keeps the details of what is shared closed, so that the buttons are in sight" do
+  it "keeps the details of what is shared closed, so that the form is in sight" do
     get family_join_path(family.create_join_link!)
 
     details = doc.at_css("main details")
     expect(details["open"]).to be_nil
     expect(details.at_css("summary").text).to eq("What is shared")
-    expect(details.at_css(".family-explainer")).to be_present
-    expect(details.at_css(%(a[href="#{register_path}"]))).to be_nil
+    expect(details.at_css(".sharing")).to be_present
+    expect(details.at_css("form")).to be_nil
   end
 
   it "shows the name of a family as text on every page of the way" do
@@ -362,7 +341,7 @@ RSpec.describe "Family join links", type: :request do
       ActionController::Base.allow_forgery_protection = true
 
       post family_join_path(token)
-      expect(response).to have_http_status(:unprocessable_content)
+      expect(response).to redirect_to(all_contacts_path)
       expect(person.reload.family).to be_nil
 
       get family_join_path(token)
@@ -469,7 +448,7 @@ RSpec.describe "Family join links", type: :request do
         get family_join_path(token)
         post register_path, params: new_account
         follow_redirect!
-        post family_join_path(token)
+        get family_join_path(token)
       end
 
       expect(User.find_by!(email: "new@example.com").family).to eq(family)
@@ -484,11 +463,11 @@ RSpec.describe "Family join links", type: :request do
     token = family.create_join_link!
 
     get family_join_path(token), headers: italian
-    expect(response.body).to include("Cosa viene condiviso", "Crea un account")
+    expect(response.body).to include("Cosa si condivide", "Crea l&#39;account ed entra")
     get register_path, headers: italian
-    expect(doc.at_css("h1").text).to eq("Crea account")
+    expect(doc.at_css("h1").text).to eq("Entra in famiglia")
     get family_join_path("unknown"), headers: italian
-    expect(doc.at_css("h1").text).to eq("Questo link non funziona")
+    expect(doc.at_css("h1").text).to eq("Questo invito non funziona")
 
     login_as(owner)
     post family_link_path, headers: italian
@@ -498,6 +477,6 @@ RSpec.describe "Family join links", type: :request do
     family.invite!(person)
     login_as(person)
     get family_path, headers: italian
-    expect(response.body).to include("ti invita a entrare in", "Crea una famiglia")
+    expect(response.body).to include("ti invita in famiglia", "Accetta")
   end
 end

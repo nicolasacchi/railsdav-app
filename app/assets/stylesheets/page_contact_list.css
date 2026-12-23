@@ -1,0 +1,278 @@
+/* The contact list. Every row has the same height, so that the list has its full
+   length before its rows are there (contact_list_controller.js reads --row-h). */
+@property --row-h { syntax: "<length>"; inherits: true; initial-value: 64px; }
+@layer pages {
+  /* Higher with larger text. Declared a length above, so that the script reads pixels. */
+  .contacts { --row-h: max(64px, 2.75rem + 16px); --index-w: 30px; --pull: 9px; }
+
+  .contacts__head {
+    position: sticky;
+    z-index: 10;
+    top: 0;
+    /* The frame leaves the room of the status bar too; stuck to the edge the head
+       has to fill it itself. */
+    margin-top: calc(-1 * var(--safe-t));
+    padding: calc(var(--s-2) + var(--safe-t)) var(--s-4) 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .contacts__tools { display: flex; gap: var(--s-2); }
+  .contacts__tools .search { flex: 1; min-width: 0; }
+  .contacts__state { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 40px; }
+  .contacts__state .btn { margin-right: calc(-1 * var(--s-3)); }
+  a[data-list-link][aria-busy] { opacity: 0.6; }
+  #contact-active-filters:focus { outline: none; }
+  #contact-active-filters > .count { padding-bottom: var(--s-2); }
+  .contacts__active { display: flex; align-items: center; gap: var(--s-2); margin-inline: calc(-1 * var(--s-4)); padding: 0 var(--s-4) var(--s-2); overflow-x: auto; scrollbar-width: none; }
+  .contacts__active > li { flex: none; }
+  .contacts .chip, .contact-chips .chip { max-width: 100%; }
+  .chip > span:not(.count) { overflow: hidden; text-overflow: ellipsis; }
+  /* Where the search needs the room, the plus has to do; the word stays for screen
+     readers. */
+  @media (max-width: 767.98px), (min-width: 1024px) and (max-width: 1199.98px) {
+    .contacts__new { flex: none; width: 44px; padding: 0; }
+    .contacts__new-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+
+  /* Above the names: who waits for a decision, and the favourites. */
+  .contacts__waiting { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: var(--s-1) var(--s-3) var(--s-1) 22px; border-bottom: 1px solid var(--border); background: var(--accent-soft); color: var(--accent); font-weight: 600; text-decoration: none; }
+  .contacts__waiting > span { flex: 1; }
+  .contacts__waiting:focus-visible { outline-offset: -3px; }
+  .favourites { display: flex; gap: var(--s-1); padding: var(--s-3) var(--s-2) var(--s-2); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+  .favourites > li { flex: none; }
+  .favourite { display: flex; flex-direction: column; align-items: center; gap: 6px; width: max(76px, 4.75rem); padding: var(--s-1); border-radius: var(--r-1); color: var(--text); text-decoration: none; -webkit-touch-callout: none; }
+  .favourite:hover { background: var(--surface-2); color: var(--text); }
+  .favourite:focus-visible { outline-offset: -3px; }
+  .favourite__face { position: relative; display: flex; }
+  .favourite__face > .avatar { width: 52px; height: 52px; }
+  .favourite__face > .icon { position: absolute; right: -4px; bottom: -2px; box-sizing: content-box; padding: 4px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+  .favourite__name { display: -webkit-box; width: 100%; height: 2.25rem; overflow: hidden; font: var(--tiny); text-align: center; overflow-wrap: break-word; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+  /* White down to the bar also when the list is short. */
+  .contacts__body { min-height: calc(100dvh - var(--list-top, 100px) - var(--bar-h) - var(--safe-b)); background: var(--surface); }
+  .contacts__scroll { min-width: 0; }
+  .contacts__scroll:has(+ .contacts__letters > .letter-index) { padding-right: var(--index-w); }
+
+  /* Contacts::Listing::PAGE_SIZE rows. */
+  .contact-block--full { content-visibility: auto; contain-intrinsic-height: calc(100 * var(--row-h)); }
+  .contact-block--full.is-waiting { height: calc(100 * var(--row-h)); }
+  .contact-block.is-waiting {
+    background: repeating-linear-gradient(transparent 0 calc(var(--row-h) - 1px), var(--border) calc(var(--row-h) - 1px) var(--row-h));
+  }
+
+  .contact-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    height: var(--row-h);
+    padding-left: var(--s-4);
+    border-bottom: 1px solid var(--border);
+    scroll-margin-top: 160px;
+    -webkit-touch-callout: none;
+  }
+  .contact-row__main { flex: 1; min-width: 0; }
+  .contact-row :is(.contact-row__name, .contact-row__line, .contact-row__book) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .contact-row__name { display: block; color: var(--text); font-weight: 600; text-decoration: none; }
+  .contact-row__name.muted { color: var(--muted); font-weight: 400; }
+  .contact-row__name::after { content: ""; position: absolute; inset: 0; }
+  .contact-row__name:focus-visible { outline: none; }
+  .contact-row__name:focus-visible::after { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .contact-row__line, .contact-row__book { color: var(--muted); font: var(--small); }
+  .contact-row__book { display: none; flex: 0 1 auto; max-width: 8rem; }
+  .contact-row__star { flex: none; color: var(--accent); }
+  .contact-row__calls { display: flex; flex: none; }
+  .contact-row__call { position: relative; }
+  .contact-row:not(:has(.contact-row__call)) { padding-right: calc(44px + var(--s-3)); }
+  .contact-row__letter { display: none; }
+
+  .contact-row:has(.contact-row__name[aria-current]) { background: var(--accent-soft); }
+  .contact-row:has(:checked) { background: var(--accent-soft); }
+  @media (hover: hover) { .contact-row:not(:has(.contact-row__name[aria-current], :checked)):hover { background: var(--surface-2); } }
+
+  /* The box takes the place of the picture once somebody is choosing. */
+  .contact-row__check { position: absolute; z-index: 1; left: 10px; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; cursor: pointer; opacity: 0; user-select: none; }
+  .contact-row__check input { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
+  .contacts:is(.is-selecting, .has-selection) .contact-row__check, .contact-row__check:focus-within { opacity: 1; }
+  .contacts:is(.is-selecting, .has-selection) .contact-row > .avatar, .contact-row:has(.contact-row__check:focus-within) > .avatar { visibility: hidden; }
+  @media (hover: none) { .contacts:not(.is-selecting, .has-selection) .contact-row__check { pointer-events: none; } }
+  .contacts.is-selecting .contact-row { user-select: none; }
+  .contacts.is-selecting .contact-row__call { visibility: hidden; }
+  @media (hover: hover) {
+    .contacts__select { display: none; }
+    .contact-row:hover .contact-row__check { opacity: 1; }
+    .contact-row:hover > .avatar { visibility: hidden; }
+  }
+
+  /* The thumb index: a stair of tabs cut into the right edge. */
+  .letter-index {
+    position: fixed;
+    z-index: 9;
+    top: calc(var(--list-top, 160px) + var(--s-1));
+    right: var(--safe-r);
+    bottom: calc(var(--bar-h) + var(--safe-b) + var(--s-1));
+    width: var(--index-w);
+    touch-action: none;
+    user-select: none;
+    cursor: pointer;
+    container-type: size;
+  }
+  .letter-index__tabs { display: flex; flex-direction: column; height: 100%; }
+  .letter-index__tabs > li { flex: 1 1 0; min-height: 0; margin-left: calc(var(--step, 0) * var(--stair, 1px)); }
+  .letter-index__tabs > li:nth-child(n+4) { --step: 1; }
+  .letter-index__tabs > li:nth-child(n+7) { --step: 2; }
+  .letter-index__tabs > li:nth-child(n+10) { --step: 3; }
+  .letter-index__tabs > li:nth-child(n+13) { --step: 4; }
+  .letter-index__tabs > li:nth-child(n+16) { --step: 5; }
+  .letter-index__tabs > li:nth-child(n+19) { --step: 6; }
+  .letter-index__tabs > li:nth-child(n+22) { --step: 7; }
+  .letter-index__tabs > li:nth-child(n+25) { --step: 8; }
+  .letter-index__tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    border: solid var(--border);
+    border-width: 0 0 1px 1px;
+    border-radius: 5px 0 0 5px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    /* As large as 27 of them can be, whatever the size of the text; the bubble is for reading. */
+    font: 600 min(13px, 3.6cqh)/1 var(--font);
+    text-decoration: none;
+  }
+  .letter-index__tab.is-empty { background: transparent; color: var(--muted); font-weight: 400; }
+  /* The one the list stands at is pulled out of the stair. */
+  .letter-index__tab[aria-current] {
+    position: relative;
+    z-index: 1;
+    height: calc(100% + 8px);
+    margin: -4px 0 -4px calc(-1 * var(--pull));
+    border-color: var(--accent);
+    border-radius: 7px 0 0 7px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: min(17px, 4.6cqh);
+  }
+  .letter-index__tab:focus-visible { position: relative; z-index: 2; outline-offset: 0; }
+  .letter-index__bubble {
+    position: absolute;
+    top: 0;
+    /* Clear of the thumb that rests on the stair. */
+    right: calc(100% + 44px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    margin-top: -36px;
+    border-radius: 50% 50% 0 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 700 min(2.125rem, 48px)/1 var(--font);
+    pointer-events: none;
+  }
+
+  /* On a phone a row of its own for each: how many, and what to do with them. */
+  .selection-bar { flex-direction: column; align-items: stretch; gap: 0; padding: var(--s-1) var(--s-1) calc(var(--s-1) + var(--safe-b)); }
+  .selection-bar__state { display: flex; align-items: center; gap: var(--s-2); }
+  .selection-bar__state > [data-selection-target="all"] { margin-left: auto; }
+  .selection-bar__actions { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; }
+  .selection-bar__actions > .btn { flex-direction: column; gap: 3px; min-height: 52px; min-width: 0; padding: var(--s-1) 0; font: 600 min(0.8125rem, 4.2vw)/1.4 var(--font); }
+  @media (max-width: 767.98px) {
+    /* It is higher than the navigation it covers. */
+    .contacts:has(> .selection-bar:not([hidden])) { --bar-h: 106px; padding-bottom: 42px; }
+  }
+  @media (min-width: 768px) and (max-width: 1023.98px) {
+    .contacts:has(> .selection-bar:not([hidden])) .letter-index { --bar-h: 58px; }
+  }
+  .selection-bar__new-group { padding: var(--s-2) var(--s-3); }
+
+  .contacts__detail { display: none; }
+  /* What is still there is not the contact that was asked for. */
+  #contact-detail { max-width: 760px; margin-inline: auto; }
+  #contact-detail[busy] { opacity: 0.5; pointer-events: none; transition: opacity var(--quick) 200ms; }
+  .contacts__pages { padding: var(--s-4); }
+
+  /* In the sidebar (40_shell.css has its lines). */
+  .side-link > .icon:first-child { margin-left: 1px; color: var(--muted); }
+  .side-link > .icon[class*="policy-icon"]:first-child { color: revert-layer; }
+  .side-link[aria-current] > .icon:first-child { color: inherit; }
+  .side-link > .icon:last-child { margin-left: auto; }
+  .side-link > .count + .icon:last-child { margin-left: 0; }
+  .side-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: 36px; padding: var(--s-1) var(--s-2); border-radius: var(--r-1); color: var(--text-2); font: 0.9375rem/1.25rem var(--font); list-style: none; cursor: pointer; }
+  .side-fold > summary::-webkit-details-marker { display: none; }
+  .side-fold > summary:hover { background: var(--surface-2); color: var(--text); }
+  .side-fold > summary:focus-visible { outline-offset: -3px; }
+  .side-fold > summary > .icon { color: var(--muted); transition: rotate var(--quick); }
+  .side-fold[open] > summary > .icon { rotate: 180deg; }
+  .side-fold > .side-link { margin-left: var(--s-3); }
+
+  /* In the sheet. */
+  .contact-chips__parts { display: contents; }
+  .contact-chips > section + section { margin-top: var(--s-5); }
+  .contact-chips h3 { margin-bottom: var(--s-2); }
+  .contact-chips__foot .btn--primary { flex: 1; }
+
+  /* Nobody in the list yet, or nobody found. */
+  .contacts-start { max-width: 32rem; margin-inline: auto; padding: var(--s-6) 0; }
+  .contacts-start h2 { padding: 0 var(--s-4) var(--s-3); }
+  .contacts-start .row > .icon:first-child { color: var(--accent); }
+  .contacts-start .row > .icon:last-child { color: var(--muted); }
+  .contacts__ways { justify-content: center; }
+  .contacts__ways > .btn { max-width: 100%; }
+  .contacts__ways > .btn > span { min-width: 0; overflow-wrap: anywhere; }
+  .contacts:has(.empty) .contacts__select { display: none; }
+  .contacts:has(.contacts-start) :is(.contacts__filter, .contacts__new, .contacts__select) { display: none; }
+
+  .keys { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
+  .keys > div { display: grid; grid-template-columns: 9.5rem 1fr; align-items: center; gap: var(--s-3); }
+  .keys dt { display: flex; gap: var(--s-1); }
+  .keys kbd { min-width: 28px; padding: 2px var(--s-2); border: 1px solid var(--border-control); border-radius: 6px; background: var(--surface-2); font: 600 0.875rem/1.25rem var(--font); text-align: center; }
+
+  @media (scripting: enabled) { .contacts__pages { display: none; } }
+  @media (scripting: none) {
+    .contact-block.is-waiting, .contact-row__check, .contacts__select, .contacts__detail { display: none; }
+  }
+
+  @media (min-width: 768px) {
+    .contacts { --row-h: max(56px, 2.75rem + 8px); --index-w: 46px; --stair: 2px; --pull: 9px; }
+    .contact-row { padding-left: 36px; }
+    .contact-row__check { left: 30px; }
+    .contact-row__letter { position: absolute; left: 0; display: block; width: 36px; color: var(--accent); font: 700 1rem/1 var(--font); text-align: center; }
+    .contact-row__book { display: block; }
+    .contacts__waiting { padding-left: 42px; }
+    .favourites { padding-left: 20px; }
+    .selection-bar { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-4); }
+    .selection-bar__state > [data-selection-target="all"] { margin-left: 0; }
+    .selection-bar__state > strong { white-space: nowrap; }
+    .selection-bar__actions { display: flex; }
+    .selection-bar__actions > .btn { flex-direction: row; gap: var(--s-2); min-height: 40px; padding: var(--s-1) var(--s-3); font-size: 0.875rem; }
+  }
+
+  /* The contact beside the list, each with its own scrolling. */
+  @media (min-width: 1024px) {
+    body:has(.contacts) { overflow: hidden; }
+    .contacts { display: grid; grid-template: minmax(0, 1fr) auto / clamp(22rem, 45.5%, 46rem) minmax(0, 1fr); height: 100dvh; }
+    .contacts__list { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--border); background: var(--surface); }
+    .contacts__head { position: static; }
+    .contacts__filter, .contacts__waiting { display: none; }
+    .selection-bar { grid-column: 1 / -1; }
+    .contacts__body { position: relative; flex: 1; min-height: 0; }
+    .contacts__scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    .contact-row { scroll-margin-top: 0; }
+    .contact-row__book { display: none; }
+    .letter-index { position: absolute; inset: var(--s-1) 0 var(--s-1) auto; }
+    .contacts__scroll:has(+ .contacts__letters > .letter-index) { padding-right: 0; margin-right: var(--index-w); }
+    .contacts__detail { display: block; min-width: 0; padding: var(--s-5); overflow-y: auto; overscroll-behavior: contain; }
+  }
+  @media (min-width: 1024px) and (scripting: none) {
+    .contacts { grid-template-columns: 1fr; }
+    .contacts__detail { display: none; }
+  }
+  @media (min-width: 1024px) {
+    .contacts:has(.contacts-start) { grid-template-columns: 1fr; }
+    .contacts:has(.contacts-start) .contacts__detail { display: none; }
+  }
+  @media (min-width: 1360px) { .contact-row__book { display: block; } }
+}

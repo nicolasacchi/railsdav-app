@@ -1,0 +1,22 @@
+<%# locals: (password_step:) -%>
+<%= password_step %>
+<li class="step">
+  <div class="step__body stack">
+    <h2><%= t("phone_setups.show.iphone_download_heading") %></h2>
+    <p><%= t("phone_setups.show.iphone_download") %></p>
+    <%= link_to apple_profile_phone_setup_path, class: "btn" do %><%= icon "download" %><%= t("phone_setups.show.iphone_button") %><% end %>
+  </div>
+</li>
+<li class="step">
+  <div class="step__body stack">
+    <h2><%= t("phone_setups.show.iphone_install_heading") %></h2>
+    <p><%= t("phone_setups.show.iphone_install") %></p>
+    <p class="muted"><%= t("phone_setups.show.iphone_unsigned") %></p>
+  </div>
+</li>
+<li class="step">
+  <div class="step__body stack">
+    <h2><%= t("phone_setups.show.iphone_password_heading") %></h2>
+    <p><%= t("phone_setups.show.iphone_password") %></p>
+  </div>
+</li>

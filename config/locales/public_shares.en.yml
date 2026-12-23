@@ -1,13 +1,16 @@
 en:
   public_shares:
     show:
-      shared_by_html: "Shared by <strong>%{username}</strong> — %{contacts}"
-      contacts:
-        one: "1 contact"
-        other: "%{count} contacts"
-      empty: "No contacts in this address book."
-      encrypted: "[Encrypted Contact]"
-      pages: "Pages"
-      previous: "« Prev"
-      next: "Next »"
-      page_of: "Page %{page} of %{pages}"
+      shared_by_html: "Shared by <strong>%{username}</strong> · %{people}"
+      list: "People"
+      search: "Search for a name or number"
+      nobody_found: "Nobody found for \"%{query}\"."
+      show_all: "Show everybody"
+      download_all: "Download all (vCard)"
+      wait: "Too many downloads in a row. Try again in a minute."
+      empty: "There is nobody in this address book yet."
+      encrypted: "Encrypted contact"
+      unnamed: "No name"
+      call: "Call %{name}"
+      write_to: "Write to %{name}"
+      save: "Save to my contacts"

@@ -1,0 +1,20 @@
+<%# Whether the books are looked at one by one or as one, and what that means. %>
+<section class="scope" aria-label="<%= t(".label") %>">
+  <nav class="segmented" aria-label="<%= t(".label") %>">
+    <%= link_to t(".within"), duplicates_path, class: "segmented__item", "aria-current": ("true" unless @across_books) %>
+    <%= link_to t(".across"), duplicates_path(across: 1), class: "segmented__item", "aria-current": ("true" if @across_books) %>
+  </nav>
+  <% if @across_books %>
+    <p class="scope__text"><%= t(".across_text") %></p>
+    <div class="cluster" role="group" aria-label="<%= t(".keep_in") %>">
+      <span class="small"><%= t(".keep_in") %></span>
+      <% @books.each do |book| %>
+        <%= link_to book.displayname, duplicates_path(across: 1, book: book.id), class: "chip", "aria-current": ("true" if @book == book) %>
+      <% end %>
+    </div>
+  <% elsif @book %>
+    <p class="scope__text"><%= t(".within_book", book: @book.displayname) %> <%= link_to t(".all_books"), duplicates_path %></p>
+  <% else %>
+    <p class="scope__text"><%= t(".within_text") %></p>
+  <% end %>
+</section>

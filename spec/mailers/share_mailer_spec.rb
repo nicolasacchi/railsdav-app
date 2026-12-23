@@ -23,9 +23,9 @@ RSpec.describe ShareMailer, type: :mailer do
       mail = I18n.with_locale(:en) { described_class.invitation_existing_user(share).message }
 
       expect(mail.subject).to eq("owner ha condiviso una rubrica con te")
-      expect(mail.text_part.decoded).to include('owner ha condiviso con te la rubrica "Amici & <parenti>" (sola lettura).')
+      expect(mail.text_part.decoded).to include('owner ha condiviso con te la rubrica "Amici & <parenti>" (puoi vedere i contatti).')
       expect(mail.html_part.decoded)
-        .to include("<strong>owner</strong> ha condiviso con te la rubrica <strong>Amici &amp; &lt;parenti&gt;</strong> (sola lettura).")
+        .to include("<strong>owner</strong> ha condiviso con te la rubrica <strong>Amici &amp; &lt;parenti&gt;</strong> (puoi vedere i contatti).")
     end
 
     it "finds the language of an invitee who registered after the first invitation" do

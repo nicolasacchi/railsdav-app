@@ -1,0 +1,16 @@
+<%# locals: (listing:) %>
+<%# What limits the list, each to be taken away again. %>
+<% active = active_contact_filters(listing) %>
+<% if active.any? %>
+  <ul class="contacts__active">
+    <% active.each do |without, text, picture| %>
+      <li><%= contact_filter_link(text, contact_list_path(listing, **without), key: "active", current: true, chip: true, picture: picture) %></li>
+    <% end %>
+    <% if active.many? %>
+      <li><%= link_to t("contact_lists.clear_filters"), all_contacts_path({ q: listing.query.presence }.compact), class: "btn btn--quiet btn--sm", data: { list_link: "clear" } %></li>
+    <% end %>
+  </ul>
+<% end %>
+<% if listing.query.present? && listing.shown_books.any?(&:encryption_enabled?) %>
+  <p class="count"><%= t("contact_lists.encrypted_not_searched") %></p>
+<% end %>

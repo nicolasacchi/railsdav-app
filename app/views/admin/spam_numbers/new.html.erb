@@ -1,45 +1,33 @@
-<% content_for :title, t(".title") %>
-<%= render "admin/nav" %>
+<div class="page page--wide">
+  <%= render "admin/nav" %>
 
-<div class="container">
-  <div class="page-header">
-    <h1><%= t(".title") %></h1>
+  <div class="page-head">
+    <%= page_title t(".title") %>
   </div>
 
-  <div class="card">
-    <h2><%= t(".single") %></h2>
-    <%= form_with model: @spam_number, url: admin_spam_numbers_path, method: :post, local: true do |f| %>
-      <%= render "shared/form_errors", record: @spam_number %>
+  <div class="stack admin-narrow">
+    <%= form_with model: @spam_number, url: admin_spam_numbers_path, class: "panel stack" do |f| %>
+      <%= admin_field f, :phone, :telephone_field, hint: t(".phone_hint"), required: true, autofocus: @bulk_error.nil?, autocomplete: "off" %>
+      <%= admin_field f, :notes, :text_area, hint: t(".notes_hint"), class: "textarea", rows: 2 %>
 
-      <div class="form-group">
-        <%= f.label :phone, t(".phone") %>
-        <%= f.text_field :phone, autofocus: true, placeholder: "+393331234567" %>
-      </div>
-      <div class="form-group">
-        <%= f.label :notes %>
-        <%= f.text_area :notes, rows: 3 %>
-      </div>
-
-      <div class="actions">
-        <%= f.submit t(".submit"), class: "btn btn-primary" %>
-        <%= link_to t(".cancel"), admin_spam_numbers_path, class: "btn" %>
+      <div class="cluster">
+        <%= f.button t(".submit"), class: "btn btn--primary" %>
+        <%= link_to t("admin.cancel"), admin_spam_numbers_path, class: "btn btn--quiet" %>
       </div>
     <% end %>
-  </div>
 
-  <div class="card" style="margin-top: 1.5rem;">
-    <h2><%= t(".bulk") %></h2>
-    <p class="text-muted" id="bulk-hint"><%= t(".bulk_hint") %></p>
-    <%= form_tag admin_spam_numbers_path, method: :post, local: true do %>
-      <div class="form-group">
-        <label for="bulk_phones"><%= t(".bulk_phones") %></label>
-        <textarea name="bulk_phones" id="bulk_phones" required aria-describedby="bulk-hint" rows="8" style="width: 100%; font-family: monospace;"
-                  placeholder="+393331111111&#10;+393332222222&#10;..."></textarea>
-      </div>
-      <div class="actions">
-        <button type="submit" class="btn btn-primary"><%= t(".import") %></button>
-        <%= link_to t(".cancel"), admin_spam_numbers_path, class: "btn" %>
-      </div>
-    <% end %>
+    <details class="panel disclosure"<%= " open" if @bulk_error %>>
+      <summary><%= t(".bulk") %><%= icon "chevron-down" %></summary>
+      <%= form_with url: admin_spam_numbers_path, class: "stack" do %>
+        <div class="field">
+          <label class="field__label" for="bulk_phones"><%= t(".bulk_phones") %></label>
+          <textarea class="textarea" name="bulk_phones" id="bulk_phones" rows="8" required
+                    aria-describedby="bulk-hint<%= " bulk-error" if @bulk_error %>"<% if @bulk_error %> aria-invalid="true" autofocus<% end %>><%= "\n" + @bulk_phones.to_s %></textarea>
+          <span class="field__hint" id="bulk-hint"><%= t(".bulk_hint") %></span>
+          <% if @bulk_error %><span class="field__error" id="bulk-error"><%= @bulk_error %></span><% end %>
+        </div>
+        <div class="cluster"><button class="btn"><%= t(".import") %></button></div>
+      <% end %>
+    </details>
   </div>
 </div>

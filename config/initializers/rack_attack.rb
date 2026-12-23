@@ -90,8 +90,16 @@ Rack::Attack.throttle("call events api per ip", limit: 120, period: 1.minute) do
   req.ip if req.path.start_with?("/api/call_events") && req.post?
 end
 
+# A list of contacts asks for up to a hundred pictures at once. Counted with the
+# pages, they would lock somebody out who only scrolls.
+contact_photo_request = ->(req) { req.get? && req.path.match?(%r{\A/addressbooks/[^/]+/contacts/[^/]+/photo\z}) }
+
+Rack::Attack.throttle("contact photos per ip", limit: 1500, period: 1.minute) do |req|
+  req.ip if contact_photo_request.call(req)
+end
+
 Rack::Attack.throttle("requests per ip", limit: 300, period: 1.minute) do |req|
-  req.ip unless dav_request.call(req)
+  req.ip unless dav_request.call(req) || contact_photo_request.call(req)
 end
 
 Rack::Attack.throttled_responder = lambda do |request|

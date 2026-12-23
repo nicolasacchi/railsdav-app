@@ -1,0 +1,101 @@
+<%
+  days = ContactVersion::KEPT_FOR.in_days.to_i
+  here = trash_path({ q: @q.presence, operation: @operation&.id }.compact)
+%>
+<div class="page">
+  <header class="page-head">
+    <div>
+      <% if @operation %>
+        <%= link_to trash_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".title") %><% end %>
+      <% else %>
+        <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
+      <% end %>
+      <%= page_title(@operation ? operation_label(@operation) : t(".title")) %>
+    </div>
+    <% if @deleted_count.positive? && @q.empty? && @operation.nil? %>
+      <%= button_to t(".empty_trash"), trash_path, method: :delete, class: "btn btn--quiet btn--danger",
+            data: { turbo_confirm: t(".empty_confirm", count: @deleted_count, number: number_with_delimiter(@deleted_count)) } %>
+    <% end %>
+    <% if @operation %>
+      <p class="page-head__sub"><%= t(".together_text", count: @pagy.count, number: number_with_delimiter(@pagy.count), left: trash_time_left(@operation.created_at)) %></p>
+    <% elsif @deleted_count.positive? %>
+      <p class="page-head__sub"><%= t(".intro", days: days) %></p>
+    <% end %>
+  </header>
+
+  <div class="stack">
+    <% if @operation&.undoable? %>
+      <div><%= button_to t(".restore_all"), restore_trash_path, params: { operation_id: @operation.id }, class: "btn btn--primary",
+                 form: { data: { turbo_confirm: t("operations.show.undo_confirm") } } %></div>
+    <% elsif @deleted_count.positive? && @operation.nil? %>
+      <%= form_with url: trash_path, method: :get, class: "input-group", role: "search" do %>
+        <div class="search trash__search"><%= icon "search" %><%= search_field_tag :q, @q, id: nil, class: "input", placeholder: t(".search"), "aria-label": t(".search"), autocomplete: "off" %></div>
+        <button class="btn"><%= t(".search_submit") %></button>
+      <% end %>
+    <% end %>
+
+    <% if @deleted_count.zero? %>
+      <%= render "shared/empty", icon: "trash", text: t(".empty", days: days) %>
+    <% elsif @q.present? && @versions.empty? %>
+      <%= render "shared/empty", icon: "search", text: t(".no_match", query: @q), action: link_to(t(".show_all"), trash_path, class: "btn") %>
+    <% end %>
+
+    <% if @together.any? && @q.empty? && @operation.nil? && @pagy.page == 1 %>
+      <section class="stack" aria-labelledby="trash-together">
+        <h2 id="trash-together"><%= t(".together") %></h2>
+        <div class="panel">
+          <ul class="rows">
+            <% @together.each do |operation, count| %>
+              <li class="row">
+                <div class="row__main">
+                  <p class="row__title"><%= link_to operation_label(operation), trash_path(operation: operation.id) %></p>
+                  <p class="row__sub"><%= t(".cards", count: count, number: number_with_delimiter(count)) %>, <%= call_moment(operation.created_at) %> · <%= trash_time_left(operation.created_at) %></p>
+                </div>
+                <% if operation.undoable? %>
+                  <div class="row__end">
+                    <%= button_to restore_trash_path, params: { operation_id: operation.id }, class: "btn btn--sm", form: { data: { turbo_confirm: t("operations.show.undo_confirm") } } do %><%= t(".restore_all") %><span class="visually-hidden">: <%= operation_label(operation) %></span><% end %>
+                  </div>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      </section>
+    <% end %>
+
+    <% if @versions.any? %>
+      <section class="stack" data-controller="choice" data-action="change->choice#change"<% if @together.any? && @q.empty? && @operation.nil? %> aria-labelledby="trash-single"<% end %>>
+        <% if @together.any? && @q.empty? && @operation.nil? %><h2 id="trash-single"><%= t(".single") %></h2><% end %>
+        <div class="panel">
+          <label class="check choice__all" data-choice-target="all" hidden><input type="checkbox"><span><%= t(@pagy.pages > 1 ? ".all_of_page" : ".all") %></span></label>
+          <ul class="rows">
+            <% @versions.each do |version| %>
+              <% name = version_name(version) %>
+              <li class="row deleted">
+                <%# The boxes belong to the form of the bar: each row has a form of
+                    its own, and forms cannot stand inside one another. %>
+                <label class="deleted__choose">
+                  <%= check_box_tag "version_ids[]", version.id, false, id: "version_#{version.id}", form: "restore_chosen", data: { choice_target: "box" } %>
+                  <span class="row__main">
+                    <span class="row__title"><%= name %></span>
+                    <% if (hint = trash_hint(version)) %><span class="row__sub"><%= hint %></span><% end %>
+                    <span class="row__sub"><%= t(".deleted_html", moment: call_moment(version.created_at), origin: version_origin(version)) %> · <%= trash_time_left(version.created_at) %><% if @several_books %> · <%= version.addressbook.displayname %><% end %></span>
+                  </span>
+                </label>
+                <div class="row__end">
+                  <%= button_to restore_trash_path, params: { version_ids: [version.id], return_to: here }, class: "btn btn--sm", "aria-label": t(".restore_one", name: name) do %><%= t(".restore") %><% end %>
+                </div>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+        <%= render "shared/pagination", pagy: @pagy, path: ->(page) { trash_path({ q: @q.presence, operation: @operation&.id, page: page }.compact) } %>
+        <%= form_with url: restore_trash_path, id: "restore_chosen", class: "bottom-bar choice__bar", data: { choice_target: "bar" } do %>
+          <%= hidden_field_tag :return_to, here, id: nil %>
+          <button class="btn btn--primary"><span data-choice-target="label" data-one="<%= t(".restore_count", count: 1, number: 1) %>" data-other="<%= t(".restore_count", count: 2, number: "{n}") %>"><%= t(".restore_chosen") %></span></button>
+          <button type="button" class="btn btn--quiet choice__clear" data-action="choice#clear"><%= t("tidy.cards.clear") %></button>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+</div>

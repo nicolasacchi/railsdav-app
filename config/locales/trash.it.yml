@@ -1,0 +1,52 @@
+it:
+  trash:
+    undo: "Annulla"
+    # %{number} è %{count} scritto con i punti: 4.200.
+    days_left:
+      one: "ancora 1 giorno"
+      other: "ancora %{count} giorni"
+    last_day: "ultimo giorno"
+
+    show:
+      title: "Cestino"
+      back: "Riordina"
+      intro: "Quello che elimini resta qui %{days} giorni, poi sparisce per sempre."
+      empty: "Il Cestino è vuoto. Quello che elimini resta qui %{days} giorni."
+      no_match: "Nel Cestino non c'è nessuno che si chiama «%{query}»."
+      show_all: "Mostra tutto"
+      search: "Cerca per nome"
+      search_submit: "Cerca"
+      together: "Eliminate insieme"
+      single: "Una alla volta"
+      cards:
+        one: "1 scheda"
+        other: "%{number} schede"
+      together_text:
+        one: "1 scheda eliminata in una volta sola, %{left}."
+        other: "%{number} schede eliminate in una volta sola, %{left}."
+      deleted_html: "eliminato %{moment} %{origin}"
+      all: "Seleziona tutti"
+      all_of_page: "Seleziona tutti quelli di questa pagina"
+      restore: "Ripristina"
+      restore_one: "Ripristina %{name}"
+      restore_all: "Ripristina tutte"
+      restore_chosen: "Ripristina quelli scelti"
+      restore_count:
+        one: "Ripristina 1 contatto"
+        other: "Ripristina %{number} contatti"
+      empty_trash: "Svuota il Cestino"
+      empty_confirm:
+        one: "Eliminare per sempre 1 scheda? Non si potrà più recuperare, nemmeno annullando un'unione di doppioni."
+        other: "Eliminare per sempre %{number} schede? Non si potranno più recuperare, nemmeno annullando un'unione di doppioni."
+
+    restore:
+      restored:
+        one: "%{name}: contatto ripristinato."
+        other: "%{count} contatti ripristinati."
+      nothing_chosen: "Non è stato ripristinato nulla. Scegli almeno un contatto che è ancora nel Cestino."
+
+    destroy:
+      emptied:
+        zero: "Il Cestino era già vuoto."
+        one: "Cestino svuotato: 1 scheda eliminata per sempre."
+        other: "Cestino svuotato: %{count} schede eliminate per sempre."

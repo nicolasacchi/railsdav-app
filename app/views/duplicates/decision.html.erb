@@ -1,0 +1,61 @@
+<%# The clear cases as one decision, with examples of what comes out. %>
+<%
+  people = number_with_delimiter(@safe.size)
+  cards = number_with_delimiter(@cards)
+  days = ContactVersion::KEPT_FOR.in_days.to_i
+%>
+<div class="page page--wide">
+  <header class="page-head">
+    <div>
+      <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
+      <%= page_title(t(".title")) %>
+    </div>
+  </header>
+
+  <div class="stack">
+    <%= render "duplicates/scope" if @books.many? %>
+
+    <% if @running %>
+      <%= render "operations/operation", operation: @running %>
+    <% else %>
+      <section class="panel stack decision" aria-labelledby="duplicates-safe">
+        <h2 id="duplicates-safe" class="decision__title"><%= t(".heading", count: @safe.size, number: people) %></h2>
+        <p><%= t(".text", cards: cards, people: people) %></p>
+        <div class="cluster decision__act">
+          <%= button_to t(".merge_all"), merge_all_duplicates_path, params: page_options, class: "btn btn--primary",
+                form: { data: { turbo_confirm: t(@across_books ? ".confirm_across" : ".confirm", count: @safe.size, number: people, cards: cards, days: days, book: @book&.displayname) } } %>
+          <p class="small muted"><%= t(".undo", days: days) %></p>
+        </div>
+      </section>
+    <% end %>
+
+    <% if @doubtful_count.positive? %>
+      <div class="panel">
+        <ul class="rows">
+          <li class="row">
+            <div class="row__main">
+              <p class="row__title"><%= link_to t(".doubtful", count: @doubtful_count, number: number_with_delimiter(@doubtful_count)), duplicates_path(**page_options, page: 1) %></p>
+              <p class="row__sub"><%= t(".doubtful_text") %></p>
+            </div>
+            <div class="row__end"><%= icon "chevron-right" %></div>
+          </li>
+        </ul>
+      </div>
+    <% end %>
+
+    <% unless @running %>
+      <section class="stack examples" id="examples" aria-labelledby="duplicates-examples">
+        <div class="cluster examples__head">
+          <h2 id="duplicates-examples"><%= t(".examples") %></h2>
+          <% if @safe.size > DuplicatesController::EXAMPLE_POOL %>
+            <%= link_to t(".other_examples"), duplicates_path(**page_options, examples: params[:examples].to_i + 1, anchor: "examples"), class: "btn btn--quiet btn--sm" %>
+          <% end %>
+        </div>
+        <% @examples.each do |cluster| %>
+          <%= render "duplicates/example", contacts: cluster.contacts, keeper: Contacts::Merger.best_keeper(cluster.contacts, to: (@book if @across_books)) %>
+        <% end %>
+      </section>
+    <% end %>
+    <%= render "duplicates/notes" %>
+  </div>
+</div>

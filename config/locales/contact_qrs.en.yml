@@ -1,0 +1,11 @@
+en:
+  contact_qrs:
+    show:
+      title: "QR code of %{name}"
+      unnamed: "No name"
+      instructions: "Point the camera of the other phone at the code and save the contact."
+      contents: "It holds the name, numbers, e-mails and company. Notes, photo, groups stay here."
+      shortened: "This is a long card: it holds only what there was room for, starting with the name and the first number."
+      label: "QR code to save the contact %{name}"
+      back: "Back to the card"
+      unavailable: "A QR code cannot be made for this card."

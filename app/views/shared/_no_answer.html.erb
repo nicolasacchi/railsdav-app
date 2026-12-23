@@ -1,0 +1,8 @@
+<%# The message for a request without an answer. app/javascript/lib/flash.js puts it
+    in the place of shared/_flash. %>
+<template id="no-answer">
+  <div class="toast toast--alert" data-controller="toast" data-no-answer>
+    <div class="toast__text" role="alert"><%= t("ui.no_answer.text") %></div>
+    <button type="button" class="btn btn--icon toast__close" data-action="toast#close" aria-label="<%= t("ui.close") %>"><%= icon "x" %></button>
+  </div>
+</template>

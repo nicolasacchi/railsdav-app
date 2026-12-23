@@ -1,0 +1,6 @@
+<%# locals: (card:) %>
+<% first_name, last_name = Contacts::Suggestions.name(card) if card %>
+<%= text_field_tag :first_name, first_name, id: nil, class: "input", required: true, autocomplete: "off", autocapitalize: "words",
+      placeholder: t("tidy.cards.unnamed.first_name"), "aria-label": t("tidy.cards.unnamed.first_name") %>
+<%= text_field_tag :last_name, last_name, id: nil, class: "input", autocomplete: "off", autocapitalize: "words",
+      placeholder: t("tidy.cards.unnamed.last_name"), "aria-label": t("tidy.cards.unnamed.last_name") %>

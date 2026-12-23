@@ -1,10 +1,49 @@
 require "rails_helper"
 
 RSpec.describe "Account security", type: :request do
+  include ActiveSupport::Testing::TimeHelpers
+
   let(:user) { create(:user) }
 
   def login_as(account, password: "password123")
     post login_path, params: { email: account.email, password: password }
+  end
+
+  describe "a form from before the session ended" do
+    let(:page) { "http://www.example.com/addressbooks/default/contacts/new" }
+
+    around do |example|
+      login_as(user)
+      forgery_protection = ActionController::Base.allow_forgery_protection
+      ActionController::Base.allow_forgery_protection = true
+      example.run
+    ensure
+      ActionController::Base.allow_forgery_protection = forgery_protection
+    end
+
+    it "changes nothing and brings its page back when the user has signed in again" do
+      expect { post addressbook_contacts_path("default"), params: { first_name: "Ada" }, headers: { "Referer" => page } }
+        .not_to change(Contact, :count)
+
+      expect(response).to redirect_to(page)
+      expect(flash[:alert]).to include("nothing was saved")
+    end
+
+    it "leads to the login page and back to its page when nobody is signed in" do
+      reset!
+      post addressbook_contacts_path("default"), params: { first_name: "Ada" }, headers: { "Referer" => page }
+      expect(response).to redirect_to(login_path)
+
+      ActionController::Base.allow_forgery_protection = false
+      login_as(user)
+      expect(response).to redirect_to("/addressbooks/default/contacts/new")
+    end
+
+    it "is not sent to another site by the address it came from" do
+      post addressbook_contacts_path("default"), headers: { "Referer" => "https://elsewhere.example/form" }
+
+      expect(response).to redirect_to(all_contacts_path)
+    end
   end
 
   describe "sessions and the password" do
@@ -30,6 +69,178 @@ RSpec.describe "Account security", type: :request do
     end
   end
 
+  describe "staying signed in on a device" do
+    let(:phone) { "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1" }
+    let(:computer) { "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15" }
+    let(:stay_cookie) { "_railsdav_app_stay" }
+
+    def stay_signed_in(account = user)
+      post login_path, params: { email: account.email, password: "password123", stay: "1" }
+    end
+
+    def restart_browser
+      cookies.delete("_railsdav_app_session")
+    end
+
+    # The line that sets the cookie in the present answer.
+    def cookie_line
+      Array(response.headers["Set-Cookie"]).flat_map { |lines| lines.split("\n") }.find { |line| line.start_with?("#{stay_cookie}=") }
+    end
+
+    def expect_signed_out
+      get all_contacts_path
+      expect(response).to redirect_to(login_path)
+    end
+
+    it "is ticked on a phone, not on a computer, and keeps the user's choice after a mistake" do
+      ticked = -> { response.parsed_body.at_css(%(input[type="checkbox"][name="stay"]))["checked"].present? }
+
+      get login_path, headers: { "User-Agent" => phone }
+      expect(ticked.call).to be(true)
+      get login_path, headers: { "User-Agent" => computer }
+      expect(ticked.call).to be(false)
+
+      post login_path, params: { email: user.email, password: "wrong" }, headers: { "User-Agent" => phone }
+      expect(ticked.call).to be(false)
+      expect(cookie_line).to be_nil
+    end
+
+    it "opens a new session after the browser was closed" do
+      stay_signed_in
+      expect(cookie_line.downcase).to include("httponly", "samesite=lax")
+      expect(cookie_line).not_to include(user.password_salt.last(10))
+
+      restart_browser
+      get all_contacts_path
+      expect(response).to have_http_status(:ok)
+
+      # An ordinary session, which needs the cookie no more.
+      cookies.delete(stay_cookie)
+      get all_contacts_path
+      expect(response).to have_http_status(:ok)
+    end
+
+    it "ends with the browser when it was not chosen, also after an earlier time when it was" do
+      stay_signed_in
+      login_as(user)
+
+      restart_browser
+      expect_signed_out
+    end
+
+    it "ends on every device with a new password, except where it was changed" do
+      stay_signed_in
+      old_cookie = cookies[stay_cookie]
+      patch profile_path, params: { section: "password", current_password: "password123", user: { password: "a-new-password" } }
+
+      restart_browser
+      get all_contacts_path
+      expect(response).to have_http_status(:ok)
+
+      reset!
+      cookies[stay_cookie] = old_cookie
+      expect_signed_out
+    end
+
+    it "refuses a cookie that was changed, or made for somebody who is gone" do
+      stay_signed_in
+      cookie = cookies[stay_cookie]
+      reset!
+      cookies[stay_cookie] = cookie.sub(/\A./) { |first| first == "A" ? "B" : "A" }
+      expect_signed_out
+
+      user.destroy!
+      reset!
+      cookies[stay_cookie] = cookie
+      expect_signed_out
+    end
+
+    it "is over when the user logs out or deletes the account" do
+      stay_signed_in
+      delete logout_path
+      expect(cookies[stay_cookie]).to be_blank
+      restart_browser
+      expect_signed_out
+
+      stay_signed_in
+      delete profile_path, params: { password: "password123" }
+      expect(cookies[stay_cookie]).to be_blank
+    end
+
+    it "lasts 60 days from the last visit, renewed with a page once a day and never with pictures or rows" do
+      stay_signed_in
+      first = cookies[stay_cookie]
+      get all_contacts_path
+      expect(cookie_line).to be_nil
+
+      travel 50.days do
+        restart_browser
+        photo = addressbook_contact_photo_path("default", "a.vcf")
+        { photo => "image", contact_rows_path => "empty" }.each do |path, destination|
+          get path, headers: { "Sec-Fetch-Dest" => destination }
+          expect(response).not_to redirect_to(login_path)
+          expect(response.headers["Set-Cookie"]).to be_blank
+        end
+
+        get all_contacts_path
+        expect(cookie_line).to be_present
+        get all_contacts_path
+        expect(cookie_line).to be_nil
+      end
+      renewed = cookies[stay_cookie]
+
+      travel 61.days do
+        reset!
+        cookies[stay_cookie] = first
+        expect_signed_out
+        reset!
+        cookies[stay_cookie] = renewed
+        get all_contacts_path
+        expect(response).to have_http_status(:ok)
+      end
+    end
+
+    it "leaves the language of one visitor behind for nobody" do
+      user.update!(locale: "it")
+      stay_signed_in
+      restart_browser
+
+      get all_contacts_path
+      expect(response.parsed_body.at_css("html")["lang"]).to eq("it")
+      expect(I18n.locale).to eq(:en)
+    end
+
+    it "comes with an account made through a family's link on a phone, not on a computer" do
+      family = Family.create_for!(owner: user, name: "Rossi")
+      token = family.create_join_link!
+
+      { phone => "rosa@example.com", computer => "piero@example.com" }.each do |browser, email|
+        reset!
+        get family_join_path(token), headers: { "User-Agent" => browser }
+        post register_path, params: { user: { email: email, password: "password123" } }, headers: { "User-Agent" => browser }
+        expect(response).to redirect_to(phone_setup_path)
+        expect(cookies[stay_cookie].present?).to be(browser == phone)
+      end
+    end
+  end
+
+  describe "signing in after the session was over" do
+    it "leads to the page that was asked for, not to a picture or rows a script asked for" do
+      get tidy_path, headers: { "Sec-Fetch-Dest" => "document" }
+      get addressbook_contact_photo_path("default", "a.vcf"), headers: { "Sec-Fetch-Dest" => "image" }
+      get contact_rows_path(page: 2), headers: { "Sec-Fetch-Dest" => "empty" }
+
+      login_as(user)
+      expect(response).to redirect_to(tidy_path)
+    end
+
+    it "leaves no pages behind in the browser of a shared computer" do
+      login_as(user)
+      delete logout_path
+      expect(response.headers["Clear-Site-Data"]).to eq('"cache"')
+    end
+  end
+
   describe "changing the email address" do
     before { login_as(user) }
 
@@ -39,7 +250,7 @@ RSpec.describe "Account security", type: :request do
       patch profile_path, params: { user: { email: "attacker@example.com" } }
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response.body).to include("Enter your current password to change the email address.")
+      expect(response.body).to include("The current password is not correct")
       expect(user.reload.email).to eq(email)
     end
 
@@ -52,15 +263,85 @@ RSpec.describe "Account security", type: :request do
     it "works with the current password" do
       patch profile_path, params: { user: { email: "moved@example.com" }, current_password: "password123" }
 
-      expect(response).to redirect_to(all_contacts_path)
+      expect(response).to redirect_to(edit_profile_path)
       expect(user.reload.email).to eq("moved@example.com")
     end
 
     it "does not ask for the password when the email is left as it is" do
       patch profile_path, params: { user: { email: user.email, auto_capture_callers: "0" } }
 
-      expect(response).to redirect_to(all_contacts_path)
+      expect(response).to redirect_to(edit_profile_path)
       expect(user.reload.auto_capture_callers).to be(false)
+    end
+  end
+
+  describe "changing the password in the profile" do
+    before { login_as(user) }
+
+    def change_password(current, new = "a-new-password")
+      patch profile_path, params: { section: "password", current_password: current, user: { password: new } }
+    end
+
+    def continue_as(browser)
+      reset!
+      browser.each { |name, value| cookies[name] = value }
+    end
+
+    it "is refused without the current password" do
+      change_password("not-it")
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.at_css("#password .field__error").text).to eq("The current password is not correct")
+      expect(user.reload.authenticate("password123")).to be_truthy
+    end
+
+    it "refuses one that is too short" do
+      change_password("password123", "short")
+
+      expect(response.parsed_body.at_css("#password .field__error").text).to include("too short")
+      expect(user.reload.authenticate("password123")).to be_truthy
+    end
+
+    it "keeps this browser logged in and signs the others out" do
+      this_browser = cookies.to_hash
+      reset!
+      login_as(user)
+      other_browser = cookies.to_hash
+      [other_browser, this_browser].each do |browser|
+        continue_as(browser)
+        get all_contacts_path
+        expect(response).to have_http_status(:ok)
+      end
+
+      change_password("password123")
+
+      expect(response).to redirect_to(edit_profile_path)
+      follow_redirect!
+      expect(response).to have_http_status(:ok)
+      expect(user.reload.authenticate("a-new-password")).to be_truthy
+
+      # An earlier copy of this browser's own cookie is worth nothing either.
+      [other_browser, this_browser].each do |browser|
+        continue_as(browser)
+        get all_contacts_path
+        expect(response).to redirect_to(login_path)
+      end
+    end
+  end
+
+  describe "deleting the account" do
+    before { login_as(user) }
+
+    it "takes the password, and says next to the field when it is wrong" do
+      delete profile_path, params: { password: "wrong" }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body.at_css("#delete[open] .field__error").text).to include("Incorrect password")
+      expect(User.exists?(user.id)).to be(true)
+
+      delete profile_path, params: { password: "password123" }
+      expect(response).to redirect_to(login_path)
+      expect(User.exists?(user.id)).to be(false)
     end
   end
 

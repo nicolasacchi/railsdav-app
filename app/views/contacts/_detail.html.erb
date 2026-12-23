@@ -1,266 +1,93 @@
-<%# locals: contact, display (nil when encrypted), addressbook, calls, group_names %>
-<% owned = addressbook.user_id == current_user.id %>
-<% if owned && (auto_contact = contact.auto_contact) %>
-  <div class="auto-banner<%= ' auto-banner-family' if auto_contact.family? %>">
-    <span>
-      <% if auto_contact.edited_by_user? %>
-        <%= t(".auto_edited") %>
-      <% elsif auto_contact.caller? %>
-        <%= t(".auto_unverified") %>
-      <% elsif auto_contact.source_user %>
-        <%= t(".auto_family", username: auto_contact.source_user.username) %>
+<%# locals: (contact:, display:, addressbook:, calls:, group_names:, groups:, books:) %>
+<%# display: the parsed card, nil when it is encrypted. groups: those of the book
+    the user may see. books: where the contact can be moved or copied to. %>
+<%
+  owned = addressbook.user_id == current_user.id
+  writable = writable_addressbook?(addressbook)
+  route = contact_route_params(addressbook)
+  group_card = display&.kind == "group"
+  auto_contact = contact.auto_contact if owned
+  title, stand_in = contact_title(display)
+  photo = addressbook_contact_photo_path(addressbook.uri, contact.uri, v: contact.photo_version, **route) if contact.has_photo?
+  work = [display&.title, (display&.organization unless display&.organization == title)].compact_blank.join(", ")
+  calling = [display&.nickname.presence&.then { |nickname| t(".nickname", nickname: nickname) }, display&.pronouns.presence].compact.join(" · ")
+  spoken = [display&.phonetic_first_name, display&.phonetic_last_name].compact_blank.join(" ")
+  reaches = display && !group_card ? contact_reaches(display) : []
+%>
+<%= render "contacts/way_back" %>
+<%= tag.article class: "contact stack", data: {
+      controller: "contact-page", contact_page_name_value: title,
+      contact_page_text_value: [title, *reaches.flat_map(&:links).map(&:text)].uniq.join("\n"),
+      contact_page_card_value: export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "vcf", **route),
+      contact_page_photo_text_value: t("contacts.menu.raw_photo", size: "{n}")
+    } do %>
+  <header class="panel contact-head">
+    <div class="contact-head__photo">
+      <% if photo %>
+        <button type="button" popovertarget="card-photo" aria-label="<%= t(".photo_enlarge") %>"><%= avatar(contact, size: :lg) %></button>
+        <div class="contact-photo-view" id="card-photo" popover>
+          <button type="button" popovertarget="card-photo" popovertargetaction="hide" aria-label="<%= t(".photo_close") %>"><%= image_tag photo, alt: title, loading: "lazy" %></button>
+        </div>
       <% else %>
-        <%= t(".auto_former_family") %>
+        <%= contact_picture(contact, display) %>
       <% end %>
-    </span>
-    <%= button_to t(".keep"), confirm_auto_contact_path(auto_contact), class: "btn btn-sm" %>
-  </div>
-<% end %>
-<div class="detail-header">
-  <h2>
-    <%= display&.full_name || contact.uri %>
-    <% if display&.full_name.present? %>
-      <%= render "shared/copy_button", text: display.full_name, label: t(".copy_name") %>
+    </div>
+
+    <div class="contact-head__tools">
+      <% if owned && !group_card %>
+        <% starred = contact.starred_at.present? %>
+        <%= button_to addressbook_contact_star_path(addressbook.uri, contact.uri), method: :patch, params: { starred: starred ? "0" : "1" },
+              class: "btn btn--icon btn--quiet contact-star", aria: { pressed: starred, label: t(".star") }, title: t(".star") do %><%= icon(starred ? "star-filled" : "star") %><% end %>
+      <% end %>
+      <% if writable && display && !group_card %>
+        <%= link_to edit_addressbook_contact_path(addressbook.uri, contact.uri, **route), class: "btn contact-head__edit" do %><%= icon "pencil" %><%= t(".edit") %><% end %>
+      <% end %>
+      <%= render "contacts/menu", contact: contact, display: display, title: (title unless stand_in && display.nil?), addressbook: addressbook, owned: owned, writable: writable,
+                 groups: groups, group_names: group_names, books: books %>
+    </div>
+
+    <div class="contact-head__name">
+      <%= contact_heading title, class: ["contact-head__title", ("is-stand-in" if stand_in)] %>
+      <% if work.present? %><p class="contact-head__work"><%= work %></p><% end %>
+      <% if calling.present? %><p class="contact-head__line"><%= calling %></p><% end %>
+      <% if spoken.present? %><p class="contact-head__line"><%= t(".phonetic", name: spoken) %></p><% end %>
+      <% if stand_in && display && writable && auto_contact.nil? && !group_card %>
+        <p><%= link_to t(".add_name"), edit_addressbook_contact_path(addressbook.uri, contact.uri, **route), class: "contact-head__add" %></p>
+      <% end %>
+      <% unless owned %>
+        <p class="contact-head__owner"><%= icon "users", size: 18 %><span><%= t(writable ? ".shared_writable" : ".shared_read_only", username: addressbook.user.username) %></span></p>
+      <% end %>
+    </div>
+
+    <%= render "contacts/reaches", reaches: reaches, quiet: auto_contact.present? if reaches.any? %>
+  </header>
+
+  <% if display.nil? %>
+    <section class="panel contact-sealed"><%= icon "lock" %><p><%= t(".encrypted_explanation") %></p></section>
+  <% elsif group_card %>
+    <% group = groups.find { |candidate| candidate.name == contact.stored_group_name } %>
+    <section class="panel stack">
+      <p><%= t(".group_card") %></p>
+      <% if group %><p><%= link_to t(".group_members"), all_contacts_path(group_id: group.id), class: "btn", data: { turbo_frame: "_top" } %></p><% end %>
+    </section>
+  <% else %>
+    <% if owned && (display.phones.any? || contact.call_screening_policy) %>
+      <% screening = contact.effective_screening %>
+      <section class="panel">
+        <% if auto_contact %><%= render "contacts/review", auto_contact: auto_contact, contact: contact, addressbook: addressbook, title: title %><% end %>
+        <%= render "shared/call_policy",
+                   url: call_policy_addressbook_contact_path(addressbook.uri, contact.uri),
+                   own: (call_choice(contact) unless screening.automatic?), effective: screening.policy,
+                   source: screening.automatic? ? "automatic" : screening.source,
+                   source_name: { "group" => screening.group, "addressbook" => addressbook.displayname }[screening.source],
+                   level: contact_heading_level + 1 %>
+      </section>
     <% end %>
-  </h2>
-  <% if display&.nickname.present? || display&.pronouns.present? %>
-    <p class="contact-meta">
-      <%= display.nickname if display.nickname.present? %><% if display.nickname.present? && display.pronouns.present? %> &middot; <% end %><%= display.pronouns if display.pronouns.present? %>
-    </p>
-  <% end %>
-  <% if display&.phonetic_first_name.present? || display&.phonetic_last_name.present? %>
-    <p class="contact-meta" style="font-style: italic;"><%= t(".phonetic", name: [display.phonetic_first_name, display.phonetic_last_name].compact.join(" ")) %></p>
-  <% end %>
-  <% if owned && !contact.encrypted? && contact.kind != "group" %>
-    <% screening = contact.effective_screening %>
-    <%= render "shared/call_policy",
-               url: call_policy_addressbook_contact_path(addressbook.uri, contact.uri),
-               own: (call_choice(contact) unless screening.automatic?), effective: screening.policy,
-               source: screening.automatic? ? "automatic" : screening.source,
-               source_name: { "group" => screening.group, "addressbook" => addressbook.displayname }[screening.source] %>
-  <% end %>
-  <% route = contact_route_params(addressbook) %>
-  <% writable = writable_addressbook?(addressbook) %>
-  <p class="contact-meta"><%= link_to addressbook.displayname, (owned ? addressbook_path(addressbook.uri) : all_contacts_path(addressbook_id: addressbook.id)) %><% unless owned %> <%= t("contacts.from_user", username: addressbook.user.username) %><% end %></p>
-  <div class="actions">
-    <% if writable && !contact.encrypted? && display&.kind != "group" %>
-      <%= link_to edit_addressbook_contact_path(addressbook.uri, contact.uri, **route), class: "btn btn-sm", data: { panel_link: true } do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> <%= t(".edit") %><% end %>
-    <% end %>
-    <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "vcf", **route), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> vCard<% end %>
-    <% unless contact.encrypted? %>
-      <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "csv", **route), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> CSV<% end %>
-      <%= link_to export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "json", **route), class: "btn btn-sm" do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> JSON<% end %>
-    <% end %>
-    <% if writable %>
-      <%= button_to addressbook_contact_path(addressbook.uri, contact.uri, **route), method: :delete,
-          class: "btn btn-sm btn-danger",
-          form: { data: { turbo_confirm: t(".delete_confirm") } } do %><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> <%= t(".delete") %><% end %>
-    <% end %>
-  </div>
-</div>
-
-<% if contact.encrypted? %>
-  <% enc = contact_encryption_detail(contact) %>
-  <div class="detail-section">
-    <h3><%= t(".encrypted") %></h3>
-    <p class="contact-meta">
-      <%= t(".encrypted_explanation") %>
-    </p>
-    <div class="detail-value">
-      <span class="group-badge">🔒 <%= encryption_classification_label(enc[:classification]) %></span>
-      <span class="contact-meta"><%= t(".detector_confidence", percent: encryption_confidence_percent(enc[:probability])) %></span>
-    </div>
-  </div>
-<% end %>
-
-<% if display %>
-  <% if display.emails.any? %>
-    <div class="detail-section">
-      <h3><%= t(".email") %></h3>
-      <% display.emails.each do |e| %>
-        <div class="detail-value">
-          <% if (href = email_href(e[:value])) %>
-            <a href="<%= href %>" class="action-link" title="<%= t(".send_email") %>"><span><%= e[:value] %></span>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></a>
-          <% else %>
-            <span><%= e[:value] %></span>
-          <% end %>
-          <% if e[:type] %><span class="contact-meta">(<%= e[:type] %>)</span><% end %>
-          <%= render "shared/copy_button", text: e[:value], label: t(".copy_email") %>
-        </div>
-      <% end %>
-    </div>
+    <%= render "contacts/facts", contact: contact, display: display, addressbook: addressbook, group_names: group_names, groups: groups,
+               writable: writable, stand_in: stand_in %>
   <% end %>
 
-  <% if display.phones.any? %>
-    <div class="detail-section">
-      <h3><%= t(".phone") %></h3>
-      <% display.phones.each do |p| %>
-        <div class="detail-value">
-          <% if (href = phone_href(p[:value])) %>
-            <a href="<%= href %>" class="action-link" title="<%= t(".call") %>"><span><%= p[:value] %></span>
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.362 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></a>
-          <% else %>
-            <span><%= p[:value] %></span>
-          <% end %>
-          <% if p[:type] %><span class="contact-meta">(<%= p[:type] %>)</span><% end %>
-          <%= render "shared/copy_button", text: p[:value], label: t(".copy_phone") %>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
+  <%= render "contacts/calls", calls: calls if calls.any? %>
 
-  <% if display.impp.any? %>
-    <div class="detail-section">
-      <h3><%= t(".messaging") %></h3>
-      <% display.impp.each do |im| %>
-        <div class="detail-value">
-          <span><%= im[:value] %><% if im[:type] %> <span class="contact-meta">(<%= im[:type] %>)</span><% end %></span>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if display.organization.present? %>
-    <div class="detail-section">
-      <h3><%= t(".organization") %></h3>
-      <% org_text = [display.organization, display.title, display.role].compact.reject(&:empty?).join(" - ") %>
-      <div class="detail-value">
-        <span><%= org_text %></span>
-        <%= render "shared/copy_button", text: org_text, label: t(".copy_organization") %>
-      </div>
-    </div>
-  <% end %>
-
-  <% if group_names.any? %>
-    <div class="detail-section">
-      <h3><%= t(".groups") %></h3>
-      <div class="detail-value" style="flex-wrap: wrap;">
-        <% group_names.each do |group_name| %>
-          <span class="group-badge"><%= group_name %></span>
-        <% end %>
-      </div>
-    </div>
-  <% end %>
-
-  <% if display.addresses.any? %>
-    <div class="detail-section">
-      <h3><%= t(".address") %></h3>
-      <% display.addresses.each do |a| %>
-        <% addr_text = [a[:street], a[:city], a[:state], a[:zip], a[:country]].compact.reject(&:empty?).join(", ") %>
-        <div class="detail-value">
-          <span><%= addr_text %></span>
-          <%= render "shared/copy_button", text: addr_text, label: t(".copy_address") %>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if display.urls.any? %>
-    <div class="detail-section">
-      <h3><%= t(".websites") %></h3>
-      <% display.urls.each do |u| %>
-        <div class="detail-value">
-          <% href = u[:value].start_with?("http") ? u[:value] : "https://#{u[:value]}" %>
-          <a href="<%= href %>" target="_blank" rel="noopener"><%= u[:value] %></a>
-          <%= render "shared/copy_button", text: u[:value], label: t(".copy_url") %>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if display.social_profiles.any? %>
-    <div class="detail-section">
-      <h3><%= t(".social_profiles") %></h3>
-      <% display.social_profiles.each do |sp| %>
-        <div class="detail-value">
-          <% href = sp[:value].start_with?("http") ? sp[:value] : "https://#{sp[:value]}" %>
-          <a href="<%= href %>" target="_blank" rel="noopener"><%= sp[:value] %></a>
-          <% if sp[:type] %><span class="contact-meta">(<%= sp[:type] %>)</span><% end %>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if display.geo.present? %>
-    <div class="detail-section">
-      <h3><%= t(".location") %></h3>
-      <div class="detail-value"><span><%= display.geo %></span></div>
-    </div>
-  <% end %>
-
-  <% if display.gender.present? %>
-    <div class="detail-section">
-      <h3><%= t(".gender") %></h3>
-      <div class="detail-value"><span><%= display.gender %></span></div>
-    </div>
-  <% end %>
-
-  <%
-    dates_list = []
-    dates_list << { label: t("contacts.fields.birthday"), value: display.birthday } if display.birthday.present?
-    dates_list << { label: t("contacts.fields.anniversary"), value: display.anniversary } if display.anniversary.present?
-    display.dates.each { |d| dates_list << { label: d[:type] || t(".date"), value: d[:value] } }
-  %>
-  <% if dates_list.any? %>
-    <div class="detail-section">
-      <h3><%= t(".dates") %></h3>
-      <% dates_list.each do |d| %>
-        <div class="detail-value">
-          <span><%= format_vcard_date(d[:value]) %> <span class="contact-meta">(<%= d[:label] %>)</span></span>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if display.related.any? %>
-    <div class="detail-section">
-      <h3><%= t(".relationships") %></h3>
-      <% display.related.each do |r| %>
-        <div class="detail-value">
-          <span><%= r[:value] %><% if r[:type] %> <span class="contact-meta">(<%= r[:type].tr("-", " ") %>)</span><% end %></span>
-        </div>
-      <% end %>
-    </div>
-  <% end %>
-
-  <% if display.note.present? %>
-    <div class="detail-section">
-      <h3><%= t(".notes") %></h3>
-      <div class="detail-value">
-        <span class="detail-note"><%= display.note %></span>
-        <%= render "shared/copy_button", text: display.note, label: t(".copy_note") %>
-      </div>
-    </div>
-  <% end %>
-<% end %>
-
-<% if calls.any? %>
-  <section class="detail-section" aria-labelledby="contact-calls-heading">
-    <h3 id="contact-calls-heading"><%= t(".calls") %></h3>
-    <ul class="contact-calls">
-      <% calls.each do |call| %>
-        <% time = admin_time(call.occurred_at) %>
-        <li>
-          <div class="contact-call-head">
-            <time class="contact-meta" datetime="<%= call.occurred_at.iso8601 %>"><%= time %></time>
-            <span class="contact-call-status"><%= call_status_label(call.status) %></span>
-            <% if call.url.present? %>
-              <%= link_to t(".open_call"), call.url, target: "_blank", rel: "noopener noreferrer", "aria-label": t(".open_call_at", time: time) %>
-            <% end %>
-          </div>
-          <% if call.summary.present? %>
-            <p class="contact-call-summary"><%= call.summary %></p>
-          <% end %>
-        </li>
-      <% end %>
-    </ul>
-  </section>
-<% end %>
-
-<% unless contact.encrypted? %>
-  <details style="margin-top: 1rem;">
-    <summary class="btn btn-sm"><%= t("contacts.raw_vcard") %></summary>
-    <pre class="raw-vcard"><%= contact.vcard_data %></pre>
-  </details>
+  <p class="contact-stored"><%= icon "book-user", size: 18 %><span><%= t(".stored_html", book: link_to(addressbook.displayname, all_contacts_path(addressbook_id: addressbook.id), data: { turbo_frame: "_top" })) %></span></p>
 <% end %>

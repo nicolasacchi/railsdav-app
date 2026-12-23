@@ -1,0 +1,30 @@
+<%# locals: (result:) -%>
+<section class="panel import-result" aria-labelledby="import-result-title" role="status">
+  <h3 class="book-part__title" id="import-result-title"><%= t(".heading") %></h3>
+  <dl class="import-result__numbers">
+    <% %i[imported updated unchanged failed].each do |outcome| %>
+      <% number = result[outcome].to_i %>
+      <% next if number.zero? && outcome == :failed %>
+      <div class="<%= "is-zero" if number.zero? %>">
+        <dt><%= t(".outcomes.#{outcome}", count: number) %></dt>
+        <dd><%= number_with_delimiter(number) %></dd>
+      </div>
+    <% end %>
+  </dl>
+  <% if result[:errors].present? %>
+    <div class="notice notice--warn">
+      <%= icon "alert-triangle" %>
+      <div class="notice__text">
+        <p><strong><%= t(".left_out") %></strong></p>
+        <ul class="import-result__errors"><% result[:errors].each do |error| %><li><%= error %></li><% end %></ul>
+        <% if result[:failed].to_i > result[:errors].size %><p><%= t(".more_left_out") %></p><% end %>
+      </div>
+    </div>
+  <% end %>
+  <div class="cluster">
+    <% if result[:imported].to_i.positive? %>
+      <%= link_to duplicates_path, class: "btn" do %><%= icon "tidy" %><%= t(".find_duplicates") %><% end %>
+    <% end %>
+    <%= link_to t(".see_people"), all_contacts_path(addressbook_id: @addressbook.id, sort: "recent"), class: "btn" %>
+  </div>
+</section>

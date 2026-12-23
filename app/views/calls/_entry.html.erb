@@ -1,0 +1,30 @@
+<%# locals: (calls:) -%>
+<%# Calls of one person in a row, the last one first. %>
+<%
+  call, *earlier = calls
+  contact = call.contact
+  name = caller_name(contact)
+%>
+<li class="row call">
+  <%= avatar(contact) %>
+  <div class="row__main">
+    <p class="row__title"><%= link_to name, addressbook_contact_path(contact.addressbook.uri, contact.uri) %><% if unverified_name?(contact) %> <span class="call__unverified"><%= t("calls.unverified") %></span><% end %></p>
+  </div>
+  <div class="row__end">
+    <%= render "calls/open", call: call, name: name %>
+    <%= render "calls/call_back", call: call %>
+  </div>
+  <div class="call__what">
+    <%= render "calls/outcome", call: call %>
+    <% if earlier.any? %>
+      <details class="disclosure call__earlier">
+        <summary><%= t("calls.earlier", count: earlier.size) %><%= icon "chevron-down", size: 18 %></summary>
+        <ul>
+          <% earlier.each do |other| %>
+            <li><div><%= render "calls/outcome", call: other %></div><%= render "calls/open", call: other, name: name %></li>
+          <% end %>
+        </ul>
+      </details>
+    <% end %>
+  </div>
+</li>

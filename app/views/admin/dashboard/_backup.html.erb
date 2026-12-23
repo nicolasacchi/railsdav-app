@@ -1,0 +1,15 @@
+<%# locals: (backup:) -%>
+<% good = backup && !backup.late? %>
+<li class="row admin-state">
+  <%= good ? icon("check") : icon("alert-triangle", class: "admin-state__bad") %>
+  <div class="row__main">
+    <% if good %>
+      <p class="row__title"><%= t(".good_html", day: admin_day(backup.at)) %></p>
+      <p class="row__sub"><%= t(".place", size: number_to_human_size(backup.size), path: ENV.fetch("DB_BACKUP_DIR", "storage/backups")) %></p>
+    <% else %>
+      <p class="row__title"><%= backup ? t(".late_html", day: admin_day(backup.at)) : t(".missing") %></p>
+      <p class="row__sub"><%= t(".make_one") %></p>
+      <%= admin_command "bin/rails db:backup" %>
+    <% end %>
+  </div>
+</li>

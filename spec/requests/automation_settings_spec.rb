@@ -23,7 +23,7 @@ RSpec.describe "Automation settings", type: :request do
       email = user.email
 
       patch profile_path, params: { user: { auto_capture_callers: "0", online_enrichment: "0" } }
-      expect(response).to redirect_to(all_contacts_path)
+      expect(response).to redirect_to(edit_profile_path)
       user.reload
       expect(user.auto_capture_callers).to be(false)
       expect(user.online_enrichment).to be(false)
@@ -78,10 +78,9 @@ RSpec.describe "Automation settings", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(doc.css("h1").map { |h| h.text.strip }).to include("Profile")
-      expect(response.body).not_to include("Set Your Email")
-      expect(response.body).not_to include("An email address is now required")
-      expect(response.body).to include("Add unknown callers to my contacts")
-      expect(response.body).to include("Look up unknown callers online")
+      expect(response.body).not_to include("Enter your email address to go on")
+      expect(response.body).to include("Save callers with an unknown number")
+      expect(response.body).to include("Look the number up online")
 
       capture = checkbox("user[auto_capture_callers]")
       lookup = checkbox("user[online_enrichment]")
@@ -89,7 +88,7 @@ RSpec.describe "Automation settings", type: :request do
       expect(capture["disabled"]).to be_nil
       expect(lookup["checked"]).to be_present
       expect(lookup["disabled"]).to be_nil
-      expect(response.body).not_to include("Not configured on this server.")
+      expect(response.body).not_to include("Not available on this server.")
     end
 
     it "reflects switches the user turned off" do
@@ -109,23 +108,23 @@ RSpec.describe "Automation settings", type: :request do
 
       expect(checkbox("user[online_enrichment]")["disabled"]).to be_present
       expect(checkbox("user[auto_capture_callers]")["disabled"]).to be_nil
-      expect(response.body).to include("Not configured on this server.")
+      expect(response.body).to include("Not available on this server.")
     end
 
     it "explains that an encrypted address book turns the automation off until a book is chosen" do
       get edit_profile_path
-      expect(doc.at_css(".auto-unavailable")).to be_nil
+      expect(doc.at_css("#capture-unavailable")).to be_nil
 
       create(:addressbook, user: user, uri: "vault", encryption_enabled: true)
       get edit_profile_path
 
-      notice = doc.at_css(".auto-unavailable")
-      expect(notice.text.squish).to include("encrypted address book", "until you choose where to save them")
+      notice = doc.at_css("#capture-unavailable")
+      expect(notice.text.squish).to include("encrypted address book", "Choose which address book new numbers go to")
       expect(notice.at_css("a")["href"]).to eq(edit_profile_path(anchor: "auto-contacts-book"))
 
       patch profile_path, params: { user: { auto_contacts_addressbook_id: default_book.id } }
       get edit_profile_path
-      expect(doc.at_css(".auto-unavailable")).to be_nil
+      expect(doc.at_css("#capture-unavailable")).to be_nil
       expect(doc.at_css("#auto-contacts-book option[selected]")["value"]).to eq(default_book.id.to_s)
 
       patch profile_path, params: { user: { auto_contacts_addressbook_id: "" } }
@@ -149,11 +148,11 @@ RSpec.describe "Automation settings", type: :request do
       family = Family.create_for!(owner: create(:user), name: "Rossi")
       family.invite!(user).accept!
       get edit_profile_path
-      expect(response.body).not_to include("You own the family")
+      expect(response.body).not_to include("You created")
 
       login_as(family.owner)
       get edit_profile_path
-      expect(doc.text.squish).to include("You own the family “Rossi”. Deleting your account deletes that family for all its members.")
+      expect(doc.text.squish).to include("You created “Rossi”: if you delete your account, the family is deleted for everybody.")
     end
 
     it "asks for an email only when the account has none" do
@@ -163,7 +162,7 @@ RSpec.describe "Automation settings", type: :request do
       get edit_profile_path
 
       expect(doc.css("h1").map { |h| h.text.strip }).to include("Profile")
-      expect(response.body).to include("An email address is now required for your account.")
+      expect(response.body).to include("Enter your email address to go on")
     end
   end
 

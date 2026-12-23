@@ -1,62 +1,67 @@
-<% content_for :title, @user.username %>
-<%= render "admin/nav" %>
+<% books = @book_counts.fetch(@user.id, 0) %>
+<% contacts = @contact_counts.fetch(@user.id, 0) %>
+<div class="page page--wide">
+  <%= render "admin/nav" %>
 
-<div class="container">
-  <div class="page-header">
-    <h1><%= @user.username %></h1>
+  <div class="page-head admin-narrow">
+    <%= page_title @user.username %>
+    <%= link_to edit_admin_user_path(@user), class: "btn" do %><%= icon "pencil" %><%= t(".edit") %><% end %>
   </div>
 
-  <div class="card">
-    <h2><%= t(".details") %></h2>
-    <dl class="detail-list">
-      <dt><%= t(".username") %></dt>
-      <dd><%= @user.username %></dd>
-      <dt><%= t(".email") %></dt>
-      <dd><%= @user.email || "-" %></dd>
-      <dt><%= t(".admin") %></dt>
-      <dd><%= @user.admin? ? t(".admin_yes") : t(".admin_no") %></dd>
-      <dt><%= t(".joined") %></dt>
-      <dd><%= admin_time(@user.created_at) %></dd>
-      <dt><%= t(".addressbooks") %></dt>
-      <dd><%= @addressbook_count %></dd>
-      <dt><%= t(".contacts") %></dt>
-      <dd><%= @contact_count %></dd>
-    </dl>
-  </div>
+  <div class="stack admin-narrow">
+    <section class="panel" aria-label="<%= t(".details") %>">
+      <dl class="facts">
+        <dt><%= User.human_attribute_name(:email) %></dt>
+        <dd><%= @user.email.presence || t("admin.no_email") %></dd>
+        <dt><%= t(".role") %></dt>
+        <dd><%= t("admin.roles.#{@user.admin? ? "admin" : "user"}") %></dd>
+        <dt><%= t(".contacts") %></dt>
+        <dd><%= t(".contacts_in_books", contacts: admin_count(:contacts, contacts), books: admin_count(:books, books)) %></dd>
+        <dt><%= t(".changed") %></dt>
+        <dd><%= admin_day(@changed_at[@user.id]) %></dd>
+        <dt><%= t(".joined") %></dt>
+        <dd><%= admin_day(@user.created_at) %></dd>
+      </dl>
+    </section>
 
-  <div class="card" style="margin-top: 1.5rem;">
-    <h2><%= t(".api_token.heading") %></h2>
-    <p class="text-muted"><%= t(".api_token.explanation_html", username: @user.username) %></p>
-    <dl class="detail-list">
-      <dt><%= t(".api_token.status") %></dt>
-      <dd><%= @user.api_token? ? t(".api_token.active") : t(".api_token.not_issued") %></dd>
-    </dl>
-    <% if flash[:api_token] %>
-      <div class="dav-url" style="margin-bottom: 1rem;">
-        <span><%= t(".api_token.new_token") %> <code id="api-token"><%= flash[:api_token] %></code></span>
-        <button class="copy-btn" data-copy="<%= flash[:api_token] %>" title="<%= t(".api_token.copy") %>" aria-label="<%= t(".api_token.copy") %>">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><polyline points="20 6 9 17 4 12"/></svg>
-        </button>
+    <section class="panel stack" aria-labelledby="api-token-title">
+      <div>
+        <h2 id="api-token-title"><%= t(".api_token.heading") %></h2>
+        <p class="muted"><%= t(".api_token.explanation", username: @user.username) %></p>
       </div>
-      <p class="text-muted"><%= t(".api_token.copy_now") %></p>
-    <% end %>
-    <div class="admin-actions">
-      <%= button_to (@user.api_token? ? t(".api_token.rotate") : t(".api_token.issue")),
-                    regenerate_api_token_admin_user_path(@user), method: :post, class: "btn",
-                    form: { data: { turbo_confirm: @user.api_token? ? t(".api_token.rotate_confirm") : nil } } %>
-      <% if @user.api_token? %>
-        <%= button_to t(".api_token.revoke"), revoke_api_token_admin_user_path(@user), method: :delete, class: "btn btn-danger",
-                      form: { data: { turbo_confirm: t(".api_token.revoke_confirm", username: @user.username) } } %>
-      <% end %>
-    </div>
-  </div>
 
-  <div class="admin-actions" style="margin-top: 1.5rem;">
-    <%= link_to t(".edit"), edit_admin_user_path(@user), class: "btn" %>
-    <% unless @user == current_user %>
-      <%= button_to t(".delete"), admin_user_path(@user), method: :delete, class: "btn btn-danger", form: { data: { turbo_confirm: t(".delete_confirm", username: @user.username) } } %>
+      <% if flash[:api_token] %>
+        <div class="field">
+          <label class="field__label" for="api-token"><%= t(".api_token.new_token") %></label>
+          <div class="input-group">
+            <input class="input" id="api-token" readonly value="<%= flash[:api_token] %>" data-select-on-click aria-describedby="api-token-hint">
+            <%= render "shared/copy_button", text: flash[:api_token], label: t(".api_token.copy") %>
+          </div>
+          <span class="field__hint" id="api-token-hint"><%= t(".api_token.copy_now") %></span>
+        </div>
+      <% elsif @user.api_token? %>
+        <p class="admin-token"><%= icon "check" %><%= t(".api_token.active") %></p>
+      <% end %>
+
+      <div class="cluster">
+        <% if @user.api_token? %>
+          <%= button_to t(".api_token.rotate"), regenerate_api_token_admin_user_path(@user), class: "btn",
+                        form: { data: { turbo_confirm: t(".api_token.rotate_confirm") } } %>
+          <%= button_to t(".api_token.revoke"), revoke_api_token_admin_user_path(@user), method: :delete, class: "btn btn--quiet btn--danger",
+                        form: { data: { turbo_confirm: t(".api_token.revoke_confirm", username: @user.username) } } %>
+        <% else %>
+          <%= button_to t(".api_token.issue"), regenerate_api_token_admin_user_path(@user), class: "btn" %>
+        <% end %>
+      </div>
+    </section>
+
+    <% if @user == current_user %>
+      <p class="muted"><%= t(".own_account_html", profile: link_to(t(".own_profile"), edit_profile_path(anchor: "delete"))) %></p>
+    <% else %>
+      <%= button_to admin_user_path(@user), method: :delete, class: "btn btn--quiet btn--danger",
+                    form: { data: { turbo_confirm: user_deletion_warning(@user, books: books, contacts: contacts, guests: @guest_count) } } do %>
+        <%= icon "trash" %><%= t(".delete") %>
+      <% end %>
     <% end %>
-    <%= link_to t(".back"), admin_users_path, class: "btn" %>
   </div>
 </div>

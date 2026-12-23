@@ -1,0 +1,156 @@
+it:
+  duplicates:
+    # Righe aggiunte alle note di una scheda, quando un'altra diceva una cosa diversa.
+    card:
+      fn: "Altro nome"
+      nickname: "Altro soprannome"
+      org: "Altra organizzazione"
+      title: "Altra qualifica"
+      role: "Altro ruolo"
+      gender: "Altro genere"
+      pronouns: "Altri pronomi"
+      bday: "Altro compleanno"
+      anniversary: "Altro anniversario"
+      birthplace: "Altro luogo di nascita"
+      deathdate: "Altra data di morte"
+      deathplace: "Altro luogo di morte"
+      geo: "Altra posizione"
+      tz: "Altro fuso orario"
+      x_phonetic_first_name: "Altra pronuncia del nome"
+      x_phonetic_middle_name: "Altra pronuncia del secondo nome"
+      x_phonetic_last_name: "Altra pronuncia del cognome"
+      x_phonetic_org: "Altra pronuncia dell'organizzazione"
+
+    errors:
+      unavailable: "Non è cambiato nulla: una di queste schede non c'è più, è cifrata o è nella rubrica di un'altra persona. Ricontrolla e riprova."
+      other_books: "Queste schede sono in rubriche diverse. Per unirle vai in Riordina, Doppioni, e scegli «Tra le rubriche»."
+      too_large: "Insieme queste schede sono troppo grandi. Togli una foto o accorcia le note, poi riprova."
+      unreadable: "Una di queste schede è cifrata o è un gruppo: non si può unire."
+      not_movable: "La scheda non si può spostare nella rubrica scelta. Scegline un'altra e riprova."
+      no_book: "La rubrica scelta non c'è più, o ora è cifrata. Scegline un'altra e riprova."
+      failed: "Una di queste schede ha un errore, quindi non è cambiato nulla. Aprile, correggile e riprova."
+
+    nameless: "Senza nome"
+
+    index:
+      title: "Doppioni"
+      back: "Riordina"
+      none: "Nessun doppione: ogni persona c'è una volta sola."
+      seen_all:
+        one: "Li hai visti tutti. 1 è ancora da decidere: puoi farlo quando vuoi."
+        other: "Li hai visti tutti. %{count} sono ancora da decidere: puoi farlo quando vuoi."
+      from_the_start: "Ricomincia dal primo"
+      encrypted: "Le rubriche cifrate non si possono controllare: %{names}."
+
+    decision:
+      title: "Doppioni"
+      back: "Riordina"
+      heading:
+        one: "1 persona è salvata più volte"
+        other: "%{number} persone sono salvate più volte"
+      text: "Stesso nome, e stesso numero o stessa email. Unendole, da %{cards} schede ne restano %{people}: numeri, indirizzi e note di tutte finiscono in quella che resta."
+      merge_all: "Unisci tutte"
+      undo: "Per %{days} giorni puoi annullare tutto."
+      confirm:
+        one: "Unire le schede di 1 persona? Da %{cards} ne resta 1. Per %{days} giorni puoi annullare tutto."
+        other: "Unire le schede di %{number} persone? Da %{cards} ne restano %{number}. Per %{days} giorni puoi annullare tutto."
+      confirm_across:
+        one: "Unire le schede di 1 persona? Da %{cards} ne resta 1, solo nella rubrica «%{book}». Per %{days} giorni puoi annullare tutto."
+        other: "Unire le schede di %{number} persone? Da %{cards} ne restano %{number}, solo nella rubrica «%{book}». Per %{days} giorni puoi annullare tutto."
+      examples: "Per esempio"
+      other_examples: "Altri esempi"
+      doubtful:
+        one: "1 persona da controllare"
+        other: "%{number} persone da controllare"
+      doubtful_text: "Forse sono doppioni, forse no: decidi tu, una alla volta."
+
+    example:
+      before: "Prima"
+      after: "Dopo"
+      more:
+        one: "e un'altra scheda uguale o simile"
+        other: "e altre %{count} schede uguali o simili"
+      only_name: "Solo il nome"
+
+    merged:
+      added: "aggiunto dalle altre schede"
+      picture_added: "Foto aggiunta"
+      nothing_added: "Le altre non hanno niente in più."
+      impossible: "Insieme queste schede sono troppo grandi per unirle. Togli una foto o accorcia le note, poi riprova."
+
+    review:
+      title: "Sono la stessa persona?"
+      back: "Doppioni"
+      back_to_tidy: "Riordina"
+      place: "%{place} di %{count}"
+      previous: "Precedente"
+      next: "Prossima"
+      choose: "Quale scheda vuoi tenere?"
+      suggested: "Consigliata"
+      goes: "Finisce in quella che tieni"
+      open: "Apri la scheda"
+      open_of: "Apri la scheda di %{name}, %{book}"
+      missing: "Non c'è"
+      same: "Uguale in tutte"
+      outcome: "Se le unisci, resta questa"
+      outcome_across: "Se le unisci, resta questa, solo nella rubrica «%{book}»"
+      merge: "Unisci"
+      merge_cards: "%{count} schede"
+      they_are: "Sono persone diverse"
+      different: "Persone diverse"
+      skip: "Salta"
+      keys: "Tasti: ← → quale tenere, Invio unisce, ↓ salta"
+
+    reason: "%{same}, ma %{but}."
+    reasons:
+      phone: "Stesso numero"
+      email: "Stessa email"
+      email_phone: "Stesso numero e stessa email"
+      name: "Stesso nome"
+      name_phone: "Stesso nome e stesso numero"
+      email_name: "Stesso nome e stessa email"
+      email_name_phone: "Stesso nome, stesso numero e stessa email"
+    doubts:
+      names: "nomi diversi"
+      only_name: "nient'altro in comune"
+      some_only_name: "una ha in comune solo il nome"
+      calls: "hai scelto cose diverse per quando chiamano (vale la scelta della scheda che tieni)"
+      waiting: "una è di chi ha chiamato e aspetta una tua decisione"
+      details: "compleanno o azienda diversi"
+      size: "insieme sono troppo grandi"
+    fields:
+      name: "Nome"
+      phones: "Telefono"
+      emails: "Email"
+      nickname: "Soprannome"
+      organization: "Azienda"
+      title: "Qualifica"
+      role: "Ruolo"
+      birthday: "Compleanno"
+      anniversary: "Anniversario"
+      addresses: "Indirizzo"
+      urls: "Sito web"
+      messaging: "Messaggistica"
+      note: "Note"
+      groups: "Gruppi"
+      calls: "Quando chiama"
+
+    scope:
+      label: "Dove unire"
+      within: "In ogni rubrica"
+      across: "Tra le rubriche"
+      within_text: "Chi è in due rubriche resta in tutte e due: i telefoni collegati continuano a vederlo."
+      within_book: "Solo nella rubrica «%{book}»."
+      all_books: "Guarda in tutte"
+      across_text: "Ogni persona resta solo nella rubrica scelta qui. Un telefono collegato a un'altra non la vede più."
+      keep_in: "Tieni le persone in"
+
+    merge:
+      merged:
+        one: "%{name}: 1 scheda unita."
+        other: "%{name}: %{count} schede unite."
+    merge_all:
+      none: "Non ci sono più doppioni sicuri da unire."
+    dismiss:
+      dismissed: "Va bene, sono persone diverse. Non te le propongo più insieme."
+      taken_back: "Annullato: sono di nuovo tra i doppioni da controllare."

@@ -1,15 +1,18 @@
-<% content_for :title, t(".title") %>
-<div class="auth-form">
-  <h1><%= t(".title") %></h1>
-  <p class="auth-subtitle"><%= t(".subtitle") %></p>
+<div class="door">
+  <%= book_sheet t(".title") do %>
+    <%= page_title t(".title") %>
+    <p><%= t(".subtitle") %></p>
 
-  <%= form_with url: forgot_password_path, method: :post, local: true, class: "form" do |f| %>
-    <div class="form-group">
-      <%= f.label :email, t(".email") %>
-      <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: t(".email_placeholder") %>
-    </div>
-    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
+    <%= form_with url: forgot_password_path, class: "stack" do %>
+      <div class="field">
+        <%= label_tag :email, t(".email"), class: "field__label" %>
+        <%= email_field_tag :email, current_user&.email, class: "input", autofocus: true, autocomplete: "email", required: true %>
+      </div>
+      <button class="btn btn--primary btn--block"><%= t(".submit") %></button>
+    <% end %>
+
+    <% unless current_user %>
+      <p class="door__link"><%= link_to t(".back_to_login"), login_path %></p>
+    <% end %>
   <% end %>
-
-  <p class="auth-footer"><%= t(".remembered") %> <%= link_to t(".log_in"), login_path %></p>
 </div>

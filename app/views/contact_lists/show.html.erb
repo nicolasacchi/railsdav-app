@@ -1,0 +1,81 @@
+<% content_for :title, t(".title") %>
+<% unless nobody_in_list?(@listing) %>
+  <% content_for :sidebar do %>
+    <div id="contact-filters-side"><%= render "contact_lists/filters", listing: @listing %></div>
+  <% end %>
+<% end %>
+
+<div class="contacts" data-controller="contact-list selection keyboard"
+     data-contact-list-rows-url-value="<%= contact_rows_path %>"
+     data-contact-list-page-size-value="<%= Contacts::Listing::PAGE_SIZE %>"
+     data-action="
+       click@document->contact-list#filter
+       live-search:search->contact-list#search
+       letter-index:ready->contact-list#tellPosition
+       letter-index:jump->contact-list#jump
+       contact-list:filled->selection#mark
+       contact-list:loaded->selection#loaded
+       keydown@document->keyboard#press
+       keydown.esc@document->selection#clear
+       formdata->selection#fill
+       submit@document->contact-list#leaveForChange">
+  <section class="contacts__list" aria-labelledby="contacts-heading">
+    <h1 id="contacts-heading" class="visually-hidden"><%= t("contacts.heading") %></h1>
+    <header class="contacts__head" data-contact-list-target="head">
+      <div class="contacts__tools">
+        <%= form_with url: all_contacts_path, method: :get, id: "contact-search-form", role: "search", class: "search",
+              data: { controller: "live-search", action: "input->live-search#type submit->live-search#submit" } do %>
+          <%= icon "search" %>
+          <%= search_field_tag :q, @listing.query, id: "contact-search", class: "input", placeholder: t(".search_placeholder"),
+                aria: { label: t(".search_label") }, autocomplete: "off", spellcheck: false, enterkeyhint: "search",
+                data: { contact_list_target: "query" } %>
+          <span id="contact-search-filters"><%= contact_filter_fields(@listing, except: [:q]) %></span>
+        <% end %>
+        <button type="button" class="btn btn--icon contacts__filter" popovertarget="contact-filter-sheet" aria-label="<%= t(".filter") %>"><%= icon "filter" %></button>
+        <%= render "contact_lists/new_contact", books: @listing.writable_books %>
+      </div>
+      <div class="contacts__state">
+        <p class="count" id="contact-count" role="status" data-contact-list-target="count"><%= render "contact_lists/count", listing: @listing %></p>
+        <button type="button" class="btn btn--quiet btn--sm contacts__select" data-selection-target="toggle" data-action="selection#toggleMode" aria-pressed="false"><%= t(".select") %></button>
+      </div>
+      <div id="contact-active-filters" tabindex="-1"><%= render "contact_lists/active_filters", listing: @listing %></div>
+    </header>
+
+    <div class="contacts__body">
+      <div class="contacts__scroll" data-contact-list-target="scroller">
+        <div id="contact-top" data-action="click->contact-list#open"><%= render "contact_lists/top", listing: @listing %></div>
+        <div id="contact-results" class="contact-results" data-contact-list-target="results"
+             data-action="click->selection#tap:capture click->contact-list#open change->selection#change
+                          pointerdown->selection#press pointermove->selection#moved pointerup->selection#release
+                          pointercancel->selection#release contextmenu->selection#menu">
+          <%= render "contact_lists/results", listing: @listing, page: @page, rows: @rows %>
+        </div>
+      </div>
+      <div id="contact-letters" class="contacts__letters"><%= render "contact_lists/letters", listing: @listing %></div>
+    </div>
+  </section>
+
+  <div class="contacts__detail">
+    <%# Filled by the script where it is shown; phones never ask for it. %>
+    <turbo-frame id="contact-detail" data-contact-list-target="detail"
+                 data-action="turbo:frame-load->contact-list#detailLoaded turbo:submit-start->contact-list#detailSubmitted
+                              turbo:before-frame-render->contact-list#detailLeaves
+                              turbo:fetch-request-error->contact-list#detailFailed turbo:frame-missing->contact-list#detailFailed"></turbo-frame>
+    <template data-contact-list-target="noAnswer">
+      <h2 class="visually-hidden"><%= t("ui.no_answer.heading") %></h2>
+      <%= render "shared/empty", icon: "alert-triangle", text: t("ui.no_answer.text"),
+            action: tag.button(t("ui.no_answer.again"), type: "button", class: "btn", data: { action: "contact-list#askAgain" }) %>
+    </template>
+  </div>
+
+  <%= render "contact_lists/selection_bar", listing: @listing %>
+  <%= render "contact_lists/keys" %>
+</div>
+
+<div class="sheet" popover role="dialog" id="contact-filter-sheet" aria-label="<%= t(".filter") %>">
+  <div class="sheet__head">
+    <h2><%= t(".filter") %></h2>
+    <button type="button" class="btn btn--icon btn--quiet" popovertarget="contact-filter-sheet" popovertargetaction="hide" aria-label="<%= t("ui.close") %>"><%= icon "x" %></button>
+  </div>
+  <div class="contact-chips__parts" id="contact-filters-sheet"><%= render "contact_lists/filter_sheet", listing: @listing %></div>
+</div>

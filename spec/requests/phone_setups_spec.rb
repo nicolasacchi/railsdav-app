@@ -22,8 +22,25 @@ RSpec.describe "Connecting a phone", type: :request do
   describe "logged in" do
     before { login_as(user) }
 
-    it "gives the server address and the username to type into DAVx5" do
+    it "shows the steps for the phone it is opened on, and for the other one on request" do
+      get phone_setup_path, headers: { "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)" }
+      expect(doc.at_css(".segmented [aria-current]").text).to eq("iPhone or iPad")
+      expect(doc.at_css(%(main a[href="#{apple_profile_phone_setup_path}"]))).to be_present
+      expect(doc.at_css(".qr-code")).to be_nil
+
+      get doc.at_css(".segmented a:not([aria-current])")["href"]
+      expect(doc.at_css(".steps").text).to include("DAVx⁵")
+    end
+
+    it "offers a code for the phone on a computer, and no steps before a phone is chosen" do
       get phone_setup_path
+
+      expect(doc.at_css(".qr-code")).to be_present
+      expect(doc.at_css(".steps")).to be_nil
+    end
+
+    it "gives the server address and the username to type into DAVx5" do
+      get phone_setup_path(phone: "android")
 
       expect(response).to have_http_status(:ok)
       copied = doc.css(".copy-btn[data-copy]").map { |button| button["data-copy"] }
@@ -39,11 +56,12 @@ RSpec.describe "Connecting a phone", type: :request do
     end
 
     it "creates a password that opens the address book over CardDAV, and shows it once" do
-      post password_phone_setup_path, params: { addressbook: book.uri }
-      expect(response).to redirect_to(phone_setup_path(addressbook: book.uri))
+      post password_phone_setup_path, params: { addressbook: book.uri, phone: "iphone" }
+      expect(response).to redirect_to(phone_setup_path(addressbook: book.uri, phone: "iphone", anchor: "password"))
       follow_redirect!
 
-      password = doc.at_css(".dav-url code").text
+      password = doc.at_css(".phone-password").text
+      expect(doc.at_css(".copy-btn")["data-copy"]).to eq(password)
       expect(response.headers["Cache-Control"]).to include("no-store")
       dav_propfind "/dav/anna/", body: propfind_xml("displayname"), depth: 0, user: user, password: password
       expect(response).to have_http_status(207)
@@ -52,9 +70,19 @@ RSpec.describe "Connecting a phone", type: :request do
       expect(response.body).not_to include(password)
     end
 
+    it "asks before a new password disconnects the phone that was connected a minute ago" do
+      get phone_setup_path(phone: "iphone")
+      expect(doc.at_css(%(form[action="#{password_phone_setup_path}"]))["data-turbo-confirm"]).to be_nil
+
+      post password_phone_setup_path, params: { addressbook: book.uri, phone: "iphone" }
+      follow_redirect!
+      get phone_setup_path(phone: "android")
+      expect(doc.at_css(%(form[action="#{password_phone_setup_path}"]))["data-turbo-confirm"]).to be_present
+    end
+
     it "lets somebody with several address books choose one, and leaves the others alone" do
       work = create(:addressbook, user: user, uri: "work", displayname: "Work book")
-      get phone_setup_path
+      get phone_setup_path(phone: "iphone")
       expect(doc.css(%(select[name="addressbook"] option)).map { |option| option["value"] }).to eq([book.uri, "work"])
 
       before = book.dav_password_digest
@@ -67,32 +95,32 @@ RSpec.describe "Connecting a phone", type: :request do
     it "names the address book of a new password and stays on it, so that the next one is for it too" do
       create(:addressbook, user: user, uri: "work", displayname: "Work book")
 
-      post password_phone_setup_path, params: { addressbook: "work" }
+      post password_phone_setup_path, params: { addressbook: "work", phone: "iphone" }
       follow_redirect!
 
-      expect(doc.css("main .card").first.text.squish).to include("Password for Work book:")
+      expect(doc.at_css("#password").text.squish).to include("For the address book Work book.")
       expect(doc.at_css(%(select[name="addressbook"] option[selected]))["value"]).to eq("work")
-      expect(doc.at_css(%(main a[href="#{addressbook_path("work")}"]))).to be_present
+      expect(doc.at_css(%(main a[href^="#{addressbook_path("work")}?"]))).to be_present
     end
 
     it "opens on the address book it was reached from, and on the first one when that is unknown" do
       create(:addressbook, user: user, uri: "work")
       selected = -> { doc.at_css(%(select[name="addressbook"] option[selected]))["value"] }
 
-      get addressbook_path("work")
-      get doc.at_css(%(main a[href^="#{phone_setup_path}"]))["href"]
+      get addressbook_path("work", section: "connection")
+      get "#{doc.at_css(%(main a[href^="#{phone_setup_path}"]))["href"]}&phone=iphone"
       expect(selected.call).to eq("work")
 
-      get phone_setup_path(addressbook: "gone")
+      get phone_setup_path(addressbook: "gone", phone: "iphone")
       expect(selected.call).to eq(book.uri)
     end
 
     it "shows the name of an address book as text" do
       book.update!(displayname: "<img src=x onerror=alert(1)>")
-      post password_phone_setup_path, params: { addressbook: book.uri }
+      post password_phone_setup_path, params: { addressbook: book.uri, phone: "iphone" }
       follow_redirect!
 
-      expect(response.body).to include("Password for")
+      expect(response.body).to include("For the address book")
       expect(response.body).not_to include("<img src=x")
     end
 
@@ -106,19 +134,18 @@ RSpec.describe "Connecting a phone", type: :request do
 
     it "offers to create an address book when there is none" do
       user.addressbooks.destroy_all
-      get phone_setup_path
+      get phone_setup_path(phone: "iphone")
 
       expect(doc.at_css(%(main a[href="#{new_addressbook_path}"]))).to be_present
       expect(doc.at_css(%(form[action="#{password_phone_setup_path}"]))).to be_nil
     end
 
     it "speaks Italian" do
-      create(:addressbook, user: user, uri: "work")
       post password_phone_setup_path, params: { addressbook: book.uri }
-      get phone_setup_path, headers: { "Accept-Language" => "it" }
+      get phone_setup_path(phone: "android"), headers: { "Accept-Language" => "it" }
 
       expect(doc.at_css("h1").text).to eq("Collega il telefono")
-      expect(response.body).to include("Crea un&#39;altra password", "Installa l&#39;app DAVx⁵")
+      expect(response.body).to include("Ne serve un&#39;altra?", "Installa DAVx⁵")
     end
   end
 end

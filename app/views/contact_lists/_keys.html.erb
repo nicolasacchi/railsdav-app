@@ -1,0 +1,15 @@
+<%# The keys of keyboard_controller.js. %>
+<div class="sheet" popover role="dialog" id="keyboard-help" aria-labelledby="keyboard-help-title" data-keyboard-target="help">
+  <div class="sheet__head">
+    <h2 id="keyboard-help-title"><%= t(".title") %></h2>
+    <button type="button" class="btn btn--icon btn--quiet" popovertarget="keyboard-help" popovertargetaction="hide" aria-label="<%= t("ui.close") %>"><%= icon "x" %></button>
+  </div>
+  <div class="sheet__body">
+    <dl class="keys">
+      <% { search: %w[/], move: %w[↓ ↑ j k], open: [t(".enter")], edit: %w[e], new: %w[n], select: %w[x], clear: %w[Esc], help: %w[?] }.each do |action, keys| %>
+        <div><dt><% keys.each do |key| %><kbd><%= key %></kbd><% end %></dt><dd><%= t(".#{action}") %></dd></div>
+      <% end %>
+    </dl>
+    <label class="switch"><input type="checkbox" role="switch" checked data-keyboard-target="switch" data-action="keyboard#turn"><span><%= t(".letters") %></span></label>
+  </div>
+</div>

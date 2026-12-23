@@ -1,0 +1,28 @@
+@layer reset {
+  *, ::before, ::after { box-sizing: border-box; }
+  * { margin: 0; padding: 0; }
+
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+  h1, h2, h3, h4 { font-weight: 700; text-wrap: balance; }
+  h1 { font-size: 1.625rem; line-height: 2rem; }
+  h2 { font-size: 1.25rem; line-height: 1.75rem; }
+  h3, h4 { font-size: 1rem; line-height: 1.5rem; }
+
+  ul, ol { list-style: none; }
+  a { color: var(--accent); text-underline-offset: 0.15em; }
+  small { font-size: 0.875rem; }
+  hr { border: 0; border-top: 1px solid var(--border); }
+  img, svg, video { max-width: 100%; }
+  img { height: auto; }
+
+  button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+  button { background: none; border: 0; cursor: pointer; text-align: inherit; }
+  fieldset { border: 0; min-width: 0; }
+  legend { padding: 0; }
+  summary { cursor: pointer; }
+  table { border-collapse: collapse; }
+  dialog, [popover] { color: inherit; }
+
+  code, pre, kbd { font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", "DejaVu Sans Mono", monospace; font-size: 0.875em; }
+}

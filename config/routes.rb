@@ -46,6 +46,9 @@ Rails.application.routes.draw do
     resources :spam_numbers
   end
 
+  # What a browser needs to install the site as an app
+  get "manifest", to: "pwa#manifest", as: :pwa_manifest, defaults: { format: "webmanifest" }
+
   # Health check
   get "up" => "rails/health#show", as: :rails_health_check
 
@@ -61,6 +64,7 @@ Rails.application.routes.draw do
     post "contacts/upsert_allow", to: "contact_allows#create"
     post "contacts/set_policy",   to: "contact_policies#create"
     post "call_events",           to: "call_events#create"
+    delete "call_events",         to: "call_events#destroy"
   end
 
   # Family: users who auto-share a contact when that contact calls another member
@@ -83,8 +87,28 @@ Rails.application.routes.draw do
     end
   end
 
-  # All contacts view
-  get "contacts", to: "contacts#index", as: :all_contacts
+  # The contact list: the page, the rows it loads while scrolling, and changes
+  # to several contacts at once
+  get "contacts", to: "contact_lists#show", as: :all_contacts
+  get "contacts/rows", to: "contact_lists#rows", as: :contact_rows
+  post "contacts/bulk", to: "bulk_changes#create", as: :bulk_change
+
+  # Every call of the user's contacts
+  resources :calls, only: :index
+
+  # Tidying up: duplicates, cards with something missing, deleted contacts
+  get "tidy", to: "tidy#show", as: :tidy
+  get "tidy/cards", to: "tidy#cards", as: :tidy_cards
+  get "tidy/duplicates", to: "duplicates#index", as: :duplicates
+  post "tidy/duplicates/merge", to: "duplicates#merge", as: :merge_duplicates
+  post "tidy/duplicates/merge_all", to: "duplicates#merge_all", as: :merge_all_duplicates
+  post "tidy/duplicates/dismiss", to: "duplicates#dismiss", as: :dismiss_duplicates
+  resource :trash, only: [:show, :destroy], controller: "trash" do
+    post :restore
+  end
+  resources :operations, only: :show do
+    post :undo, on: :member
+  end
 
   # Addressbooks and nested contacts
   resources :addressbooks, param: :uri do
@@ -92,6 +116,12 @@ Rails.application.routes.draw do
       member do
         get :export
         patch :call_policy
+        resource :photo, only: [:show, :update, :destroy], controller: "contact_photos", as: :contact_photo
+        resource :star, only: [:update], controller: "contact_stars", as: :contact_star
+        resource :location, only: [:update], controller: "contact_locations", as: :contact_location
+        get :qr, to: "contact_qrs#show"
+        get :history, to: "contact_versions#index"
+        post "history/:version_id/restore", to: "contact_versions#restore", as: :restore_version
       end
     end
 

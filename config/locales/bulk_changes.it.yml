@@ -1,0 +1,101 @@
+it:
+  bulk_changes:
+    create:
+      export_filename: "contatti"
+      problems:
+        nothing_chosen: "Scegli prima almeno un contatto."
+        list_changed: "La lista è cambiata mentre sceglievi, quindi non è stato fatto nulla. Controlla i filtri e scegli di nuovo."
+        no_book: "In quella rubrica non puoi scrivere. Scegline un'altra."
+        no_group: "Scegli un gruppo o scrivi il nome di uno nuovo."
+        no_choice: "Scegli una delle opzioni proposte per le chiamate."
+        unknown_change: "Scegli che cosa fare con i contatti."
+    done:
+      move:
+        one: "1 contatto spostato in «%{book}»."
+        other: "%{count} contatti spostati in «%{book}»."
+      copy:
+        one: "1 contatto copiato in «%{book}»."
+        other: "%{count} contatti copiati in «%{book}»."
+      add_group:
+        one: "1 contatto aggiunto al gruppo «%{group}»."
+        other: "%{count} contatti aggiunti al gruppo «%{group}»."
+      remove_group:
+        one: "1 contatto tolto dal gruppo «%{group}»."
+        other: "%{count} contatti tolti dal gruppo «%{group}»."
+      call_choice:
+        one: "Scelta per le chiamate salvata per 1 contatto: %{choice}."
+        other: "Scelta per le chiamate salvata per %{count} contatti: %{choice}."
+      star:
+        one: "1 contatto aggiunto ai preferiti."
+        other: "%{count} contatti aggiunti ai preferiti."
+      unstar:
+        one: "1 contatto tolto dai preferiti."
+        other: "%{count} contatti tolti dai preferiti."
+      delete:
+        one: "1 contatto eliminato."
+        other: "%{count} contatti eliminati."
+    skipped:
+      gone:
+        one: "1 non c'è più."
+        other: "%{count} non ci sono più."
+      read_only:
+        one: "1 no: è in una rubrica che puoi solo leggere."
+        other: "%{count} no: sono in una rubrica che puoi solo leggere."
+      not_yours:
+        one: "1 no: è nella rubrica di un'altra persona, e lo decide lei."
+        other: "%{count} no: sono nella rubrica di un'altra persona, e lo decide lei."
+      encrypted:
+        one: "1 no: è cifrato e il server non può leggerlo."
+        other: "%{count} no: sono cifrati e il server non può leggerli."
+      in_group:
+        one: "1 era già nel gruppo."
+        other: "%{count} erano già nel gruppo."
+      not_in_group:
+        one: "1 non era nel gruppo."
+        other: "%{count} non erano nel gruppo."
+      hidden_group:
+        one: "1 no: nella sua rubrica non puoi usare questo gruppo."
+        other: "%{count} no: nella loro rubrica non puoi usare questo gruppo."
+      same_choice:
+        one: "1 aveva già questa scelta."
+        other: "%{count} avevano già questa scelta."
+      starred:
+        one: "1 era già tra i preferiti."
+        other: "%{count} erano già tra i preferiti."
+      not_starred:
+        one: "1 non era tra i preferiti."
+        other: "%{count} non erano tra i preferiti."
+      same_book:
+        one: "1 era già in quella rubrica."
+        other: "%{count} erano già in quella rubrica."
+      uid_taken:
+        one: "1 no: la stessa scheda c'è già in quella rubrica. Uniscile da Riordina."
+        other: "%{count} no: le stesse schede ci sono già in quella rubrica. Uniscile da Riordina."
+      target_read_only:
+        one: "1 no: in quella rubrica non puoi scrivere."
+        other: "%{count} no: in quella rubrica non puoi scrivere."
+      target_encrypted:
+        one: "1 no: quella rubrica è cifrata."
+        other: "%{count} no: quella rubrica è cifrata."
+      not_a_contact:
+        one: "1 no: non è un contatto."
+        other: "%{count} no: non sono contatti."
+      invalid:
+        one: "1 no: la scheda ha un errore. Aprila e correggila."
+        other: "%{count} no: le schede hanno un errore. Aprile e correggile."
+      failed:
+        one: "1 no: qualcosa è andato storto. Apri la scheda, controllala e riprova."
+        other: "%{count} no: qualcosa è andato storto. Apri le schede, controllale e riprova."
+    refused:
+      same_book: "Il contatto è già in questa rubrica."
+      read_only: "Questa rubrica puoi solo leggerla: copia il contatto invece di spostarlo."
+      target_read_only: "In quella rubrica non puoi scrivere. Scegline un'altra."
+      target_encrypted: "Quella rubrica è cifrata: aggiungi il contatto dall'app che ha la chiave."
+      encrypted: "Il contatto è cifrato: spostalo dall'app che ha la chiave."
+      not_a_contact: "Questa scheda non è un contatto e resta dov'è."
+      uid_taken: "La stessa scheda c'è già in quella rubrica. Uniscile da Riordina."
+      invalid: "La scheda ha un errore. Correggila e riprova."
+  contact_locations:
+    update:
+      copied: "Contatto copiato in «%{book}»."
+      moved: "Contatto spostato in «%{book}»."

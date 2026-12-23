@@ -1,26 +1,35 @@
 it:
   layouts:
     application:
-      nav:
-        label: "Principale"
-        menu: "Menu"
-        contacts: "Contatti"
-        addressbooks: "Rubriche"
-        callers: "Chi ha chiamato"
-        family: "Famiglia"
-        pending_invitations:
-          one: "invito in attesa"
-          other: "inviti in attesa"
-        admin: "Amministrazione"
-        profile: "Profilo e impostazioni"
-        log_in: "Accedi"
-        log_out: "Esci"
-        sign_up: "Registrati"
+      skip: "Vai al contenuto"
+      actions: "Azioni"
       footer:
-        tagline: "CardDAV sul tuo server, per chi vuole tenere i propri dati."
+        tagline: "I tuoi contatti, sul tuo server."
         terms: "Termini"
         privacy: "Privacy"
         cookies: "Cookie"
-      copied: "Copiato"
+    nav:
+      label: "Principale"
+      contacts: "Contatti"
+      calls: "Chiamate"
+      to_decide:
+        one: "chiamante da decidere"
+        other: "chiamanti da decidere"
+      tidy: "Riordina"
+      addressbooks: "Rubriche"
+      family: "Famiglia"
+      invitations:
+        one: "invito in attesa"
+        other: "inviti in attesa"
+      more: "Altro"
+      account: "Il tuo account"
+      trash: "Cestino"
+      phone_setup: "Collega il telefono"
+      profile: "Profilo"
+      admin: "Amministrazione"
+      log_out: "Esci"
+    topbar:
+      log_in: "Accedi"
+      sign_up: "Registrati"
     mailer:
       tagline: "I tuoi contatti, il tuo server."

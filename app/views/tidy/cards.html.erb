@@ -1,0 +1,15 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
+      <%= page_title(t("tidy.jobs.#{@problem}.title")) %>
+    </div>
+    <% if @rows.any? %><p class="page-head__sub"><%= t(".#{@problem}.intro") %></p><% end %>
+  </header>
+
+  <% if @rows.empty? %>
+    <%= render "shared/empty", icon: "check", text: t(".done.#{@problem}") %>
+  <% else %>
+    <%= render @problem == :empty ? "tidy/empty" : "tidy/fix_list", rows: @rows %>
+  <% end %>
+</div>

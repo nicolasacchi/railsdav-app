@@ -1,29 +1,34 @@
-<% content_for :title, t(".title") %>
-<div class="container">
-<div class="page-header">
-  <h1><%= t(".title") %></h1>
-</div>
+<div class="page">
+  <%= link_to addressbooks_path, class: "book-back" do %><%= icon "chevron-left" %><%= t("addressbooks.index.title") %><% end %>
+  <div class="page-head"><%= page_title t(".title") %></div>
 
-<div class="card">
-  <%= form_with model: @addressbook, url: addressbooks_path, method: :post, local: true do |f| %>
-    <%= render "shared/form_errors", record: @addressbook %>
-    <div class="form-group">
-      <%= f.label :uri, t("addressbooks.form.uri") %>
-      <%= f.text_field :uri, pattern: "[A-Za-z0-9_\\-]+", required: true, autocapitalize: "none", aria: { describedby: "uri-hint" } %>
-      <small class="text-muted" id="uri-hint" style="display: block;"><%= t("addressbooks.form.uri_hint") %></small>
-    </div>
-    <div class="form-group">
-      <%= f.label :displayname, t("addressbooks.form.displayname") %>
-      <%= f.text_field :displayname, required: true %>
-    </div>
-    <div class="form-group">
-      <%= f.label :description, t("addressbooks.form.description") %>
-      <%= f.text_field :description %>
-    </div>
-    <div class="actions">
-      <%= f.submit t(".submit"), class: "btn btn-primary" %>
-      <%= link_to t("addressbooks.form.cancel"), addressbooks_path, class: "btn" %>
-    </div>
-  <% end %>
-</div>
+  <section class="panel">
+    <%= form_with model: @addressbook, url: addressbooks_path, method: :post, class: "stack book-form" do |f| %>
+      <%= render "shared/form_errors", record: @addressbook %>
+      <div class="field">
+        <%= f.label :displayname, t("addressbooks.form.name"), class: "field__label" %>
+        <%= f.text_field :displayname, class: "input", required: true, maxlength: 200, autofocus: @addressbook.errors.empty?, autocomplete: "off",
+              placeholder: t(".name_example"), aria: { invalid: (true if @addressbook.errors.include?(:displayname)) } %>
+      </div>
+      <%= tag.details class: "disclosure", open: @addressbook.errors.any? { |error| error.attribute.in?(%i[uri description]) } do %>
+        <summary><%= t(".more") %><%= icon "chevron-down" %></summary>
+        <div class="stack">
+          <div class="field">
+            <%= f.label :description, t("addressbooks.form.description"), class: "field__label" %>
+            <%= f.text_field :description, class: "input", maxlength: 1000, autocomplete: "off" %>
+          </div>
+          <div class="field">
+            <%= f.label :uri, t(".uri"), class: "field__label" %>
+            <%= f.text_field :uri, class: "input", pattern: "[A-Za-z0-9_\\-]+", autocapitalize: "none", autocomplete: "off", spellcheck: false,
+                  aria: { describedby: "uri-hint", invalid: (true if @addressbook.errors.include?(:uri)) } %>
+            <span class="field__hint" id="uri-hint"><%= t(".uri_hint") %></span>
+          </div>
+        </div>
+      <% end %>
+      <div class="cluster book-form__foot">
+        <button type="submit" class="btn btn--primary"><%= t(".submit") %></button>
+        <%= link_to t("addressbooks.cancel"), addressbooks_path, class: "btn" %>
+      </div>
+    <% end %>
+  </section>
 </div>

@@ -1,63 +1,62 @@
-<% content_for :title, t(".title") %>
-<%= render "admin/nav" %>
+<div class="page page--wide">
+  <%= render "admin/nav" %>
 
-<div class="container">
-  <div class="page-header">
-    <h1><%= t(".title") %></h1>
-    <%= link_to t(".new"), new_admin_user_path, class: "btn btn-primary" %>
+  <div class="page-head">
+    <%= page_title t(".title") %>
+    <%= link_to new_admin_user_path, class: "btn btn--primary" do %><%= icon "user-plus" %><%= t(".new") %><% end %>
   </div>
 
-  <div class="card" style="margin-bottom: 1.5rem;">
-    <%= form_tag admin_users_path, method: :get, local: true, style: "display: flex; gap: 0.5rem;" do %>
-      <input type="text" name="q" value="<%= params[:q] %>" placeholder="<%= t(".search_placeholder") %>" aria-label="<%= t(".search_label") %>" class="search-input" style="flex: 1;">
-      <button type="submit" class="btn btn-primary btn-sm"><%= t(".search") %></button>
-      <% if params[:q].present? %>
-        <%= link_to t(".clear"), admin_users_path, class: "btn btn-sm" %>
+  <div class="stack">
+    <% if @searchable %>
+      <%= form_with url: admin_users_path, method: :get, class: "admin-search", role: "search" do %>
+        <div class="search">
+          <%= icon "search" %>
+          <input class="input" type="search" name="q" value="<%= @q %>" placeholder="<%= t(".search") %>" aria-label="<%= t(".search") %>" autocomplete="off">
+        </div>
+        <button class="btn"><%= t(".search_button") %></button>
       <% end %>
     <% end %>
-  </div>
 
-  <div class="card">
-    <table class="admin-table">
-      <thead>
-        <tr>
-          <th><%= t("admin.user_table.username") %></th>
-          <th><%= t("admin.user_table.email") %></th>
-          <th><%= t("admin.user_table.admin") %></th>
-          <th><%= t("admin.user_table.joined") %></th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @users.each do |user| %>
-          <tr>
-            <td><%= user.username %></td>
-            <td><%= user.email || "-" %></td>
-            <td>
-              <% if user.admin? %>
-                <span class="status-badge status-active"><%= t("admin.user_table.admin") %></span>
-              <% end %>
-            </td>
-            <td><%= admin_time(user.created_at) %></td>
-            <td class="admin-actions">
-              <%= link_to t("admin.user_table.view"), admin_user_path(user), class: "btn btn-sm" %>
-            </td>
-          </tr>
-        <% end %>
-      </tbody>
-    </table>
-
-    <% total_pages = (@total.to_f / 25).ceil %>
-    <% if total_pages > 1 %>
-      <div class="admin-pagination">
-        <% if @page > 1 %>
-          <%= link_to t("admin.pagination.previous"), admin_users_path(page: @page - 1, q: params[:q]), class: "btn btn-sm" %>
-        <% end %>
-        <span><%= t("admin.pagination.page_of", page: @page, pages: total_pages) %></span>
-        <% if @page < total_pages %>
-          <%= link_to t("admin.pagination.next"), admin_users_path(page: @page + 1, q: params[:q]), class: "btn btn-sm" %>
-        <% end %>
+    <% if @users.any? %>
+      <div class="panel">
+        <table class="table admin-list">
+          <thead>
+            <tr>
+              <th scope="col"><%= t(".name") %></th>
+              <th scope="col" class="admin-list__cell"><%= t(".email") %></th>
+              <th scope="col" class="admin-list__cell"><%= t(".role") %></th>
+              <th scope="col" class="admin-list__cell admin-list__number"><%= t(".books") %></th>
+              <th scope="col" class="admin-list__cell admin-list__number"><%= t(".contacts") %></th>
+              <th scope="col" class="admin-list__cell"><%= t(".changed") %></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @users.each do |user| %>
+              <% books = @book_counts.fetch(user.id, 0) %>
+              <% contacts = @contact_counts.fetch(user.id, 0) %>
+              <tr>
+                <th scope="row">
+                  <p class="admin-list__head">
+                    <%= link_to user.username, admin_user_path(user) %>
+                    <% if user.admin? %><span class="badge admin-list__line"><%= t("admin.roles.admin") %></span><% end %>
+                  </p>
+                  <p class="row__sub admin-list__line"><%= user.email.presence || t("admin.no_email") %></p>
+                  <p class="row__sub admin-list__line"><%= admin_count(:books, books) %>, <%= admin_count(:contacts, contacts) %></p>
+                </th>
+                <td class="admin-list__cell"><%= user.email.presence || t("admin.no_email") %></td>
+                <td class="admin-list__cell admin-list__fixed"><%= t("admin.roles.#{user.admin? ? "admin" : "user"}") %></td>
+                <td class="admin-list__cell admin-list__number"><%= number_with_delimiter(books) %></td>
+                <td class="admin-list__cell admin-list__number"><%= number_with_delimiter(contacts) %></td>
+                <td class="admin-list__cell admin-list__day"><%= admin_day(@changed_at[user.id]) %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
       </div>
+    <% else %>
+      <%= render "shared/empty", icon: "search", text: t(".no_match", query: @q), action: link_to(t(".show_all"), admin_users_path, class: "btn") %>
     <% end %>
+
+    <%= render "shared/pagination", pagy: @pagy, path: ->(page) { admin_users_path(q: @q.presence, page: page) } %>
   </div>
 </div>

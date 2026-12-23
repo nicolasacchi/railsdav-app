@@ -1,0 +1,24 @@
+<%# locals: (reaches:, quiet:) %>
+<%# quiet: something else on the page is to be done first. %>
+<ul class="reaches" aria-label="<%= t("contacts.detail.reach.label") %>">
+  <% reaches.each do |reach| %>
+    <%
+      label = t("contacts.detail.reach.#{reach.kind}")
+      look = ["reach", ("reach--first" if reach.kind == :call && !quiet)]
+      outside = ({ target: "_blank", rel: "noopener" } if reach.kind == :whatsapp)
+    %>
+    <li>
+      <% if reach.links.one? %>
+        <%= link_to reach.links.first.href, class: look, title: reach.links.first.text, **outside.to_h do %><%= icon reach.icon, size: 22 %><span><%= label %></span><% end %>
+      <% else %>
+        <button type="button" class="<%= class_names(look) %>" popovertarget="card-<%= reach.kind %>"><%= icon reach.icon, size: 22 %><span><%= label %></span></button>
+        <div class="menu menu--start" id="card-<%= reach.kind %>" popover>
+          <p class="menu__title"><%= label %></p>
+          <% reach.links.each do |link| %>
+            <%= link_to link.href, class: "menu__item reach__choice", **outside.to_h do %><span class="reach__value"><%= link.text %></span><span class="count"><%= link.note %></span><% end %>
+          <% end %>
+        </div>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

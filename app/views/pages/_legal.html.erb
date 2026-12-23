@@ -1,0 +1,26 @@
+<%# locals: (page:, sections:, content:) -%>
+<%# A legal page with its table of contents: folded above the text, from 1024 px
+    beside it. A section is the id of a heading and the key of its text. %>
+<% list = capture do %>
+  <ul class="legal__list">
+    <% sections.each do |section| %>
+      <li><a href="#<%= section %>"><%= t("pages.#{page}.#{section}.heading") %></a></li>
+    <% end %>
+  </ul>
+<% end %>
+<div class="page page--wide legal">
+  <div class="page-head">
+    <%= page_title t("pages.#{page}.title") %>
+    <p class="page-head__sub muted small"><%= t("pages.#{page}.last_updated") %></p>
+  </div>
+  <details class="disclosure legal__fold">
+    <summary><%= t("pages.contents") %><%= icon "chevron-down" %></summary>
+    <nav aria-label="<%= t("pages.contents") %>"><%= list %></nav>
+  </details>
+  <div class="legal__body">
+    <div class="prose">
+      <%= content %>
+    </div>
+    <nav class="legal__toc" aria-label="<%= t("pages.contents") %>"><%= list %></nav>
+  </div>
+</div>

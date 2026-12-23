@@ -1,7 +1,5 @@
-<nav class="admin-nav">
-  <div class="container">
-    <%= link_to t(".dashboard"), admin_root_path, class: "admin-nav-link #{'active' if controller_name == 'dashboard'}" %>
-    <%= link_to t(".users"), admin_users_path, class: "admin-nav-link #{'active' if controller_name == 'users'}" %>
-    <%= link_to t(".spam_numbers"), admin_spam_numbers_path, class: "admin-nav-link #{'active' if controller_name == 'spam_numbers'}" %>
-  </div>
+<nav class="tabs admin-tabs" aria-label="<%= t("layouts.nav.admin") %>">
+  <% { "dashboard" => admin_root_path, "users" => admin_users_path, "spam_numbers" => admin_spam_numbers_path }.each do |name, path| %>
+    <%= link_to t(".#{name}"), path, "aria-current": (controller_name == name ? (action_name == "index" ? "page" : "true") : nil) %>
+  <% end %>
 </nav>

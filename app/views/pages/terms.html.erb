@@ -1,33 +1,24 @@
-<% content_for :title, t(".title") %>
-<section class="page-hero">
-  <div class="container">
-    <h1><%= t(".title") %></h1>
-  </div>
-</section>
-
-<div class="legal-content">
-  <p class="last-updated"><%= t(".last_updated") %></p>
-
+<%= legal_page "terms", %w[service accounts self_hosted acceptable_use your_data warranties liability modifications termination law contact] do %>
   <p><%= t(".intro", site: Railsdav.site_name, url: Railsdav.site_url) %></p>
 
-  <h2><%= t(".service.heading") %></h2>
+  <h2 id="service"><%= t(".service.heading") %></h2>
   <p><%= t(".service.text", site: Railsdav.site_name) %></p>
 
-  <h2><%= t(".accounts.heading") %></h2>
+  <h2 id="accounts"><%= t(".accounts.heading") %></h2>
   <ul>
     <% t(".accounts.items").each do |item| %>
       <li><%= item %></li>
     <% end %>
   </ul>
 
-  <h2><%= t(".self_hosted.heading") %></h2>
+  <h2 id="self_hosted"><%= t(".self_hosted.heading") %></h2>
   <ul>
     <% t(".self_hosted.items").each do |item| %>
       <li><%= item %></li>
     <% end %>
   </ul>
 
-  <h2><%= t(".acceptable_use.heading") %></h2>
+  <h2 id="acceptable_use"><%= t(".acceptable_use.heading") %></h2>
   <p><%= t(".acceptable_use.intro") %></p>
   <ul>
     <% t(".acceptable_use.items").each do |item| %>
@@ -35,18 +26,18 @@
     <% end %>
   </ul>
 
-  <h2><%= t(".your_data.heading") %></h2>
+  <h2 id="your_data"><%= t(".your_data.heading") %></h2>
   <ul>
     <% t(".your_data.items").each do |item| %>
       <li><%= item %></li>
     <% end %>
   </ul>
 
-  <h2><%= t(".warranties.heading") %></h2>
+  <h2 id="warranties"><%= t(".warranties.heading") %></h2>
   <p><strong><%= t(".warranties.disclaimer") %></strong></p>
   <p><%= t(".warranties.text") %></p>
 
-  <h2><%= t(".liability.heading") %></h2>
+  <h2 id="liability"><%= t(".liability.heading") %></h2>
   <p><strong><%= t(".liability.intro") %></strong></p>
   <ul>
     <% t(".liability.items").each do |item| %>
@@ -55,15 +46,15 @@
   </ul>
   <p><strong><%= t(".liability.cap") %></strong></p>
 
-  <h2><%= t(".modifications.heading") %></h2>
+  <h2 id="modifications"><%= t(".modifications.heading") %></h2>
   <p><%= t(".modifications.text") %></p>
 
-  <h2><%= t(".termination.heading") %></h2>
+  <h2 id="termination"><%= t(".termination.heading") %></h2>
   <p><%= t(".termination.text") %></p>
 
-  <h2><%= t(".law.heading") %></h2>
+  <h2 id="law"><%= t(".law.heading") %></h2>
   <p><%= t(".law.text") %></p>
 
-  <h2><%= t(".contact.heading") %></h2>
+  <h2 id="contact"><%= t(".contact.heading") %></h2>
   <p><%= t(".contact.text_html", email: Railsdav.contact_email) %></p>
-</div>
+<% end %>

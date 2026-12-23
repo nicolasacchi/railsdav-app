@@ -1,0 +1,67 @@
+<%# locals: (listing:) %>
+<%# In the sidebar. What is rarely used is folded, and open while it is on. %>
+<%
+  groups = contact_group_filters(listing)
+  shown, folded = groups_in_sight(groups)
+  group_link = lambda do |(name, count, current)|
+    contact_filter_link(name, contact_list_path(listing, group_id: nil, group_name: (name unless current)),
+                        key: "group #{name}", current: current, count: count)
+  end
+  with_link = lambda do |with, picture = nil|
+    contact_filter_link(t("contact_lists.with.#{with}"), contact_list_path(listing, with: (with unless listing.with == with)),
+                        key: "with #{with}", current: listing.with == with, picture: picture)
+  end
+%>
+<div class="contact-filters">
+  <% if listing.own_books? %>
+    <div class="side-group"><%= with_link.("star", icon("star", size: 16)) %></div>
+  <% end %>
+
+  <% if listing.books.many? %>
+    <nav class="side-group" aria-label="<%= t("contact_lists.filters.books") %>">
+      <h2 class="side-group__title"><%= t("contact_lists.filters.books") %></h2>
+      <% [nil, *listing.books].each do |book| %>
+        <%= contact_filter_link(book ? book_label(book) : t("contact_lists.filters.all_books"),
+              contact_list_path(listing, addressbook_id: book&.id, group_id: nil, group_name: nil),
+              key: "book #{book&.id}", current: listing.book == book, removable: false) %>
+      <% end %>
+    </nav>
+  <% end %>
+
+  <% if groups.any? %>
+    <nav class="side-group contact-filters__groups" aria-label="<%= t("contact_lists.filters.groups") %>">
+      <h2 class="side-group__title"><%= t("contact_lists.filters.groups") %></h2>
+      <% shown.each do |group| %><%= group_link.(group) %><% end %>
+      <% if folded.any? %>
+        <details class="side-fold" data-fold="groups">
+          <summary><%= t("contact_lists.filters.more_groups", count: folded.size) %><%= icon "chevron-down", size: 16 %></summary>
+          <% folded.each do |group| %><%= group_link.(group) %><% end %>
+        </details>
+      <% end %>
+    </nav>
+  <% end %>
+
+  <div class="side-group">
+    <% if listing.own_books? %>
+      <details class="side-fold contact-filters__calls" data-fold="calls"<%= " open" if listing.calls %>>
+        <summary><%= t("contact_lists.filters.calls") %><%= icon "chevron-down", size: 16 %></summary>
+        <% UiHelper::POLICY_ICONS.each_key do |choice| %>
+          <%= contact_filter_link(t("contact_lists.calls.filter.#{choice}"), contact_list_path(listing, calls: (choice unless listing.calls == choice)),
+                key: "calls #{choice}", current: listing.calls == choice, picture: call_choice_picture(choice)) %>
+        <% end %>
+      </details>
+    <% end %>
+    <details class="side-fold" data-fold="with"<%= " open" if listing.with.in?(%w[photo phone]) %>>
+      <summary><%= t("contact_lists.filters.with") %><%= icon "chevron-down", size: 16 %></summary>
+      <%= with_link.("photo") %>
+      <%= with_link.("phone") %>
+    </details>
+    <details class="side-fold" data-fold="sort"<%= " open" unless listing.by_name? %>>
+      <summary><%= t("contact_lists.filters.sort") %><%= icon "chevron-down", size: 16 %></summary>
+      <% { "name" => nil, "recent" => "recent" }.each do |sort, value| %>
+        <%= contact_filter_link(t("contact_lists.sort.#{sort}"), contact_list_path(listing, sort: value),
+              key: "sort #{sort}", current: listing.sort == sort, removable: false) %>
+      <% end %>
+    </details>
+  </div>
+</div>

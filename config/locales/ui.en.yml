@@ -1,0 +1,21 @@
+en:
+  ui:
+    cancel: "Cancel"
+    close: "Close"
+    copied: "Copied"
+    confirm: "Confirm"
+    no_answer:
+      heading: "No answer"
+      text: "The server does not answer. Check your connection and try again."
+      again: "Try again"
+    call_policy:
+      inherit: "Follow the group or address book"
+    pagination:
+      label: "Pages"
+      previous: "Back"
+      next: "Next"
+      place: "Page %{page} of %{pages}"
+  pwa:
+    manifest:
+      search: "Find a contact"
+      calls: "Callers to decide"

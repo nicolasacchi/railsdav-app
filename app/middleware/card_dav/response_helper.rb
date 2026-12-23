@@ -55,6 +55,11 @@ module CardDav
       text_response(403, body)
     end
 
+    # "If-Match: *" means "only if it exists", which has been seen to by then.
+    def etag_matches?(context, contact)
+      context.if_match.nil? || context.if_match == ["*"] || context.if_match.include?(contact.etag)
+    end
+
     def precondition_failed
       text_response(412, "Precondition Failed")
     end
@@ -127,7 +132,19 @@ module CardDav
     end
 
     def find_contact(addressbook, context)
-      addressbook.contacts.find_by(uri: context.contact_uri)
+      contact = visible_contacts(context, addressbook).find_by(uri: context.contact_uri)
+      contact && visible_contact(context, contact)
+    end
+
+    # A public link gives what its page gives (Contacts::PublicCard). Every read
+    # of a card goes through these two, the filters of a query included: they
+    # could otherwise be used to ask for what is not shown.
+    def visible_contacts(context, addressbook)
+      context.public_token ? Contacts::PublicCard.contacts(addressbook) : addressbook.contacts
+    end
+
+    def visible_contact(context, contact)
+      context.public_token ? Contacts::PublicCard.new(contact) : contact
     end
 
     # Listing etags for a 10k-contact book must not load 10k vCards (inline
@@ -142,9 +159,10 @@ module CardDav
     end
 
     # One query per 500 hrefs instead of one per href.
-    def contacts_by_uri(addressbook, uris, props)
+    def contacts_by_uri(context, addressbook, uris, props)
       uris.uniq.each_slice(500).each_with_object({}) do |slice, found|
-        contacts_for_props(addressbook.contacts.where(uri: slice), props).each { |c| found[c.uri] = c }
+        contacts_for_props(visible_contacts(context, addressbook).where(uri: slice), props)
+          .each { |c| found[c.uri] = visible_contact(context, c) }
       end
     end
   end

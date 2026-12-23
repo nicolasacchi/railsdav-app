@@ -1,0 +1,60 @@
+<%# One navigation for every width: a bar at the bottom on phones, a rail from
+    768 px, a sidebar from 1024 px (40_shell.css). %>
+<%
+  to_decide = callers_to_decide_count
+  invitations = current_user.family_memberships.pending.count
+  current = ->(section) { "page" if nav_section == section }
+%>
+<header class="sidebar">
+  <a href="<%= all_contacts_path %>" class="brand"><img src="/icon.svg" alt="" width="28" height="28"><span><%= Railsdav.site_name %></span></a>
+
+  <nav class="nav" aria-label="<%= t(".label") %>">
+    <%= link_to all_contacts_path, class: "nav-link", "aria-current": current[:contacts] do %>
+      <%= icon "book-user" %><span><%= t(".contacts") %></span>
+    <% end %>
+    <%# Straight to the decisions while there are any, else to the log. %>
+    <%= link_to to_decide.positive? ? auto_contacts_path : calls_path, class: "nav-link", "aria-current": current[:calls] do %>
+      <%= icon "phone-incoming" %><span><%= t(".calls") %></span>
+      <% if to_decide.positive? %><span class="count count--new"><%= to_decide > 99 ? "99+" : to_decide %><span class="visually-hidden"> <%= t(".to_decide", count: to_decide) %></span></span><% end %>
+    <% end %>
+    <%= link_to tidy_path, class: "nav-link", "aria-current": current[:tidy] do %>
+      <%= icon "tidy" %><span><%= t(".tidy") %></span>
+    <% end %>
+    <%= link_to addressbooks_path, class: "nav-link", "aria-current": current[:addressbooks] do %>
+      <%= icon "library" %><span><%= t(".addressbooks") %></span>
+    <% end %>
+    <%= link_to family_path, class: "nav-link nav-link--wide", "aria-current": current[:family] do %>
+      <%= icon "users" %><span><%= t(".family") %></span>
+      <% if invitations.positive? %><span class="count count--new"><%= invitations %><span class="visually-hidden"> <%= t(".invitations", count: invitations) %></span></span><% end %>
+    <% end %>
+    <button type="button" class="nav-link nav-link--more" popovertarget="account-menu"<% if nav_section.in?(%i[family account admin]) %> aria-current="true"<% end %>>
+      <%= icon "more-horizontal" %><span><%= t(".more") %></span>
+      <% if invitations.positive? %><span class="count count--new count--dot"><span class="visually-hidden"><%= invitations %> <%= t(".invitations", count: invitations) %></span></span><% end %>
+    </button>
+  </nav>
+
+  <% if content_for?(:sidebar) %><div class="sidebar__extra"><%= yield :sidebar %></div><% end %>
+
+  <button type="button" class="account" popovertarget="account-menu" title="<%= current_user.username %>"<% if nav_section == :account %> aria-current="true"<% end %>>
+    <span class="avatar avatar--sm" aria-hidden="true"><%= initials(current_user.username) || icon("user", size: 16) %></span>
+    <span class="account__name"><%= current_user.username %></span>
+    <span class="visually-hidden"><%= t(".account") %></span>
+    <%= icon "chevrons-up-down", size: 16 %>
+  </button>
+
+  <div class="menu menu--up" id="account-menu" popover aria-label="<%= t(".account") %>">
+    <p class="menu__title only-phone"><%= current_user.username %></p>
+    <%= link_to family_path, class: "menu__item only-phone", "aria-current": current[:family] do %>
+      <%= icon "users" %><%= t(".family") %>
+      <% if invitations.positive? %><span class="count count--new"><%= invitations %></span><% end %>
+    <% end %>
+    <%= link_to trash_path, class: "menu__item only-phone", "aria-current": ("page" if controller_name == "trash") do %><%= icon "trash" %><%= t(".trash") %><% end %>
+    <%= link_to phone_setup_path, class: "menu__item", "aria-current": ("page" if controller_name == "phone_setups") do %><%= icon "smartphone" %><%= t(".phone_setup") %><% end %>
+    <%= link_to edit_profile_path, class: "menu__item", "aria-current": ("page" if controller_name == "profiles") do %><%= icon "settings" %><%= t(".profile") %><% end %>
+    <% if current_user.admin? %>
+      <%= link_to admin_root_path, class: "menu__item", "aria-current": current[:admin] do %><%= icon "shield" %><%= t(".admin") %><% end %>
+    <% end %>
+    <hr class="menu__sep">
+    <%= button_to logout_path, method: :delete, class: "menu__item" do %><%= icon "log-out" %><%= t(".log_out") %><% end %>
+  </div>
+</header>

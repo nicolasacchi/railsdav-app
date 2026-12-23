@@ -1,0 +1,9 @@
+<%# locals: (f:) -%>
+<% own = f.object == current_user %>
+<div class="field">
+  <label class="switch">
+    <%= f.check_box :admin, role: "switch", disabled: own, aria: { describedby: "admin-hint" } %>
+    <span class="field__label"><%= User.human_attribute_name(:admin) %></span>
+  </label>
+  <span class="field__hint" id="admin-hint"><%= t(own ? "admin.users.form.own_role" : "admin.users.form.role_hint") %></span>
+</div>

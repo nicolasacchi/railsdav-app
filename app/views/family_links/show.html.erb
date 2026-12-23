@@ -1,49 +1,43 @@
-<% content_for :title, t(".title") %>
 <% content_for :head do %><meta name="robots" content="noindex,nofollow"><% end %>
 <% own_family = current_user&.family %>
+<% title = t(".title", owner: @family.owner.username) %>
 
-<div class="container family-page">
-<div class="page-header">
-  <h1><%= t(".title") %></h1>
-</div>
+<div class="door">
+  <%= book_sheet title do %>
+    <%= page_title title %>
+    <p class="muted"><%= t(".family", family: @family.name, site: Railsdav.site_name) %></p>
 
-<div class="card">
-  <p><%= t(".invited_html", owner: @family.owner.username, family: @family.name, site: Railsdav.site_name) %></p>
-
-  <% if own_family == @family %>
-    <p><strong><%= t(".already_member") %></strong></p>
-    <div class="actions">
-      <%= link_to t(".to_family"), family_path, class: "btn btn-primary" %>
-      <%= link_to t(".connect_phone"), phone_setup_path, class: "btn" %>
-    </div>
-  <% elsif own_family %>
-    <p><strong><%= own_family.owned_by?(current_user) ? t(".owns_other_family") : t(".in_other_family") %></strong></p>
-    <div class="actions">
-      <%= link_to t(".to_family"), family_path, class: "btn" %>
-    </div>
-  <% elsif !@family.room_for?(current_user) %>
-    <p><strong><%= t(".full", owner: @family.owner.username) %></strong></p>
-    <% unless current_user %>
-      <p><%= t(".full_log_in") %></p>
-      <div class="actions"><%= link_to t(".log_in"), login_path, class: "btn" %></div>
-    <% end %>
-  <% else %>
-    <p><%= t(".sharing_summary") %></p>
-    <details class="family-details">
-      <summary><%= t(".what_is_shared") %></summary>
-      <%= render "families/sharing_explainer" %>
-    </details>
-
-    <% if current_user %>
-      <p><%= t(".join_as_html", user: current_user.username) %></p>
-      <%= button_to t(".join"), family_join_path(params[:token]), method: :post, class: "btn btn-primary" %>
+    <% if own_family == @family %>
+      <p><strong><%= t(".already_member") %></strong></p>
+      <%= link_to t(".connect_phone"), phone_setup_path, class: "btn btn--primary btn--block" %>
+      <%= link_to t(".to_family"), family_path, class: "btn btn--block" %>
+    <% elsif own_family %>
+      <p><strong><%= own_family.owned_by?(current_user) ? t(".owns_other_family") : t(".in_other_family") %></strong></p>
+      <%= link_to t(".to_family"), family_path, class: "btn btn--block" %>
+    <% elsif !@family.room_for?(current_user) %>
+      <p><strong><%= t(".full") %></strong></p>
+      <% unless current_user %>
+        <p><%= t(".full_log_in") %></p>
+        <%= link_to t(".log_in"), login_path, class: "btn btn--block" %>
+      <% end %>
     <% else %>
-      <p><%= t(".account_needed") %></p>
-      <div class="actions">
-        <%= link_to t(".create_account"), register_path, class: "btn btn-primary" %>
-        <%= link_to t(".log_in"), login_path, class: "btn" %>
-      </div>
+      <p><%= t(".meaning") %></p>
+
+      <% if current_user %>
+        <p><%= t(".join_as_html", user: current_user.username) %></p>
+        <%= button_to t(".join"), family_join_path(params[:token]), method: :post, class: "btn btn--primary btn--block" %>
+      <% else %>
+        <%= render "registrations/form", user: User.new, family: @family %>
+      <% end %>
+
+      <details class="disclosure">
+        <summary><%= t(".what_is_shared") %><%= icon "chevron-down" %></summary>
+        <%= render "families/sharing" %>
+      </details>
     <% end %>
   <% end %>
-</div>
+
+  <% if current_user.nil? && @family.room_for? %>
+    <p class="door__foot"><%= t(".have_account") %> <%= link_to t(".log_in"), login_path %></p>
+  <% end %>
 </div>

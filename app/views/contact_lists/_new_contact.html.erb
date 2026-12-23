@@ -1,0 +1,11 @@
+<%# locals: (books:) %>
+<% path = ->(book) { new_addressbook_contact_path(book.uri, **contact_route_params(book)) } %>
+<% if books.one? %>
+  <%= link_to path.(books.first), class: "btn btn--primary contacts__new", data: { keyboard_target: "new" } do %><%= icon "plus" %><span class="contacts__new-text"><%= t("contact_lists.new_contact") %></span><% end %>
+<% elsif books.any? %>
+  <button type="button" class="btn btn--primary contacts__new" data-keyboard-target="new" popovertarget="new-contact-menu"><%= icon "plus" %><span class="contacts__new-text"><%= t("contact_lists.new_contact") %></span></button>
+  <div class="menu" popover id="new-contact-menu">
+    <p class="menu__title"><%= t("contact_lists.new_in_book") %></p>
+    <% books.each do |book| %><%= link_to book_label(book), path.(book), class: "menu__item" %><% end %>
+  </div>
+<% end %>

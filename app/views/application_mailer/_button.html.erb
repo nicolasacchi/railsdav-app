@@ -1,0 +1,10 @@
+<%# locals: (label:, url:) -%>
+<%# Below it the address itself, for whoever cannot use the button. %>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin: 24px 0 12px;">
+  <tr>
+    <td class="mail-button" align="center" style="background-color: #2B3A9E; border-radius: 8px;">
+      <a href="<%= url %>" style="display: inline-block; padding: 13px 24px; border-radius: 8px; color: #FFFFFF; font-size: 16px; line-height: 22px; font-weight: bold; text-decoration: none;"><%= label %></a>
+    </td>
+  </tr>
+</table>
+<p class="mail-muted" style="margin: 0 0 24px; color: #5B6376; font-size: 13px; line-height: 18px; word-break: break-all;"><%= url %></p>

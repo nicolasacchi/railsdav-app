@@ -9,11 +9,11 @@ class FamilyMembershipsController < ApplicationController
   before_action :require_owned_family, only: :create
 
   def create
-    # Checked before the address is looked at, so this answer says nothing about it.
+    # Checked before the person is looked up, so this answer says nothing about them.
     return redirect_to family_path, alert: t(".full") unless @family.room_for?
 
-    email = params[:email].to_s.strip.downcase
-    invitee = User.find_by(email: email) if email.present?
+    name = params[:email].to_s.strip.downcase
+    invitee = User.find_by(email: name) || User.find_by("lower(username) = ?", name) if name.present?
     invite(@family, invitee) if invitee && !@family.owned_by?(invitee)
 
     redirect_to family_path, notice: t(".notice")

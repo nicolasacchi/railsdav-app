@@ -1,0 +1,13 @@
+<%# locals: (pagy:, path:) -%>
+<%# path is a lambda from a page number to its address %>
+<% if pagy.pages > 1 %>
+  <nav class="pagination" aria-label="<%= t("ui.pagination.label") %>">
+    <% if pagy.previous %>
+      <%= link_to path.call(pagy.previous), class: "btn btn--sm", rel: "prev" do %><%= icon "chevron-left", size: 18 %><%= t("ui.pagination.previous") %><% end %>
+    <% end %>
+    <span class="pagination__place"><%= t("ui.pagination.place", page: number_with_delimiter(pagy.page), pages: number_with_delimiter(pagy.pages)) %></span>
+    <% if pagy.next %>
+      <%= link_to path.call(pagy.next), class: "btn btn--sm", rel: "next" do %><%= t("ui.pagination.next") %><%= icon "chevron-right", size: 18 %><% end %>
+    <% end %>
+  </nav>
+<% end %>

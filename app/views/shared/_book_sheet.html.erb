@@ -1,0 +1,15 @@
+<%# locals: (title:, content:) -%>
+<%# A page of the address book with its thumb index down the right edge, for the
+    pages at the door: signing in, joining. The tab with the first letter of the
+    title is the open one. Use it through book_sheet (PublicPagesHelper). %>
+<% letter = I18n.transliterate(title.to_s)[/[a-z]/i].to_s.upcase %>
+<div class="book-sheet">
+  <div class="book-sheet__page stack">
+    <%= content %>
+  </div>
+  <div class="thumb-index" aria-hidden="true">
+    <% ("A".."Z").each_slice(2) do |letters| %>
+      <span class="<%= "is-open" if letters.include?(letter) %>"><%= letters.join %></span>
+    <% end %>
+  </div>
+</div>

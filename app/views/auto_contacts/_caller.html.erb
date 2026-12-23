@@ -1,0 +1,64 @@
+<%# locals: (auto_contact:) -%>
+<%
+  contact = auto_contact.contact
+  name = caller_title(auto_contact)
+  number = phone_text(auto_contact.phone)
+  number_info = NumberInfo.describe(auto_contact.phone)
+  named = name != number
+  organization = auto_contact.declared_organization.presence unless auto_contact.declared_organization == name
+  said = auto_contact.call_summary.presence || (call_status_label(auto_contact.last_call_status) if auto_contact.last_call_status.present?)
+  screening = contact.effective_screening
+  place = { kind: @kind, page: (@pagy.page if @pagy.page > 1) }
+  whatsapp = whatsapp_href(auto_contact.phone)
+  call_url = last_call_url(auto_contact)
+%>
+<article class="panel caller" tabindex="-1" aria-labelledby="caller-<%= auto_contact.id %>" data-caller-queue-target="caller">
+  <div class="caller__head">
+    <div class="caller__who">
+      <h2 class="caller__name" id="caller-<%= auto_contact.id %>"><%= link_to name, addressbook_contact_path(contact.addressbook.uri, contact.uri) %></h2>
+      <% if named %>
+        <p class="caller__note"><%= safe_join([organization, tag.span(t(auto_contact.edited_by_user? ? ".edited" : ".unverified"), class: "nowrap")].compact, " · ") %></p>
+      <% end %>
+      <p class="caller__number"><%= safe_join([(number if named), number_info].compact.map { |part| tag.span(part, class: "nowrap") }, " · ") %></p>
+    </div>
+    <div class="caller__reach">
+      <% if whatsapp %>
+        <%= link_to whatsapp, class: "btn btn--icon", target: "_blank", rel: "noopener noreferrer" do %><%= icon "whatsapp", label: t(".whatsapp", name: name) %><% end %>
+      <% end %>
+      <% if (call_back = phone_href(auto_contact.phone)) %>
+        <%= link_to call_back, class: "btn btn--icon" do %><%= icon "phone", label: t("calls.call_back", name: name) %><% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <%= render "calls/summary", text: said if said %>
+  <p class="caller__when">
+    <%= auto_contact.last_call_at ? t(".calls_html", count: auto_contact.call_count, time: call_moment(auto_contact.last_call_at)) : t("calls.index.count", count: auto_contact.call_count) %>
+  </p>
+
+  <%= render "auto_contacts/lookup", auto_contact: auto_contact, place: place %>
+
+  <% unless screening.automatic? %>
+    <p class="caller__so-far"><%= icon UiHelper::POLICY_ICONS.fetch(screening.policy), size: 18, class: "policy-icon--#{screening.policy}" %>
+      <span><%= t(screening.source == "group" ? ".group_choice" : ".own_choice", choice: t("calling.policies.#{screening.policy}"), group: screening.group) %></span></p>
+  <% end %>
+
+  <div class="caller__decide">
+    <%= form_with url: confirm_auto_contact_path(auto_contact, place), data: { turbo_frame: "callers" } do %>
+      <div class="segmented" role="group" aria-label="<%= t(".decide", name: name) %>">
+        <% AutoContactsController::DECISIONS.each do |choice| %>
+          <button type="submit" name="policy" value="<%= choice %>" class="segmented__item segmented__item--<%= choice %>" title="<%= t("calling.hints.#{choice}") %>">
+            <%= icon UiHelper::POLICY_ICONS.fetch(choice), class: "policy-icon--#{choice}" %><span><%= t("calling.policies.#{choice}") %></span>
+          </button>
+        <% end %>
+      </div>
+    <% end %>
+    <div class="caller__apart">
+      <% if call_url %>
+        <%= link_to call_url, class: "btn btn--quiet btn--sm", target: "_blank", rel: "noopener noreferrer" do %><%= icon "external-link", size: 18 %><%= t(".open_call") %><% end %>
+      <% end %>
+      <%= button_to auto_contact_path(auto_contact, place), method: :delete, class: "btn btn--quiet btn--sm caller__remove",
+            "aria-label": t(".remove_name", name: name), form: { data: { turbo_frame: "callers" } } do %><%= icon "trash", size: 18 %><%= t(".remove") %><% end %>
+    </div>
+  </div>
+</article>

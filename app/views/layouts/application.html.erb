@@ -2,108 +2,51 @@
 <html lang="<%= I18n.locale %>">
   <head>
     <title><%= safe_join([content_for(:title), Railsdav.site_name].compact_blank, " · ") %></title>
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <meta name="application-name" content="<%= Railsdav.site_name %>">
+    <%# --bg of the stylesheet, light and dark. %>
+    <meta name="theme-color" content="#EBEEF1" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#11141B" media="(prefers-color-scheme: dark)">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
-    <%= yield :head %>
-    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="/icon.png" type="image/png" sizes="512x512">
+    <link rel="apple-touch-icon" href="/icon-180.png">
+    <link rel="manifest" href="<%= pwa_manifest_path %>">
+    <%= preload_link_tag "atkinson-hyperlegible-next-latin.woff2", as: "font", type: "font/woff2", crossorigin: "anonymous" %>
     <%= stylesheet_link_tag :app %>
+    <%= javascript_importmap_tags %>
+    <%= yield :head %>
   </head>
 
-  <body>
-    <nav class="navbar" aria-label="<%= t(".nav.label") %>">
-      <div class="container navbar-inner">
-        <a href="<%= root_path %>" class="brand"><img src="/icon.svg" alt="" width="24" height="24" class="brand-logo"><%= Railsdav.site_name %></a>
-        <% if current_user %>
-          <button type="button" class="nav-toggle" aria-label="<%= t(".nav.menu") %>" aria-expanded="false" aria-controls="nav-links" data-nav-toggle>
-            <span></span><span></span><span></span>
-          </button>
-          <div class="nav-links" id="nav-links">
-            <%= link_to t(".nav.contacts"), all_contacts_path, class: "nav-link" %>
-            <%= link_to t(".nav.addressbooks"), addressbooks_path, class: "nav-link" %>
-            <%= link_to t(".nav.callers"), auto_contacts_path, class: "nav-link" %>
-            <% pending_invitations = current_user.family_memberships.pending.count %>
-            <%= link_to family_path, class: "nav-link" do %><%= t(".nav.family") %><% if pending_invitations > 0 %> <span class="nav-count"><%= pending_invitations %></span><span class="visually-hidden"> <%= t(".nav.pending_invitations", count: pending_invitations) %></span><% end %><% end %>
-            <% if current_user.admin? %>
-              <%= link_to t(".nav.admin"), admin_root_path, class: "nav-link" %>
-            <% end %>
-          </div>
-          <%= link_to current_user.username, edit_profile_path, class: "nav-user nav-link", title: t(".nav.profile") %>
-          <%= button_to t(".nav.log_out"), logout_path, method: :delete, class: "btn btn-sm" %>
-        <% else %>
-          <div class="nav-actions">
-            <%= link_to t(".nav.log_in"), login_path, class: "btn btn-sm" %>
-            <% if Railsdav.allow_registration? %><%= link_to t(".nav.sign_up"), register_path, class: "btn btn-sm btn-primary" %><% end %>
-          </div>
-        <% end %>
-      </div>
-    </nav>
+  <body<% if current_user %> class="shell"<% end %>>
+    <a class="skip-link" href="#main"><%= t(".skip") %></a>
+    <%= render current_user ? "layouts/nav" : "layouts/topbar" %>
 
-    <main>
-      <% if flash[:notice] %>
-        <div class="container">
-          <div class="flash flash-notice" role="status"><%= flash[:notice] %></div>
-        </div>
-      <% end %>
-      <% if flash[:alert] %>
-        <div class="container">
-          <div class="flash flash-alert" role="alert"><%= flash[:alert] %></div>
-        </div>
+    <div class="frame">
+      <%= render "shared/flash" %>
+      <main id="main" tabindex="-1">
+        <%= yield %>
+      </main>
+
+      <% if content_for?(:bottom_bar) %>
+        <div class="bottom-bar" role="region" aria-label="<%= t(".actions") %>"><%= yield :bottom_bar %></div>
       <% end %>
 
-      <%= yield %>
-    </main>
-
-    <% unless current_user %>
-      <footer class="site-footer">
-        <div class="container">
-          <p><%= Railsdav.site_name %> &mdash; <%= t(".footer.tagline") %></p>
-          <p class="footer-links">
-            <%= link_to t(".footer.terms"), terms_path %> &middot;
-            <%= link_to t(".footer.privacy"), privacy_path %> &middot;
+      <% unless current_user %>
+        <footer class="site-foot">
+          <p><%= Railsdav.site_name %>. <%= t(".footer.tagline") %></p>
+          <p class="site-foot__links">
+            <%= link_to t(".footer.terms"), terms_path %>
+            <%= link_to t(".footer.privacy"), privacy_path %>
             <%= link_to t(".footer.cookies"), cookies_path %>
           </p>
-        </div>
-      </footer>
-    <% end %>
-    <%= javascript_tag nonce: true do %>
-      // Turbo is not loaded in this app, so data-turbo-confirm / data-confirm
-      // need this handler to mean anything: without it every destructive
-      // button acted on a single click.
-      document.addEventListener("submit", function(e) {
-        var form = e.target;
-        var submitter = e.submitter;
-        var message = (submitter && (submitter.getAttribute("data-turbo-confirm") || submitter.getAttribute("data-confirm"))) ||
-                      form.getAttribute("data-turbo-confirm") || form.getAttribute("data-confirm");
-        if (message && !window.confirm(message)) e.preventDefault();
-      });
-      document.addEventListener("click", function(e) {
-        var toggle = e.target.closest("[data-nav-toggle]");
-        if (toggle) {
-          var open = toggle.closest(".navbar-inner").classList.toggle("nav-open");
-          toggle.setAttribute("aria-expanded", open ? "true" : "false");
-          return;
-        }
-        if (e.target.hasAttribute("data-select-on-click")) { e.target.select(); return; }
-        // Any element works: an icon button (two svgs: copy, done) or one with a text label.
-        var btn = e.target.closest(".copy-btn[data-copy]");
-        if (!btn) return;
-        e.preventDefault();
-        navigator.clipboard.writeText(btn.getAttribute("data-copy")).then(function() {
-          if (btn.classList.contains("copied")) return;
-          btn.classList.add("copied");
-          var icons = btn.querySelectorAll("svg");
-          var label = icons.length ? null : btn.textContent;
-          if (label !== null) btn.textContent = "<%= j t(".copied") %>";
-          if (icons.length === 2) { icons[0].style.display = "none"; icons[1].style.display = ""; }
-          setTimeout(function() {
-            btn.classList.remove("copied");
-            if (label !== null) btn.textContent = label;
-            if (icons.length === 2) { icons[0].style.display = ""; icons[1].style.display = "none"; }
-          }, 1500);
-        });
-      });
-    <% end %>
+        </footer>
+      <% end %>
+    </div>
+
+    <%= render "shared/confirm" %>
+    <%= render "shared/no_answer" %>
+    <div id="announcer" class="visually-hidden" aria-live="polite" data-copied="<%= t("ui.copied") %>"></div>
   </body>
 </html>

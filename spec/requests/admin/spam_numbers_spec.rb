@@ -8,6 +8,10 @@ RSpec.describe "Admin::SpamNumbers", type: :request do
     post login_path, params: { email: admin.email, password: "password123" }
   end
 
+  def shown_numbers
+    response.parsed_body.css("tbody a").map(&:text)
+  end
+
   describe "GET /admin/spam_numbers" do
     it "redirects non-admin users" do
       delete logout_path
@@ -21,16 +25,35 @@ RSpec.describe "Admin::SpamNumbers", type: :request do
       create(:spam_number, phone: "+393332222222")
       get admin_spam_numbers_path
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("+393331111111")
-      expect(response.body).to include("+393332222222")
+      expect(shown_numbers).to contain_exactly("333 111 1111", "333 222 2222")
     end
 
     it "filters by phone" do
       create(:spam_number, phone: "+393331111111")
       create(:spam_number, phone: "+393332222222")
-      get admin_spam_numbers_path, params: { q: "1111111" }
-      expect(response.body).to include("+393331111111")
-      expect(response.body).not_to include("+393332222222")
+      # As stored, as shown on the page, and with the prefix.
+      ["1111111", "333 111 1111", "+39 333-1111111"].each do |query|
+        get admin_spam_numbers_path, params: { q: query }
+        expect(shown_numbers).to eq(["333 111 1111"])
+      end
+    end
+
+    it "finds a word of the note" do
+      create(:spam_number, phone: "+393331111111", notes: "Luce e gas")
+      create(:spam_number, phone: "+393332222222")
+      get admin_spam_numbers_path, params: { q: "gas" }
+      expect(shown_numbers).to eq(["333 111 1111"])
+    end
+
+    it "filters by source, named in words, and keeps the search" do
+      create(:spam_number, phone: "+393331111111", source: "feed:tellows")
+      create(:spam_number, phone: "+393332222222", source: "manual")
+
+      get admin_spam_numbers_path, params: { source: "feed:tellows", q: "333" }
+
+      expect(shown_numbers).to eq(["333 111 1111"])
+      chips = response.parsed_body.css("a.chip").to_h { |chip| [chip.text.squish, chip["href"]] }
+      expect(chips).to include("Added by hand 1" => admin_spam_numbers_path(q: "333", source: "manual"), "List tellows 1" => anything)
     end
 
     it "shows an empty-state message when no rows exist" do
@@ -74,9 +97,8 @@ RSpec.describe "Admin::SpamNumbers", type: :request do
 
       expect(response).to redirect_to(admin_spam_numbers_path)
       follow_redirect!
-      expect(response.body).to include("added 2")
-      expect(response.body).to include("updated 1")
-      expect(response.body).to include("skipped 2 invalid")
+      expect(response.parsed_body.at_css(".flash-notice").text)
+        .to eq("2 numbers added. 1 was already on the list. 2 are not phone numbers, for example: garbage, not-a-phone.")
 
       # Existing row's report_count bumped from 1 to 2
       expect(SpamNumber.find_by(phone: "+393331111111").report_count).to eq(2)
@@ -87,6 +109,23 @@ RSpec.describe "Admin::SpamNumbers", type: :request do
       expect(SpamNumber.find_by(phone: "+393331234567")).to be_present
       expect(SpamNumber.find_by(phone: "+393339999999")).to be_present
     end
+
+    it "takes a number written with spaces as one number" do
+      expect {
+        post admin_spam_numbers_path, params: { bulk_phones: "333 123 4567 Mario\n+44 20 7946 0958" }
+      }.to change(SpamNumber, :count).by(2)
+      expect(SpamNumber.pluck(:phone)).to contain_exactly("+393331234567", "+442079460958")
+      expect(flash[:notice]).to include("1 is not a phone number: Mario.")
+    end
+
+    it "gives the text back when there is no number in it" do
+      ["not a number", ""].each do |text|
+        post admin_spam_numbers_path, params: { bulk_phones: text }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.parsed_body.at_css("#bulk_phones").text.strip).to eq(text)
+        expect(response.parsed_body.at_css("#bulk-error")).to be_present
+      end
+    end
   end
 
   describe "GET /admin/spam_numbers/:id" do
@@ -94,9 +133,21 @@ RSpec.describe "Admin::SpamNumbers", type: :request do
       sn = create(:spam_number, phone: "+393331234567", source: "feed:tellows", report_count: 7)
       get admin_spam_number_path(sn)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("+393331234567")
-      expect(response.body).to include("feed:tellows")
-      expect(response.body).to include("7")
+      expect(response.parsed_body.at_css("h1").text).to eq("333 123 4567")
+      expect(response.parsed_body.at_css(".facts").text.squish).to include("List tellows", "Reports 7")
+      expect(response.body).to include("is blocked")
+    end
+
+    it "says that a single old report does not block any more" do
+      sn = create(:spam_number, phone: "+393331234567", report_count: 1, last_seen_at: 2.years.ago)
+      get admin_spam_number_path(sn)
+      expect(response.body).to include("No longer blocked")
+    end
+
+    it "is where the old address for editing leads" do
+      sn = create(:spam_number)
+      get edit_admin_spam_number_path(sn)
+      expect(response).to redirect_to(admin_spam_number_path(sn))
     end
   end
 

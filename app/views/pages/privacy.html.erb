@@ -1,16 +1,7 @@
-<% content_for :title, t(".title") %>
-<section class="page-hero">
-  <div class="container">
-    <h1><%= t(".title") %></h1>
-  </div>
-</section>
-
-<div class="legal-content">
-  <p class="last-updated"><%= t(".last_updated") %></p>
-
+<%= legal_page "privacy", %w[collected not_collected use third_parties callers family cookies security retention rights changes contact] do %>
   <p><%= t(".intro", site: Railsdav.site_name, url: Railsdav.site_url) %></p>
 
-  <h2><%= t(".collected.heading") %></h2>
+  <h2 id="collected"><%= t(".collected.heading") %></h2>
   <p><%= t(".collected.intro") %></p>
   <ul>
     <% t(".collected.items_html").each do |item| %>
@@ -18,14 +9,14 @@
     <% end %>
   </ul>
 
-  <h2><%= t(".not_collected.heading") %></h2>
+  <h2 id="not_collected"><%= t(".not_collected.heading") %></h2>
   <ul>
     <% t(".not_collected.items").each do |item| %>
       <li><%= item %></li>
     <% end %>
   </ul>
 
-  <h2><%= t(".use.heading") %></h2>
+  <h2 id="use"><%= t(".use.heading") %></h2>
   <ul>
     <% t(".use.items").each do |item| %>
       <li><%= item %></li>
@@ -33,7 +24,7 @@
   </ul>
   <p><%= t(".use.no_selling") %></p>
 
-  <h2><%= t(".third_parties.heading") %></h2>
+  <h2 id="third_parties"><%= t(".third_parties.heading") %></h2>
   <p><%= t(".third_parties.intro") %></p>
   <p><%= t(".third_parties.lookup") %></p>
   <ul>
@@ -43,7 +34,7 @@
   </ul>
   <p><%= t(".third_parties.not_sent") %></p>
 
-  <h2><%= t(".callers.heading") %></h2>
+  <h2 id="callers"><%= t(".callers.heading") %></h2>
   <p><%= t(".callers.intro", group: Railsdav.caller_group_name) %></p>
   <ul>
     <% t(".callers.items").each do |item| %>
@@ -52,7 +43,7 @@
   </ul>
   <p><%= t(".callers.opt_out") %></p>
 
-  <h2><%= t(".family.heading") %></h2>
+  <h2 id="family"><%= t(".family.heading") %></h2>
   <p><%= t(".family.membership") %></p>
   <p><%= t(".family.copies", group: Railsdav.family_group_name, limit: Contacts::CallerCapture::FAMILY_COPIES_PER_DAY) %></p>
   <p><%= t(".family.never_shared") %></p>
@@ -63,24 +54,25 @@
   </ul>
   <p><%= t(".family.opt_out") %></p>
 
-  <h2><%= t(".cookies.heading") %></h2>
-  <p><%= t(".cookies.text_html", link: link_to(t(".cookies.link"), cookies_path)) %></p>
+  <h2 id="cookies"><%= t(".cookies.heading") %></h2>
+  <p><%= t(".cookies.text_html", days: RailsdavAuthentication::STAY_FOR.in_days.to_i, link: link_to(t(".cookies.link"), cookies_path)) %></p>
 
-  <h2><%= t(".security.heading") %></h2>
+  <h2 id="security"><%= t(".security.heading") %></h2>
   <ul>
     <% t(".security.items").each do |item| %>
       <li><%= item %></li>
     <% end %>
   </ul>
 
-  <h2><%= t(".retention.heading") %></h2>
+  <h2 id="retention"><%= t(".retention.heading") %></h2>
   <ul>
-    <% t(".retention.items", kept: ContactCall::KEPT_PER_CONTACT, shown: ContactsController::RECENT_CALLS).each do |item| %>
+    <% t(".retention.items", kept: ContactCall::KEPT_PER_CONTACT,
+        days: ContactVersion::KEPT_FOR.in_days.to_i, versions: ContactVersion::KEPT_PER_CONTACT).each do |item| %>
       <li><%= item %></li>
     <% end %>
   </ul>
 
-  <h2><%= t(".rights.heading") %></h2>
+  <h2 id="rights"><%= t(".rights.heading") %></h2>
   <p><%= t(".rights.intro") %></p>
   <ul>
     <% t(".rights.items_html").each do |item| %>
@@ -88,9 +80,9 @@
     <% end %>
   </ul>
 
-  <h2><%= t(".changes.heading") %></h2>
+  <h2 id="changes"><%= t(".changes.heading") %></h2>
   <p><%= t(".changes.text") %></p>
 
-  <h2><%= t(".contact.heading") %></h2>
+  <h2 id="contact"><%= t(".contact.heading") %></h2>
   <p><%= t(".contact.text_html", email: Railsdav.contact_email) %></p>
-</div>
+<% end %>

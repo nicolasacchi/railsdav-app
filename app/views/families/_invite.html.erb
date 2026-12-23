@@ -1,0 +1,53 @@
+<%# locals: (family:, join_url:, full:) -%>
+<%# join_url only right after the link was made: the server keeps no copy of it. %>
+<section class="panel stack" id="join-link">
+  <% if join_url %>
+    <% message = t(".message", site: Railsdav.site_name) %>
+    <h2><%= t(".ready") %></h2>
+    <div class="invite">
+      <%= qr_code(join_url, label: t(".code")) %>
+      <div class="stack" data-controller="share" data-share-text-value="<%= message %>" data-share-url-value="<%= join_url %>">
+        <p><%= t(".scan") %></p>
+        <button type="button" class="btn btn--primary btn--block" hidden data-share-target="button" data-action="share#share"><%= icon "share" %><%= t(".share") %></button>
+        <%= link_to "https://wa.me/?text=#{ERB::Util.url_encode("#{message} #{join_url}")}", class: "btn btn--primary btn--block",
+              target: "_blank", rel: "noopener noreferrer", data: { share_target: "fallback" } do %><%= icon "whatsapp" %><%= t(".whatsapp") %><% end %>
+        <div class="input-group">
+          <input class="input" type="text" value="<%= join_url %>" readonly aria-label="<%= t(".link") %>" data-select-on-click>
+          <button type="button" class="btn copy-btn" data-copy="<%= join_url %>"><%= t(".copy") %></button>
+        </div>
+        <p class="muted small"><%= t(".validity", date: l(family.join_token_expires_at.in_time_zone, format: t("families.show.weekday"))) %> <%= t(".shown_once") %></p>
+      </div>
+    </div>
+  <% else %>
+    <h2><%= t(".heading") %></h2>
+    <% if full %>
+      <p><%= t(".full", max: Family::MAX_MEMBERS) %></p>
+    <% else %>
+      <p><%= t(".intro", days: Family::JOIN_LINK_VALIDITY.in_days.to_i) %></p>
+      <% if family.join_link? %>
+        <p class="muted small"><%= t(".active", date: l(family.join_token_expires_at.in_time_zone, format: t("families.show.weekday"))) %></p>
+      <% end %>
+      <%= button_to family_link_path, class: "btn btn--primary", form_class: "invite__create",
+            form: { data: { turbo_confirm: (t(".confirm_replace") if family.join_link?) } } do %><%= icon "user-plus" %><%= family.join_link? ? t(".replace") : t(".create") %><% end %>
+    <% end %>
+  <% end %>
+
+  <% unless full || join_url %>
+    <details class="disclosure">
+      <summary><%= t(".by_name") %><%= icon "chevron-down" %></summary>
+      <%= form_with url: family_memberships_path, class: "field" do %>
+        <%= label_tag :email, t(".name_or_email"), class: "field__label" %>
+        <div class="input-group">
+          <%= text_field_tag :email, nil, class: "input", required: true, inputmode: "email", autocomplete: "off", autocapitalize: "none", spellcheck: false,
+                aria: { describedby: "invite-hint" } %>
+          <button class="btn"><%= t(".send") %></button>
+        </div>
+        <span class="field__hint" id="invite-hint"><%= t(".by_name_hint") %></span>
+      <% end %>
+    </details>
+  <% end %>
+
+  <% if family.join_link? %>
+    <%= button_to t(".turn_off"), family_link_path, method: :delete, class: "btn btn--quiet btn--danger btn--sm invite__off" %>
+  <% end %>
+</section>

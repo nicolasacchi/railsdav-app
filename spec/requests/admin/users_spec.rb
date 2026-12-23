@@ -32,6 +32,17 @@ RSpec.describe "Admin::Users", type: :request do
     end
   end
 
+  it "counts books and people for each user, not the cards of groups" do
+    book = regular_user.addressbooks.sole
+    create(:contact, addressbook: book)
+    create(:contact, addressbook: book, vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:group-1\r\nFN:Friends\r\nX-ADDRESSBOOKSERVER-KIND:group\r\nEND:VCARD\r\n")
+
+    get admin_users_path
+
+    row = response.parsed_body.css("tbody tr").find { |tr| tr.at_css("a").text == regular_user.username }
+    expect(row.css(".admin-list__number").map(&:text)).to eq(%w[1 1])
+  end
+
   describe "GET /admin/users/:id" do
     it "shows user details" do
       get admin_user_path(regular_user)
@@ -40,11 +51,22 @@ RSpec.describe "Admin::Users", type: :request do
     end
   end
 
+  it "says what is lost before a user is deleted" do
+    guest = create(:user)
+    create(:addressbook_share, addressbook: regular_user.addressbooks.sole, user: guest)
+    Family.create_for!(owner: regular_user, name: "Rossi")
+
+    get admin_user_path(regular_user)
+
+    form = response.parsed_body.at_css(%(form[action="#{admin_user_path(regular_user)}"]))
+    expect(form["data-turbo-confirm"]).to include("1 address book and 0 contacts", "1 other person", "“Rossi” is dissolved")
+  end
+
   describe "GET /admin/users/:id/edit" do
     it "renders edit form" do
       get edit_admin_user_path(regular_user)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Edit:")
+      expect(response.parsed_body.at_css("h1").text).to eq("Edit #{regular_user.username}")
     end
   end
 
@@ -59,6 +81,9 @@ RSpec.describe "Admin::Users", type: :request do
       other = create(:user, username: "taken")
       patch admin_user_path(regular_user), params: { user: { username: "taken" } }
       expect(response).to have_http_status(:unprocessable_content)
+      field = response.parsed_body.at_css("#user_username")
+      expect(field["aria-invalid"]).to eq("true")
+      expect(response.parsed_body.at_css("##{field["aria-describedby"].split.last}").text).to include("already been taken")
     end
 
     it "toggles admin flag" do
@@ -79,7 +104,10 @@ RSpec.describe "Admin::Users", type: :request do
 
       expect(response).to redirect_to(admin_user_path(admin))
       follow_redirect!
-      expect(response.body).to include("You cannot delete your own account here.")
+      expect(response.parsed_body.at_css(".flash-alert").text).to include("You cannot delete your own account here.")
+      # The page itself says it too, in the place of the button.
+      expect(response.parsed_body.at_css("main").text.squish).to include("Your own account cannot be deleted here, only from your profile.")
+      expect(response.parsed_body.at_css("main a[href='#{edit_profile_path(anchor: "delete")}']")).to be_present
     end
 
     it "cannot have its own admin rights removed" do

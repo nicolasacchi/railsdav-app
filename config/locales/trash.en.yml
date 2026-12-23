@@ -1,0 +1,52 @@
+en:
+  trash:
+    undo: "Undo"
+    # %{number} is %{count} with its delimiters: 4,200.
+    days_left:
+      one: "1 day left"
+      other: "%{count} days left"
+    last_day: "last day"
+
+    show:
+      title: "Trash"
+      back: "Tidy up"
+      intro: "What you delete stays here for %{days} days, then it is gone for good."
+      empty: "The Trash is empty. What you delete stays here for %{days} days."
+      no_match: "Nobody called “%{query}” is in the Trash."
+      show_all: "Show everything"
+      search: "Search by name"
+      search_submit: "Search"
+      together: "Deleted together"
+      single: "One at a time"
+      cards:
+        one: "1 card"
+        other: "%{number} cards"
+      together_text:
+        one: "1 card deleted in one go, %{left}."
+        other: "%{number} cards deleted in one go, %{left}."
+      deleted_html: "deleted %{moment} %{origin}"
+      all: "Select all"
+      all_of_page: "Select all on this page"
+      restore: "Restore"
+      restore_one: "Restore %{name}"
+      restore_all: "Restore all"
+      restore_chosen: "Restore the chosen ones"
+      restore_count:
+        one: "Restore 1 contact"
+        other: "Restore %{number} contacts"
+      empty_trash: "Empty the Trash"
+      empty_confirm:
+        one: "Delete 1 card for good? It cannot be brought back any more, not even by undoing a merge."
+        other: "Delete %{number} cards for good? They cannot be brought back any more, not even by undoing a merge."
+
+    restore:
+      restored:
+        one: "%{name}: contact restored."
+        other: "%{count} contacts restored."
+      nothing_chosen: "Nothing was restored. Choose at least one contact that is still in the Trash."
+
+    destroy:
+      emptied:
+        zero: "The Trash was empty already."
+        one: "Trash emptied: 1 card deleted for good."
+        other: "Trash emptied: %{count} cards deleted for good."

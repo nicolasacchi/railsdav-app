@@ -45,19 +45,6 @@ RSpec.describe ApplicationHelper, type: :helper do
     end
   end
 
-  describe "the encryption labels" do
-    it "has one for everything the detector can answer" do
-      labels = %i[encrypted_blob encrypted_vcard bootstrap_vcard plaintext_vcard unknown]
-      expect(labels.map { |label| helper.encryption_classification_label(label) })
-        .to eq(["Encrypted blob", "Encrypted vCard", "E2E bootstrap marker", "Plaintext vCard", "Unknown"])
-    end
-
-    it "writes the confidence the way the language does" do
-      expect(helper.encryption_confidence_percent(0.98234)).to eq("98.2%")
-      expect(I18n.with_locale(:it) { helper.encryption_confidence_percent(0.98234) }).to eq("98,2%")
-    end
-  end
-
   describe "#phone_href" do
     {
       "+39 02 1234.567" => "tel:+39021234567",

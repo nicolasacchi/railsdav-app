@@ -1,0 +1,72 @@
+en:
+  operations:
+    # %{number} is %{count} with its delimiters: 4,200.
+    kinds:
+      merge: "Merging duplicates"
+      bulk: "Changing several cards"
+
+    label:
+      running: "%{what}: at work"
+      undoing: "%{what}: being undone"
+      merged:
+        one: "Duplicates merged: 1 person"
+        other: "Duplicates merged: %{number} people"
+      merged_one:
+        one: "%{name}: 1 card merged"
+        other: "%{name}: %{count} cards merged"
+      failed: "%{what}: stopped by an error"
+      undone: "%{what}: undone"
+
+    errors:
+      unexpected: "Something went wrong and the work stopped. You can undo what has been done, or try again."
+
+    show:
+      back: "Tidy up"
+      waiting: "About to start."
+      running_merge: "%{done} of %{total} people"
+      running_bulk: "%{done} of %{total} cards"
+      undoing: "%{done} of %{total} cards put back"
+      progress: "Progress"
+      time_left: "Time left: %{time}."
+      may_leave: "You can close this page: the work goes on by itself."
+      merged:
+        zero: "No cards were merged."
+        one: "1 person now has a single card."
+        other: "%{number} people now have a single card each."
+      in_trash:
+        one: "1 surplus card is in the Trash, for %{days} days."
+        other: "%{number} surplus cards are in the Trash, for %{days} days."
+      skipped:
+        set_aside:
+          one: "1 was left as it was, because the birthday or the organization differs: it is among the duplicates to check."
+          other: "%{number} were left as they were, because the birthday or the organization differs: they are among the duplicates to check."
+        too_large:
+          one: "1 was left as it was, because its cards are too large together: it is among the duplicates to check."
+          other: "%{number} were left as they were, because their cards are too large together: they are among the duplicates to check."
+        not_movable:
+          one: "1 was left as it was, because its card cannot be moved to the chosen address book: it is among the duplicates to check."
+          other: "%{number} were left as they were, because their cards cannot be moved to the chosen address book: they are among the duplicates to check."
+        failed:
+          one: "1 was left as it was, because one of its cards has a mistake: it is among the duplicates to check."
+          other: "%{number} were left as they were, because their cards have a mistake: they are among the duplicates to check."
+        changed:
+          one: "1 was left as it was, because it changed in the meantime."
+          other: "%{number} were left as they were, because they changed in the meantime."
+      until_then:
+        zero: "Nothing was changed."
+        one: "1 was already done."
+        other: "%{number} were already done."
+      undone:
+        one: "Undone: 1 card is back as it was."
+        other: "Undone: %{number} cards are back as they were."
+      undone_plain: "Undone."
+      undo_skipped:
+        one: "1 card stays as it is now, because it was changed later or can no longer be restored."
+        other: "%{number} cards stay as they are now, because they were changed later or can no longer be restored."
+      undo: "Undo everything"
+      undo_confirm: "Undo everything? The cards go back to what they were, those in the Trash too. Cards changed later stay as they are."
+      to_contacts: "Go to contacts"
+      to_duplicates: "Go on with the duplicates"
+
+    undo:
+      too_late: "This can no longer be undone."

@@ -1,0 +1,21 @@
+<%# locals: (listing:) %>
+<% if listing.count.positive? && listing.by_name? %>
+  <nav class="letter-index" aria-label="<%= t("contact_lists.letters.label") %>" data-controller="letter-index"
+       data-action="pointerdown->letter-index#press pointermove->letter-index#slide pointerup->letter-index#release
+                    pointercancel->letter-index#release contextmenu->letter-index#menu click->letter-index#choose keydown->letter-index#move
+                    contact-list:position@window->letter-index#follow">
+    <ol class="letter-index__tabs">
+      <% letter_stops(listing.letters).each do |letter, place, target| %>
+        <% position = listing.letters.fetch(target)[:offset] %>
+        <li>
+          <%= link_to letter,
+                contact_list_path(listing, page: position / Contacts::Listing::PAGE_SIZE + 1, anchor: letter_anchor(target)),
+                class: ["letter-index__tab", ("is-empty" if place.nil?)],
+                "aria-label": t(place ? "contact_lists.letters.#{letter == "#" ? "other" : "one"}" : "contact_lists.letters.none", letter: letter, count: place&.fetch(:count)),
+                data: { letter_index_target: "letter", position: position, letter: target } %>
+        </li>
+      <% end %>
+    </ol>
+    <span class="letter-index__bubble" data-letter-index-target="bubble" aria-hidden="true" hidden></span>
+  </nav>
+<% end %>

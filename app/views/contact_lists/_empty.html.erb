@@ -1,0 +1,36 @@
+<%# locals: (listing:) %>
+<%
+  limits = listing.filters.except(:sort).keys
+  others = limits - [:q]
+%>
+<% if nobody_in_list?(listing) %>
+  <%= render "contact_lists/start", listing: listing %>
+<% else %>
+  <div class="empty">
+    <% if listing.query.present? %>
+      <% name, form = contact_to_create(listing) %>
+      <%= icon "search", size: 32 %>
+      <p class="empty__text"><%= t(others.any? ? "contact_lists.empty.no_match_filtered" : "contact_lists.empty.no_match", query: listing.query) %></p>
+      <div class="cluster contacts__ways">
+        <% if others.any? %>
+          <%= link_to t("contact_lists.search_everywhere"), all_contacts_path(q: listing.query), class: "btn btn--primary", data: { list_link: "clear" } %>
+        <% end %>
+        <% if form %>
+          <%= link_to form, class: ["btn", ("btn--primary" if others.empty?)] do %><%= icon "user-plus" %><span><%= t("contact_lists.create_named", name: name) %></span><% end %>
+        <% end %>
+      </div>
+    <% else %>
+      <%
+        text = if limits.one? && listing.group_name then t("contact_lists.empty.group", group: listing.group_name)
+               elsif limits == [:group_id] && listing.chosen_groups.any? then t("contact_lists.empty.group", group: listing.chosen_groups.first.name)
+               elsif limits == [:calls] then t("contact_lists.empty.none_for_calls")
+               elsif limits == [:with] && listing.with == "star" then t("contact_lists.empty.no_star")
+               else t("contact_lists.empty.none_for_filters")
+               end
+      %>
+      <%= icon limits == [:with] && listing.with == "star" ? "star" : "users", size: 32 %>
+      <p class="empty__text"><%= text %></p>
+      <%= link_to t("contact_lists.show_all"), all_contacts_path, class: "btn", data: { list_link: "clear" } %>
+    <% end %>
+  </div>
+<% end %>

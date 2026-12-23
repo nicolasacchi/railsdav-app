@@ -1,0 +1,14 @@
+/* "In breve": the panel beside the contact list while no contact is open. */
+@layer pages {
+  .overview { max-width: 760px; margin-inline: auto; container-type: inline-size; }
+  .overview .panel { --panel-pad: var(--s-4); }
+  .overview__all { margin-block: -10px; padding-block: 10px; }
+  .overview__number { color: var(--muted); font: var(--small); white-space: nowrap; }
+  .overview__reason { display: -webkit-box; overflow: hidden; color: var(--text-2); font: var(--small); overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .overview__keys { text-align: center; }
+  @container (max-width: 520px) {
+    .overview__caller { flex-direction: column; align-items: stretch; gap: var(--s-2); }
+    .overview__caller > .row__end > form { flex: 1; }
+    .overview__caller > .row__end .btn { width: 100%; }
+  }
+}

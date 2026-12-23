@@ -53,6 +53,36 @@ RSpec.describe "Contacts write permission", type: :request do
       patch addressbook_contact_path(book.uri, contact.uri), params: { raw_vcard: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:c1\r\nFN:Edited\r\nEND:VCARD\r\n" }
       expect(contact.reload.vcard_data).to include("FN:Edited")
     end
+
+    describe "in a book with a group that decides calls" do
+      let!(:pests) { book.contact_groups.create!(name: "Pests", call_screening_policy: "block") }
+
+      def group_card(name, *members)
+        ["BEGIN:VCARD", "VERSION:3.0", "UID:list", "FN:#{name}", "X-ADDRESSBOOKSERVER-KIND:group",
+         *members.map { |uid| "X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:#{uid}" }, "END:VCARD", ""].join("\r\n")
+      end
+
+      it "takes no card that would put contacts into it" do
+        post addressbook_contacts_path(book.uri), params: { raw_vcard: group_card("Pests", "c1") }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(contact.reload.effective_screening_policy).to eq("screen")
+
+        list = create(:contact, addressbook: book, uri: "list.vcf", uid: "list", vcard_data: group_card("Friends", "c1"))
+        patch addressbook_contact_path(book.uri, list.uri), params: { raw_vcard: group_card("Pests", "c1") }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(contact.reload.effective_screening_policy).to eq("screen")
+      end
+
+      it "keeps the group's own card to the owner" do
+        list = create(:contact, addressbook: book, uri: "list.vcf", uid: "list", vcard_data: group_card("Pests", "c1"))
+
+        get addressbook_contact_path(book.uri, list.uri)
+        expect(response).to have_http_status(:not_found)
+        delete addressbook_contact_path(book.uri, list.uri)
+        expect(response).to have_http_status(:not_found)
+        expect(contact.reload.effective_screening_policy).to eq("block")
+      end
+    end
   end
 
   context "pending (unaccepted) share" do

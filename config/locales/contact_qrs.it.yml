@@ -1,0 +1,11 @@
+it:
+  contact_qrs:
+    show:
+      title: "Codice QR di %{name}"
+      unnamed: "Senza nome"
+      instructions: "Inquadra il codice con la fotocamera dell'altro telefono e salva il contatto."
+      contents: "Contiene nome, numeri, email e azienda. Note, foto e gruppi restano qui."
+      shortened: "La scheda è lunga: contiene solo quello che ci stava, a partire dal nome e dal primo numero."
+      label: "Codice QR per salvare il contatto %{name}"
+      back: "Torna alla scheda"
+      unavailable: "Per questa scheda non si può creare un codice QR."

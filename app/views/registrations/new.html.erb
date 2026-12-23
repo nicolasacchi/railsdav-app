@@ -1,38 +1,19 @@
-<% content_for :title, t(".title") %>
-<div class="auth-form">
-  <h1><%= t(".title") %></h1>
-  <p class="auth-subtitle"><%= @family ? t(".join_subtitle", family: @family.name) : t(".subtitle") %></p>
-
-  <%= form_with model: @user, url: register_path(invitation: @invitation_token), class: "form" do |f| %>
-    <%= render "shared/form_errors", record: @user %>
-
-    <div class="form-group">
-      <%= f.label :email %>
-      <% if @pending_share %>
-        <%= f.email_field :email, autocomplete: "email", readonly: true %>
+<% title = @family ? t(".join_title") : t(".title") %>
+<div class="door">
+  <%= book_sheet title do %>
+    <%= page_title title %>
+    <p>
+      <% if @family %>
+        <%= t(".join_subtitle", family: @family.name) %>
+      <% elsif @pending_share %>
+        <%= t(".share_subtitle", owner: @pending_share.addressbook.user.username, addressbook: @pending_share.addressbook.displayname) %>
       <% else %>
-        <%= f.email_field :email, autofocus: true, autocomplete: "email", placeholder: t(".email_placeholder") %>
+        <%= t(".subtitle") %>
       <% end %>
-    </div>
+    </p>
 
-    <div class="form-group">
-      <%= f.label :username %>
-      <%= f.text_field :username, autocomplete: "username", placeholder: t(".username_placeholder") %>
-    </div>
-
-    <div class="form-group">
-      <%= f.label :password %>
-      <%= f.password_field :password, autocomplete: "new-password", minlength: 8, required: true, aria: { describedby: "password-hint" } %>
-      <small class="text-muted" id="password-hint" style="display: block;"><%= t(".password_hint") %></small>
-    </div>
-
-    <div class="form-group">
-      <%= f.label :password_confirmation, t(".confirm_password") %>
-      <%= f.password_field :password_confirmation, autocomplete: "new-password", placeholder: t(".confirm_password_placeholder"), minlength: 8, required: true %>
-    </div>
-
-    <%= f.submit t(".submit"), class: "btn btn-primary btn-block" %>
+    <%= render "registrations/form", user: @user, family: @family, share: @pending_share, autofocus: true %>
   <% end %>
 
-  <p class="auth-footer"><%= t(".have_account") %> <%= link_to t(".log_in"), login_path %></p>
+  <p class="door__foot"><%= t(".have_account") %> <%= link_to t(".log_in"), login_path %></p>
 </div>

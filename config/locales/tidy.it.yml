@@ -1,0 +1,73 @@
+it:
+  tidy:
+    # %{number} è %{count} scritto con i punti: 4.200.
+    jobs:
+      duplicates:
+        title: "Unisci i doppioni"
+        text:
+          one: "1 persona è salvata più volte: unendo le schede ne restano %{after} invece di %{before}."
+          other: "%{number} persone sono salvate più volte: unendole restano %{after} schede invece di %{before}."
+        start: "Guarda i doppioni"
+      empty:
+        title: "Elimina le schede vuote"
+        text:
+          one: "1 scheda ha solo un nome: nessun numero, email, indirizzo o nota."
+          other: "%{number} schede hanno solo un nome: nessun numero, email, indirizzo o nota."
+        start: "Guarda le schede vuote"
+      unnamed:
+        title: "Dai un nome a chi non ce l'ha"
+        text:
+          one: "1 scheda ha un'email o un numero al posto del nome."
+          other: "%{number} schede hanno un'email o un numero al posto del nome."
+        start: "Dai i nomi"
+      bad_number:
+        title: "Correggi i numeri sbagliati"
+        text:
+          one: "1 scheda ha solo un numero che non si può chiamare."
+          other: "%{number} schede hanno solo numeri che non si possono chiamare."
+        start: "Correggi i numeri"
+    show:
+      title: "Riordina"
+      all_done: "La tua rubrica è in ordine: non c'è nulla da sistemare."
+      trash: "Cestino"
+      trash_text:
+        zero: "È vuoto."
+        one: "1 scheda si può ancora recuperare."
+        other: "%{number} schede si possono ancora recuperare."
+      operations: "Fatto di recente"
+      undo: "Annulla"
+    cards:
+      back: "Riordina"
+      unnamed_card: "Senza nome"
+      save: "Salva"
+      saved: "Salvato"
+      more: "Continua con le altre"
+      finished: "Torna a Riordina"
+      clear: "Deseleziona"
+      edit_card_of: "Apri e modifica la scheda di %{name}"
+      done:
+        empty: "Non ci sono schede vuote."
+        unnamed: "Tutte le schede hanno un nome."
+        bad_number: "Tutti i numeri si possono chiamare."
+      empty:
+        intro: "Qui sotto c'è tutto quello che contengono. Puoi eliminarle: restano nel Cestino per 60 giorni."
+        all:
+          one: "Seleziona questa scheda"
+          other: "Seleziona tutte: %{number} schede"
+        delete:
+          one: "Elimina 1 scheda"
+          other: "Elimina %{number} schede"
+        delete_chosen: "Elimina le schede scelte"
+        confirm:
+          one: "Eliminare 1 scheda vuota? Resta nel Cestino per %{days} giorni."
+          other: "Eliminare %{number} schede vuote? Restano nel Cestino per %{days} giorni."
+        confirm_chosen: "Eliminare le schede scelte? Restano nel Cestino, da dove puoi recuperarle."
+      unnamed:
+        intro: "Dove c'è già un nome, l'abbiamo preso dall'email o dall'azienda: se è giusto, basta «Salva»."
+        first_name: "Nome"
+        last_name: "Cognome"
+      bad_number:
+        intro: "Dove è chiaro che cosa manca, il numero è già corretto: controlla e premi «Salva»."
+        number: "Numero"
+        written: "Era scritto %{number}"
+        unchanged: "Scrivi il numero giusto, poi salva."

@@ -1,0 +1,44 @@
+it:
+  calls:
+    tabs:
+      label: "Chiamate"
+      to_decide: "Da decidere"
+      log: "Registro"
+    formats:
+      day: "%A %-d %B"
+      day_with_year: "%A %-d %B %Y"
+      time: "%H:%M"
+    # Within a sentence: "l'ultima ieri alle 18:20".
+    moments:
+      today: "oggi alle %H:%M"
+      yesterday: "ieri alle %H:%M"
+      day: "il %-d %B alle %H:%M"
+      day_with_year: "il %-d %B %Y"
+    today: "Oggi"
+    yesterday: "Ieri"
+    unnamed: "Senza nome"
+    unverified: "Non verificato"
+    call_back: "Richiama %{name}"
+    open_call: "Apri la chiamata"
+    open_call_of: "Apri la chiamata di %{name} delle %{time}"
+    earlier:
+      one: "Un'altra chiamata prima"
+      other: "Altre %{count} chiamate prima"
+    index:
+      title: "Chiamate"
+      search: "Cerca per nome o numero"
+      search_hint: "Nome o numero"
+      search_button: "Cerca"
+      clear_search: "Togli la ricerca"
+      outcomes_label: "Mostra"
+      outcomes:
+        all: "Tutte"
+        messages: "Messaggi"
+        answered: "Risposte"
+        to_check: "Incerte"
+      count:
+        one: "1 chiamata"
+        other: "%{count} chiamate"
+      empty: "Ancora nessuna chiamata. Quando l'assistente risponde al telefono per te, qui trovi chi ha chiamato, quando e che cosa voleva."
+      no_match: "Nessuna chiamata trovata."
+      show_all: "Mostra tutte"

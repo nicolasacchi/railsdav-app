@@ -1,0 +1,21 @@
+<%# locals: (field:, kind:, entries:, new_label:, input:) -%>
+<%# The numbers, e-mail addresses or websites of a card, each with its type, and
+    one empty row to add another. +kind+ names one of them: "phone". %>
+<div class="field" data-controller="repeated-fields">
+  <label class="field__label" for="<%= kind %>_1"><%= t("contacts.fields.#{field}") %></label>
+  <% (entries + [{ label: new_label }]).each.with_index(1) do |entry, number| %>
+    <div class="value-row" data-repeated-fields-target="row">
+      <%= select_tag "#{field}[][type]", value_label_options(field, entry[:label]), id: "#{kind}_#{number}_type",
+                     class: "select value-row__type", "aria-label": t("contact_form.#{kind}_type", number: number) %>
+      <%= text_field_tag "#{field}[][value]", entry[:value], id: "#{kind}_#{number}", class: "input value-row__value",
+                         autocomplete: "off", enterkeyhint: "done",
+                         "aria-label": t("contacts.form.#{kind}_number", number: number), **input %>
+      <button type="button" class="btn btn--icon btn--quiet value-row__remove" hidden data-repeated-fields-target="remove"
+              data-action="repeated-fields#remove" aria-label="<%= t("contact_form.remove_#{kind}", number: number) %>"><%= icon("x") %></button>
+    </div>
+  <% end %>
+  <div>
+    <button type="button" class="btn btn--quiet btn--sm value-row__add" hidden data-repeated-fields-target="add"
+            data-action="repeated-fields#add"><%= icon("plus") %><%= t("contact_form.add_#{kind}") %></button>
+  </div>
+</div>

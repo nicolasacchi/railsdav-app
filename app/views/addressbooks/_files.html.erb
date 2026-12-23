@@ -1,0 +1,39 @@
+<%= render "addressbooks/section_head", title: t("addressbooks.sections.files") %>
+
+<% if (result = flash[:import]) %>
+  <%= render "addressbooks/import_result", result: result.symbolize_keys %>
+<% end %>
+
+<section class="panel" id="import" aria-labelledby="import-title">
+  <h3 class="book-part__title" id="import-title"><%= t(".import") %></h3>
+  <%= form_with url: import_addressbook_path(@addressbook.uri), multipart: true, class: "stack book-stack",
+        data: { controller: "file-drop", file_drop_busy_value: t(".importing"),
+                action: "dragover->file-drop#over dragleave->file-drop#leave drop->file-drop#drop submit->file-drop#send pageshow@window->file-drop#reset" } do %>
+    <% if flash[:import_error] %>
+      <div class="notice notice--danger" role="alert"><%= icon "alert-triangle" %><p class="notice__text"><%= flash[:import_error] %></p></div>
+    <% end %>
+    <label class="file-drop">
+      <%= icon "upload", size: 28 %>
+      <span class="file-drop__text"><strong><%= t(".choose") %></strong><span class="only-wide"><%= t(".or_drop") %></span></span>
+      <span class="muted small" id="import-formats"><%= t(".formats", size: Contacts::Importer::MAX_BYTES / 1.megabyte) %></span>
+      <input class="input" type="file" name="file" required accept=".vcf,.csv,.json" aria-describedby="import-formats" data-file-drop-target="input">
+    </label>
+    <p><%= t(".known_people") %></p>
+    <div><button type="submit" class="btn btn--primary" data-file-drop-target="button"><%= t(".submit") %></button></div>
+  <% end %>
+</section>
+
+<section class="panel" aria-labelledby="export-title">
+  <h3 class="book-part__title" id="export-title"><%= t(".export") %></h3>
+  <div class="book-export">
+    <p><%= t(".export_text") %><% if @addressbook.encryption_enabled? %> <%= t(".export_encrypted") %><% end %></p>
+    <button type="button" class="btn" popovertarget="export-formats"><%= icon "download" %><%= t(".export_button") %></button>
+  </div>
+  <div class="menu" id="export-formats" popover>
+    <% %w[vcf csv json].each do |format| %>
+      <%= link_to export_addressbook_path(@addressbook.uri, export_format: format), class: "menu__item book-export__format" do %>
+        <strong><%= t(".format_names.#{format}") %></strong><span class="muted small"><%= t(".format_uses.#{format}") %></span>
+      <% end %>
+    <% end %>
+  </div>
+</section>

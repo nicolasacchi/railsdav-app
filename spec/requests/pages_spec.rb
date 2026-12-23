@@ -5,15 +5,15 @@ RSpec.describe "Public Pages", type: :request do
     it "renders the landing page for unauthenticated users" do
       get root_path
       expect(response).to have_http_status(200)
-      expect(response.body).to include("Your Contacts")
-      expect(response.body).to include("Your Server")
+      expect(response.parsed_body.at_css("h1").text).to eq("The family address book")
+      expect(response.parsed_body.at_css(%(main a[href="#{login_path}"]))).to be_present
     end
 
-    it "redirects authenticated users to dashboard" do
+    it "sends somebody who is logged in to their contacts" do
       user = create(:user)
       post login_path, params: { email: user.email, password: "password123" }
       get root_path
-      expect(response).to redirect_to(addressbooks_path)
+      expect(response).to redirect_to(all_contacts_path)
     end
   end
 
@@ -25,11 +25,13 @@ RSpec.describe "Public Pages", type: :request do
       expect(response.parsed_body.at_css("title").text).to eq("Log in · #{Railsdav.site_name}")
     end
 
-    it "announces a failed login as an alert" do
+    it "announces a failed login as an alert, next to the field" do
       post login_path, params: { email: "nobody@example.com", password: "wrong" }
-      follow_redirect! if response.redirect?
 
-      expect(response.parsed_body.at_css(".flash-alert[role=alert]")).to be_present
+      message = response.parsed_body.at_css("main .field__error[role=alert]")
+      expect(message.text).to include("Invalid email or password")
+      expect(response.parsed_body.at_css("#password")["aria-describedby"]).to eq(message["id"])
+      expect(response.parsed_body.at_css("#email")["value"]).to eq("nobody@example.com")
     end
 
     it "announces a notice as a status" do
@@ -48,7 +50,7 @@ RSpec.describe "Public Pages", type: :request do
     it "renders the landing page" do
       get root_path, headers: italian
 
-      expect(response.parsed_body.at_css(".hero-title").text).to eq("I tuoi contatti.Il tuo server.")
+      expect(response.parsed_body.at_css("h1").text).to eq("La rubrica di famiglia")
     end
 
     {
@@ -61,7 +63,7 @@ RSpec.describe "Public Pages", type: :request do
           get path, headers: headers
           expect(response).to have_http_status(:ok)
           expect(response.parsed_body.at_css("h1").text).to eq(title)
-          response.parsed_body.css(".legal-content *").map(&:name)
+          response.parsed_body.css(".legal *").map(&:name)
         end
 
         expect(structures.first.size).to be > 20
@@ -95,15 +97,23 @@ RSpec.describe "Public Pages", type: :request do
       expect(response.body).to include("Privacy")
     end
 
-    it "states how many calls are kept and shown, as the server really does" do
+    it "states how many calls are kept and how long deleted contacts are, as the server really does" do
       stub_const("ContactCall::KEPT_PER_CONTACT", 77)
-      stub_const("ContactsController::RECENT_CALLS", 33)
+      stub_const("ContactVersion::KEPT_FOR", 45.days)
 
       get privacy_path
-      expect(response.parsed_body.at_css(".legal-content").text).to include("77 most recent calls", "the last 33 on its page")
+      expect(response.parsed_body.at_css(".legal").text).to include("77 most recent calls", "in the trash for 45 days")
 
       get privacy_path, headers: { "Accept-Language" => "it" }
-      expect(response.parsed_body.at_css(".legal-content").text).to include("77 chiamate più recenti", "le ultime 33 nella sua pagina")
+      expect(response.parsed_body.at_css(".legal").text).to include("77 chiamate più recenti", "45 giorni nella cronologia o nel cestino")
+    end
+  end
+
+  it "leads from the table of contents to every section of the legal pages" do
+    %w[/terms /privacy /cookies].each do |path|
+      get path
+      links = response.parsed_body.css(".legal__toc a").map { |link| link["href"].delete_prefix("#") }
+      expect(links).to eq(response.parsed_body.css(".prose h2").map { |heading| heading["id"] })
     end
   end
 

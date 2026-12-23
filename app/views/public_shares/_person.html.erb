@@ -1,0 +1,44 @@
+<%# locals: (contact:, card:) -%>
+<%# The row calls the first number and writes to the first address; the name opens
+    all of them and the card to save. +card+ is nil when it cannot be read. %>
+<% if card.nil? %>
+  <li class="row public-person">
+    <span class="avatar" aria-hidden="true"><%= icon "lock" %></span>
+    <div class="row__main"><p class="row__title"><%= contact.encrypted? ? t("public_shares.show.encrypted") : t("public_shares.show.unnamed") %></p></div>
+  </li>
+<% else %>
+  <%
+    phones = card.phones.filter { |phone| phone[:value].present? }
+    emails = card.emails.filter { |email| email[:value].present? }
+    call = phones.lazy.filter_map { |phone| phone_href(phone[:value]) }.first
+    write = emails.lazy.filter_map { |email| email_href(email[:value]) }.first
+    name = card.full_name.presence || card.organization.presence || phone_text(phones.first&.fetch(:value)).presence || t("public_shares.show.unnamed")
+    line = [phones.first && phone_text(phones.first[:value]), card.organization, emails.first&.fetch(:value)].compact_blank.find { |text| text != name }
+  %>
+  <li class="row public-person">
+    <span class="avatar avatar--tint-<%= contact.id % UiHelper::AVATAR_TINTS %>" aria-hidden="true"><%= initials(name) || icon("user") %></span>
+    <div class="row__main">
+      <h2 class="row__title"><button type="button" popovertarget="person-<%= contact.id %>"><%= name %></button></h2>
+      <% if line %><p class="row__sub"><%= line %></p><% end %>
+    </div>
+    <div class="row__end">
+      <% if write %><%= link_to icon("mail"), write, class: "btn btn--icon btn--quiet", "aria-label": t("public_shares.show.write_to", name: name) %><% end %>
+      <% if call %><%= link_to icon("phone"), call, class: "btn btn--icon btn--quiet", "aria-label": t("public_shares.show.call", name: name) %><% end %>
+    </div>
+    <div class="menu" id="person-<%= contact.id %>" popover>
+      <p class="menu__title"><%= [name, card.organization.presence].compact.uniq.join(" · ") %></p>
+      <% phones.each do |phone| %>
+        <%= link_to_if phone_href(phone[:value]), safe_join([icon("phone"), tag.span(phone_text(phone[:value]))]), phone_href(phone[:value]), class: "menu__item" do %>
+          <p class="menu__item"><%= icon "phone" %><span><%= phone_text(phone[:value]) %></span></p>
+        <% end %>
+      <% end %>
+      <% emails.each do |email| %>
+        <%= link_to_if email_href(email[:value]), safe_join([icon("mail"), tag.span(email[:value])]), email_href(email[:value]), class: "menu__item" do %>
+          <p class="menu__item"><%= icon "mail" %><span><%= email[:value] %></span></p>
+        <% end %>
+      <% end %>
+      <hr class="menu__sep">
+      <%= link_to public_share_path(params[:token], download: "vcf", contact: contact.uri), class: "menu__item", rel: "nofollow" do %><%= icon "user-plus" %><%= t("public_shares.show.save") %><% end %>
+    </div>
+  </li>
+<% end %>

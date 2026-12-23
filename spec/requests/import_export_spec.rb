@@ -53,7 +53,7 @@ RSpec.describe "Import/Export", type: :request do
 
     it "redirects for unknown format" do
       get export_addressbook_path(addressbook.uri, export_format: "xml")
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "files"))
     end
 
     it "requires authentication" do
@@ -89,6 +89,10 @@ RSpec.describe "Import/Export", type: :request do
   describe "Import" do
     before { login_as(user) }
 
+    def import_result
+      Nokogiri::HTML(response.body).css(".import-result dl > div").to_h { |div| [div.at_css("dt").text, div.at_css("dd").text] }
+    end
+
     it "imports a vcf file" do
       vcf = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:new-uid\r\nFN:New Contact\r\nN:Contact;New;;;\r\nEND:VCARD\r\n"
       file = Rack::Test::UploadedFile.new(StringIO.new(vcf), "text/vcard", original_filename: "import.vcf")
@@ -97,9 +101,9 @@ RSpec.describe "Import/Export", type: :request do
         post import_addressbook_path(addressbook.uri), params: { file: file }
       }.to change { addressbook.contacts.count }.by(1)
 
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "files"))
       follow_redirect!
-      expect(response.body).to include("Imported 1 new")
+      expect(import_result).to include("added" => "1", "updated" => "0")
     end
 
     it "imports a csv file" do
@@ -130,7 +134,7 @@ RSpec.describe "Import/Export", type: :request do
 
       expect(contact.reload.vcard_data).to include("FN:Updated Name")
       follow_redirect!
-      expect(response.body).to include("updated 1 existing")
+      expect(import_result).to include("added" => "0", "updated" => "1")
     end
 
     it "creates SyncChange records" do
@@ -169,30 +173,32 @@ RSpec.describe "Import/Export", type: :request do
       }.not_to change {
         [ addressbook.reload.sync_token, addressbook.contacts.order(:id).pluck(:uid, :cached_display_name, :encrypted, :etag, :vcard_data) ]
       }
-      expect(flash[:notice]).to include("1 failed", "encrypted card cannot be imported")
+      follow_redirect!
+      expect(import_result).to include("not imported" => "1")
+      expect(response.body).to include("encrypted card cannot be imported")
     end
 
     it "shows an error for a JSON file that is not UTF-8" do
       file = Rack::Test::UploadedFile.new(StringIO.new("[{\"full_name\":\"Jos\xE9\"}]".b), "application/json", original_filename: "import.json")
       post import_addressbook_path(addressbook.uri), params: { file: file }
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "files"))
       follow_redirect!
       expect(response.body).to include("not UTF-8")
     end
 
     it "shows error for no file" do
       post import_addressbook_path(addressbook.uri)
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "files"))
       follow_redirect!
-      expect(response.body).to include("Please select a file")
+      expect(response.body).to include("Choose a file first")
     end
 
     it "shows error for unsupported format" do
       file = Rack::Test::UploadedFile.new(StringIO.new("data"), "text/plain", original_filename: "bad.txt")
       post import_addressbook_path(addressbook.uri), params: { file: file }
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "files"))
       follow_redirect!
-      expect(response.body).to include("Unsupported file format")
+      expect(response.body).to include("This type of file cannot be imported")
     end
 
     it "requires authentication" do

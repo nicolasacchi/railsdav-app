@@ -3,10 +3,12 @@ default: &default
     - polling_interval: 30
       batch_size: 500
   workers:
+    # Somebody is looking at the progress of what they started; an idle poll of
+    # the queue's own SQLite file costs next to nothing.
     - queues: "*"
       threads: 1
       processes: 1
-      polling_interval: 30
+      polling_interval: 2
 
 development:
   <<: *default

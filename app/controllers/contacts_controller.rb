@@ -1,97 +1,39 @@
 class ContactsController < ApplicationController
-  before_action :set_addressbook, except: [:index]
+  include FindsContact
+
+  before_action :set_addressbook
   before_action :set_contact, only: [:show, :edit, :update, :destroy, :export, :call_policy]
   before_action :require_writable_addressbook, only: [:new, :create, :edit, :update, :destroy]
   before_action :require_own_addressbook, only: :call_policy
-  helper_method :contact_route_params, :writable_addressbook?, :nameless_card?, :editable_name, :call_choice
+  before_action :note_where_from, only: [:show, :new, :edit]
+  helper_method :nameless_card?, :editable_name, :call_choice, :chosen_picture, :contacts_with_numbers, :way_back
 
   FORM_FIELDS = %i[
     full_name first_name last_name name_prefix middle_name name_suffix nickname pronouns emails phones
     organization title role note birthday anniversary urls addresses impp social_profiles gender
   ].freeze
-  RECENT_CALLS = 20
-
-  def index
-    owned_addressbooks = current_user.addressbooks
-    shared_shares = current_user.addressbook_shares.accepted.includes(addressbook: :user)
-    shared_addressbooks = shared_shares.map(&:addressbook)
-
-    @addressbooks_for_filter = owned_addressbooks.to_a + shared_addressbooks
-    @writable_addressbooks = owned_addressbooks.to_a + shared_addressbooks.select { |ab|
-      shared_shares.find { |s| s.addressbook_id == ab.id }&.writable?
-    }
-
-    @selected_addressbook_id = params[:addressbook_id]&.to_i
-    addressbooks_to_show = if @selected_addressbook_id && @selected_addressbook_id > 0
-      target = @addressbooks_for_filter.find { |ab| ab.id == @selected_addressbook_id }
-      target ? [target] : @addressbooks_for_filter
-    else
-      @addressbooks_for_filter
-    end
-
-    addressbook_ids = addressbooks_to_show.map(&:id)
-    scope = Contact.individuals.non_bootstrap.where(addressbook_id: addressbook_ids).display_order.order(id: :asc)
-
-    # What happens when a contact calls is the business of the book's owner.
-    own_book_ids = addressbooks_to_show.filter_map { |ab| ab.id if ab.user_id == current_user.id }
-
-    # Group filtering
-    groups = ContactGroup.where(addressbook_id: addressbook_ids)
-    @groups = groups.without_call_choice.or(groups.where(addressbook_id: own_book_ids)).ordered.to_a
-    @group_counts = ContactGroupMembership.joins(:contact)
-      .where(contact_group_id: @groups.map(&:id)).merge(Contact.individuals)
-      .group(:contact_group_id).count
-    @selected_group_id = params[:group_id]&.to_i
-    if @selected_group_id && @selected_group_id > 0
-      scope = scope.joins(:contact_group_memberships)
-                   .where(contact_group_memberships: { contact_group_id: @groups.map(&:id) & [@selected_group_id] })
-    end
-
-    @filters_calls = own_book_ids.any?
-    @selected_calls = params[:calls].presence_in(Addressbook::CALL_SCREENING_POLICIES) if @filters_calls
-    if @selected_calls
-      scope = scope.where(id: Contacts::CallFilter.call(book_ids: own_book_ids, groups: @groups, policy: @selected_calls))
-    end
-
-    @q = params[:q].to_s.strip
-    scope = Contacts::Search.call(scope, @q, addressbooks: addressbooks_to_show)
-    query_tokens = @q.split.map { |token| ContactSearchNormalization.normalize(token) }.reject(&:empty?)
-    phone_queries = (query_tokens + [ContactSearchNormalization.normalize(@q)]).filter_map do |token|
-      digits = ContactSearchNormalization.phone_digits(token)
-      digits if token.match?(Contacts::Search::PHONE_PATTERN) && digits.length >= 3
-    end.uniq
-
-    @contact_count = scope.count
-    @pagy, contacts = pagy(scope, count: @contact_count)
-
-    ab_lookup = addressbooks_to_show.index_by(&:id)
-    @parsed_contacts = contacts.preload(:addressbook, :auto_contact, :contact_groups).map do |c|
-      display = c.encrypted? ? nil : Vcard::Parser.parse(c.vcard_data)
-      { contact: c, display: display, addressbook: ab_lookup[c.addressbook_id],
-        call_mark: (call_mark(c) if own_book_ids.include?(c.addressbook_id)),
-        search_context: matching_search_context(display, query_tokens, phone_queries) }
-    end
-
-    @grouped_contacts = @parsed_contacts.group_by do |item|
-      first = item[:display]&.full_name&.strip&.first&.upcase || "#"
-      first.match?(/[A-Z]/) ? first : "#"
-    end
-  end
 
   def show
     @display = @contact.encrypted? ? nil : Vcard::Parser.parse(@contact.vcard_data)
-    @calls = owner_of_addressbook? ? @contact.contact_calls.recent.limit(RECENT_CALLS).to_a : []
+    @calls = owner_of_addressbook? ? @contact.contact_calls.recent.to_a : []
     @group_names = group_names_shown
+    @groups = groups_shown.ordered.to_a
+    @books = other_writable_books
   end
 
   def new
+    # The form asks whether the numbers typed so far are saved already.
+    return render(partial: "contacts/already_saved", locals: { numbers: Array(params[:check]), except: params[:except] }) if params.key?(:check)
+
     @contact = @addressbook.contacts.new
     @groups = groups_shown.ordered
+    given = handed_over_fields
+    @display = Vcard::Parser.parse(Vcard::Parser.generate(given)) if given.any?
   end
 
   def create
     raw = raw_vcard_param
-    vcard_data = raw ? with_uid(raw) : Vcard::Parser.generate(contact_form_params)
+    vcard_data = raw ? with_uid(raw) : with_submitted_photo(Vcard::Parser.generate(contact_form_params.to_h))
 
     ticked = raw.nil? ? groups_shown.where(id: Array(params[:group_ids])).to_a : []
     vcard_data = Vcard::Parser.update_categories(vcard_data, names_without_card(ticked)) if ticked.any?
@@ -99,7 +41,7 @@ class ContactsController < ApplicationController
 
     @contact = @addressbook.contacts.new(uri: generate_uri, vcard_data: vcard_data)
 
-    if (problem = unusable_card_reason(raw, require_identity: true) || unusable_call_choice_reason)
+    if (problem = unusable_card_reason(raw, require_identity: true) || hidden_group_reason(vcard_data) || unusable_call_choice_reason || @photo_problem)
       @contact.errors.add(:base, problem)
     elsif save_contact(@contact) { announce_creation(ticked) }
       change_call_policy(submitted_call_choice)
@@ -135,7 +77,7 @@ class ContactsController < ApplicationController
     form = contact_form_params.to_h
     # A request that carries no contact field at all (e.g. only the screening
     # policy) must leave the card as it is rather than blank its name.
-    vcard_data = raw || (form.empty? ? @contact.vcard_data : Vcard::Parser.merge_form(@contact.vcard_data, form))
+    vcard_data = raw || with_submitted_photo(form.empty? ? @contact.vcard_data : Vcard::Parser.merge_form(@contact.vcard_data, form))
 
     ticked, unticked = raw.nil? ? group_changes : [[], []]
     if ticked.any? || unticked.any?
@@ -148,7 +90,7 @@ class ContactsController < ApplicationController
     choice = changed_call_choice
     @contact.assign_attributes(vcard_data: vcard_data)
 
-    if (problem = unusable_card_reason(raw, require_identity: false) || unusable_call_choice_reason)
+    if (problem = unusable_card_reason(raw, require_identity: false) || hidden_group_reason(vcard_data) || unusable_call_choice_reason || @photo_problem)
       @contact.errors.add(:base, problem)
     elsif save_contact(@contact) { announce_update(ticked, unticked) }
       change_call_policy(choice)
@@ -162,12 +104,18 @@ class ContactsController < ApplicationController
     @call_choice = choice.presence_in(CallingHelper::CHOICES)
     @groups = groups_shown.ordered
     render :edit, status: :unprocessable_content
+  rescue ActiveRecord::StaleObjectError
+    @contact.reload
+    render_edit_conflict
   end
 
   def destroy
-    uri = @contact.uri
-    @contact.destroy!
-    @addressbook.record_sync_change!(uri: uri, change_type: "deleted")
+    @contact.transaction do
+      @contact.destroy!
+      @addressbook.record_sync_change!(uri: @contact.uri, change_type: "deleted")
+    end
+    # Lets the message offer to take it back; the trash belongs to the owner.
+    flash[:undo_version_id] = @contact.deletion_version&.id if owner_of_addressbook?
     redirect_to all_contacts_path, notice: t(".deleted")
   end
 
@@ -206,6 +154,60 @@ class ContactsController < ApplicationController
 
   private
 
+  # Other pages start a contact with what they know: fields as the form sends
+  # them, or ?phone= and ?name=.
+  def handed_over_fields
+    given = contact_form_params.to_h.compact_blank
+    first_name, last_name = params[:name].to_s.split(" ", 2)
+    given["first_name"] ||= first_name if first_name
+    given["last_name"] ||= last_name if last_name
+
+    phones = Array(given["phones"]) + [params[:phone].to_s].compact_blank
+    if phones.any?
+      given["phones"] = phones.map do |phone|
+        phone.is_a?(Hash) ? phone : { "type" => helpers.sms_href(phone) ? "CELL" : "OTHER", "value" => phone }
+      end
+    end
+    given
+  end
+
+  # Contacts in the user's own books that have one of these numbers.
+  def contacts_with_numbers(numbers, except: nil)
+    e164 = numbers.first(20).filter_map do |value|
+      number = Phonelib.parse(value.to_s, Railsdav.phone_default_country)
+      number.e164 if number.valid?
+    end
+    return [] if e164.empty?
+
+    Contact.joins(:contact_phone_numbers).where(contact_phone_numbers: { e164: e164 }, addressbook_id: current_user.addressbooks.select(:id))
+           .where.not(id: except).distinct.preload(:addressbook).limit(3).to_a
+  end
+
+  # The books the contact can be moved or copied to.
+  def other_writable_books
+    shared = current_user.accepted_addressbook_shares.where(permission: "write").preload(addressbook: :user).map(&:addressbook)
+    (current_user.addressbooks.to_a + shared).reject { |book| book.id == @addressbook.id || book.encryption_enabled? }
+  end
+
+  # Remembers the page that led to the contact, such as the list with its
+  # filters, while the user goes from one page of the contact to another.
+  def note_where_from
+    return if turbo_frame_request?
+    return session.delete(:way_back) if request.referer.blank?
+
+    path = url_from(request.referer) && URI(request.referer).request_uri
+    controller = Rails.application.routes.recognize_path(path)[:controller] if path && path.length < 1000
+    section = UiHelper::NAV_SECTIONS[controller]
+    session[:way_back] = [path, section] if section && (section != :contacts || controller == "contact_lists")
+  rescue ActionController::RoutingError, URI::InvalidURIError
+    nil
+  end
+
+  # [path, section of the navigation it belongs to]
+  def way_back
+    session[:way_back] || [all_contacts_path, :contacts]
+  end
+
   # The page was opened on an older version of the card. The form comes back
   # with the current one, next to whatever the user had entered.
   def render_edit_conflict
@@ -237,7 +239,7 @@ class ContactsController < ApplicationController
       next unless submitted.key?(name)
 
       text = field_text(name, submitted[name])
-      next if [@display, opened].compact.any? { |card| text == field_text(name, shown_value(card, name)) }
+      next if [@display, opened].compact.any? { |card| text == field_text(name, shown_value(card, name, submitted[name])) }
 
       [t("contacts.fields.#{name}"), text]
     end
@@ -254,8 +256,16 @@ class ContactsController < ApplicationController
     fields
   end
 
-  def shown_value(card, name)
-    name == :full_name ? editable_name(card) : card.public_send(name)
+  # What the form shows for the card, in the shape of what was +submitted+: a
+  # list of values, or of values with their label.
+  def shown_value(card, name, submitted)
+    case name
+    when :full_name then editable_name(card)
+    when :emails, :phones, :urls
+      labelled = submitted.first.is_a?(Hash)
+      card.public_send(name).map { |entry| labelled ? { type: entry[:label], value: entry[:value] } : entry[:value] }
+    else card.public_send(name)
+    end
   end
 
   # One text for a field, the same for a submitted value and for a parsed card,
@@ -267,7 +277,12 @@ class ContactsController < ApplicationController
     when :birthday, :anniversary
       value.to_s[/\A\d{4}-\d{2}-\d{2}\z/].to_s
     when :emails, :phones, :urls
-      value.map { |entry| one_line(entry.is_a?(Hash) ? entry[:value] : entry) }.reject(&:empty?).join("\n")
+      value.filter_map do |entry|
+        next one_line(entry).presence unless entry.is_a?(Hash)
+
+        type, text = entry.symbolize_keys.values_at(:type, :value).map { |part| one_line(part) }
+        "#{helpers.value_label(name, type)}: #{text}" if text.present?
+      end.join("\n")
     when :addresses
       value.map(&:symbolize_keys).filter_map do |address|
         parts = address.values_at(:street, :city, :state, :zip, :country).map { |part| one_line(part) }.reject(&:empty?)
@@ -299,50 +314,6 @@ class ContactsController < ApplicationController
     display.full_name unless nameless_card?(display) && display.full_name == stand_in
   end
 
-  def matching_search_context(display, query_tokens, phone_queries)
-    return if display.nil? || query_tokens.empty?
-
-    values = display.emails.map { |email| [email[:value], false] } +
-      display.phones.map { |phone| [phone[:value], true] } + [[display.organization, false]]
-    match = values.find do |value, phone|
-      next false if value.blank?
-
-      normalized = ContactSearchNormalization.normalize(value)
-      query_tokens.any? { |token| normalized.include?(token) } ||
-        (phone && phone_queries.any? { |digits| ContactSearchNormalization.phone_digits(value).include?(digits) })
-    end
-    match&.first
-  end
-
-  # Every user owns a "default" book, so the uri alone cannot name a book that
-  # was shared with them. Links to a book the user does not own carry its id in
-  # ?ab=; it is honoured only for books the user owns or has an accepted share of.
-  def set_addressbook
-    uri = params[:addressbook_uri]
-    @addressbook = if params[:ab].present?
-      id = params[:ab].to_i
-      current_user.addressbooks.find_by(id: id, uri: uri) ||
-        current_user.shared_addressbooks.find_by(id: id, uri: uri)
-    else
-      current_user.addressbooks.find_by(uri: uri) || current_user.shared_addressbooks.find_by(uri: uri)
-    end
-    raise ActiveRecord::RecordNotFound, "Addressbook not found" unless @addressbook
-  end
-
-  def contact_route_params(addressbook)
-    addressbook.user_id == current_user&.id ? {} : { ab: addressbook.id }
-  end
-
-  def contact_page(contact)
-    addressbook_contact_path(@addressbook.uri, contact.uri, **contact_route_params(@addressbook))
-  end
-
-  def writable_addressbook?(addressbook)
-    return true if addressbook.user_id == current_user&.id
-
-    current_user.accepted_addressbook_shares.find_by(addressbook_id: addressbook.id)&.writable? || false
-  end
-
   # The edit form always posts the collapsed "raw vCard" textarea pre-filled
   # with the stored card. Unless the user actually changed it, it must not win
   # over the fields they edited.
@@ -369,11 +340,39 @@ class ContactsController < ApplicationController
   def unusable_card_reason(raw, require_identity:)
     if raw
       t("contacts.errors.raw_vcard_start") unless raw.strip.match?(/\ABEGIN:VCARD/i)
-    elsif require_identity &&
-          contact_form_params.to_h.slice("full_name", "first_name", "last_name", "organization").values.all?(&:blank?) &&
-          Array(params[:emails]).all?(&:blank?) && Array(params[:phones]).all?(&:blank?)
-      t("contacts.errors.nothing_entered")
+    elsif require_identity
+      form = contact_form_params.to_h
+      entered = form.values_at("full_name", "first_name", "last_name", "organization") +
+                Vcard::Parser.labelled_entries(form["emails"]) + Vcard::Parser.labelled_entries(form["phones"])
+      t("contacts.errors.nothing_entered") if entered.all?(&:blank?)
     end
+  end
+
+  # A guest's card must not stand for a group that decides calls: who is on it
+  # would be blocked or let through.
+  def hidden_group_reason(vcard_data)
+    t("contacts.errors.hidden_group") if !owner_of_addressbook? && @addressbook.deciding_group_named_by?(vcard_data)
+  end
+
+  # The card with the picture that was chosen on the form, or without the one it
+  # had. A picture that cannot be used is reported, and the rest of the form kept.
+  def with_submitted_photo(card)
+    if (photo = Contacts::Photo.submitted(file: params[:photo], data_url: params[:photo_data]))
+      photo.put_on(card)
+    elsif params[:remove_photo] == "1"
+      Vcard::Parser.remove_photo(card)
+    else
+      card
+    end
+  rescue Contacts::Photo::Unusable => e
+    @photo_problem = e.message
+    card
+  end
+
+  # The picture a form that comes back still carries.
+  def chosen_picture
+    data_url = params[:photo_data].to_s
+    data_url if Contacts::Photo.data_url?(data_url)
   end
 
   # The form's choice for calls; nil when it carries none, or when the book
@@ -398,13 +397,6 @@ class ContactsController < ApplicationController
   def call_choice(contact)
     screening = contact.effective_screening
     screening.source == "contact" ? screening.policy : "inherit"
-  end
-
-  # What somebody chose for the contact or one of its groups (see
-  # Contacts::CallFilter).
-  def call_mark(contact)
-    screening = contact.effective_screening
-    screening.policy unless screening.automatic? || screening.source == "addressbook"
   end
 
   # Every change is pushed to callscreen, so an unchanged choice is left alone.
@@ -484,6 +476,11 @@ class ContactsController < ApplicationController
   # A raw card can carry a UID another contact in this book already uses.
   def save_contact(contact)
     contact.transaction do
+      # Changed or deleted while this request waited for the database.
+      if contact.persisted? && !Contact.exists?(id: contact.id, etag: contact.etag_in_database)
+        raise ActiveRecord::StaleObjectError.new(contact, "update")
+      end
+
       contact.save.tap { |saved| yield if saved && block_given? }
     end
   rescue ActiveRecord::RecordNotUnique
@@ -491,43 +488,25 @@ class ContactsController < ApplicationController
     false
   end
 
-  def set_contact
-    @contact = @addressbook.contacts.find_by!(uri: params[:uri])
-  end
-
   def contact_form_params
     params.permit(
       :full_name, :first_name, :last_name, :middle_name, :name_prefix, :name_suffix,
       :nickname, :pronouns, :gender, :role,
       :organization, :title, :note, :birthday, :anniversary, :photo_url,
-      emails: [], phones: [], urls: [],
+      emails: entry_filter(:emails), phones: entry_filter(:phones), urls: entry_filter(:urls),
       addresses: [:type, :street, :city, :state, :zip, :country],
       impp: [:type, :value],
       social_profiles: [:type, :value]
     )
   end
 
+  # The form sends each number with its type; other clients send a plain list.
+  def entry_filter(name)
+    list = params[name]
+    list.is_a?(Array) && list.any?(ActionController::Parameters) ? [:type, :value] : []
+  end
+
   def generate_uri
     "#{SecureRandom.uuid}.vcf"
-  end
-
-  def owner_of_addressbook?
-    @addressbook&.user_id == current_user&.id
-  end
-
-  # Only the owner or a guest with an accepted write share may mutate contacts.
-  # Without this, a read-only guest could POST/PATCH/DELETE directly since the
-  # write UI is merely hidden, not enforced.
-  def require_writable_addressbook
-    return if owner_of_addressbook?
-
-    share = current_user.accepted_addressbook_shares.find_by(addressbook_id: @addressbook.id)
-    return if share&.writable?
-
-    redirect_to all_contacts_path, alert: t("contacts.errors.not_writable")
-  end
-
-  def require_own_addressbook
-    raise ActiveRecord::RecordNotFound unless owner_of_addressbook?
   end
 end

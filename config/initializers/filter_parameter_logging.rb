@@ -10,8 +10,11 @@ Rails.application.config.filter_parameters += [
   # Contact data: caller numbers on every lookup, whole cards on every save.
   # The name and address patterns are anchored so that username, displayname
   # and addressbook ids stay readable.
-  :phone, :vcard, :note, :birthday, :anniversary, :organization, :summary, :nickname, :impp, :social_profile,
-  /\A(?:full|first|last|middle|caller)_name\z/, /\Aaddress(?:es)?\z/
+  :phone, :photo, :vcard, :note, :birthday, :anniversary, :organization, :summary, :nickname, :impp, :social_profile,
+  /\A(?:full|first|last|middle|caller)_name\z/, /\Aaddress(?:es)?\z/,
+  # "check" holds the numbers typed into the form of a contact, "return_to" the
+  # list with what was searched in it.
+  /\A(?:name|title|role|gender|pronouns|urls|check|return_to|call_url|group|new_group|group_name)\z/
 ]
 
 # Links whose secret is part of the path. The filter above covers parameters and

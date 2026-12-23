@@ -1,0 +1,3 @@
+<%# locals: (call:) -%>
+<p class="call__outcome"><time datetime="<%= call.occurred_at.iso8601 %>"><%= l(call.occurred_at, format: t("calls.formats.time")) %></time><%= call_outcome_icon(call.status) %><span><%= call_status_label(call.status) %></span></p>
+<%= render "calls/summary", text: call.summary if call.summary.present? %>

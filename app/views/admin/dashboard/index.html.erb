@@ -1,63 +1,82 @@
-<% content_for :title, t(".title") %>
-<%= render "admin/nav" %>
+<div class="page page--wide">
+  <%= render "admin/nav" %>
 
-<div class="container">
-  <div class="page-header">
-    <h1><%= t(".title") %></h1>
+  <div class="page-head">
+    <%= page_title t(".title") %>
   </div>
 
-  <div class="admin-stats">
-    <div class="admin-stat-card">
-      <div class="admin-stat-number"><%= @total_users %></div>
-      <div class="admin-stat-label"><%= t(".total_users") %></div>
-    </div>
-    <div class="admin-stat-card">
-      <div class="admin-stat-number"><%= @total_contacts %></div>
-      <div class="admin-stat-label"><%= t(".total_contacts") %></div>
-    </div>
-    <div class="admin-stat-card">
-      <div class="admin-stat-number"><%= @total_addressbooks %></div>
-      <div class="admin-stat-label"><%= t(".total_addressbooks") %></div>
-    </div>
-    <div class="admin-stat-card">
-      <div class="admin-stat-number"><%= @recent_signups %></div>
-      <div class="admin-stat-label"><%= t(".recent_signups") %></div>
-    </div>
-  </div>
+  <div class="admin-columns">
+    <section class="panel" aria-labelledby="admin-health">
+      <div class="panel__head"><h2 id="admin-health"><%= t(".health") %></h2></div>
+      <ul class="rows">
+        <%= render "admin/dashboard/backup", backup: @health.backup %>
+        <%= render "admin/dashboard/jobs", health: @health %>
 
-  <div class="card" style="margin-top: 2rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-      <h2 style="margin: 0;"><%= t(".recent_users") %></h2>
-      <%= link_to t(".view_all"), admin_users_path, class: "btn btn-sm btn-primary" %>
-    </div>
-
-    <table class="admin-table">
-      <thead>
-        <tr>
-          <th><%= t("admin.user_table.username") %></th>
-          <th><%= t("admin.user_table.email") %></th>
-          <th><%= t("admin.user_table.admin") %></th>
-          <th><%= t("admin.user_table.joined") %></th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        <% @recent_users.each do |user| %>
-          <tr>
-            <td><%= user.username %></td>
-            <td><%= user.email || "-" %></td>
-            <td>
-              <% if user.admin? %>
-                <span class="status-badge status-active"><%= t("admin.user_table.admin") %></span>
-              <% end %>
-            </td>
-            <td><%= admin_time(user.created_at) %></td>
-            <td class="admin-actions">
-              <%= link_to t("admin.user_table.view"), admin_user_path(user), class: "btn btn-sm" %>
-            </td>
-          </tr>
+        <% @health.operations.each do |operation| %>
+          <% failed = operation.status == "failed" %>
+          <li class="row admin-state">
+            <%= failed ? icon("alert-triangle", class: "admin-state__bad") : icon("tidy") %>
+            <div class="row__main">
+              <p class="row__title">
+                <%= link_to operation_label(operation), operation.user_id == current_user.id ? operation_path(operation) : admin_user_path(operation.user) %>
+              </p>
+              <p class="row__sub"><%= operation.user.username %>, <%= admin_day(operation.updated_at) %></p>
+              <% if failed && operation.error.present? %><p class="row__sub"><%= operation.error %></p><% end %>
+            </div>
+          </li>
         <% end %>
-      </tbody>
-    </table>
+
+        <li class="row admin-state">
+          <%= icon "info" %>
+          <div class="row__main">
+            <p class="row__title"><%= t(".database", size: number_to_human_size(@health.database_size)) %></p>
+            <p class="row__sub"><%= @health.versions %></p>
+          </div>
+        </li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-labelledby="admin-content">
+      <div class="panel__head"><h2 id="admin-content"><%= t(".content") %></h2></div>
+      <ul class="rows">
+        <li>
+          <%= link_to admin_users_path, class: "row" do %>
+            <%= icon "users" %>
+            <div class="row__main">
+              <p class="row__title"><%= admin_count(:users, @user_count) %></p>
+              <p class="row__sub"><%= t(".books_and_contacts", books: admin_count(:books, @book_count), contacts: admin_count(:contacts, @contact_count)) %></p>
+            </div>
+            <%= icon "chevron-right" %>
+          <% end %>
+        </li>
+        <li class="row">
+          <%= icon "phone-incoming" %>
+          <div class="row__main">
+            <% waiting = @waiting.sum(&:last) %>
+            <p class="row__title">
+              <% title = waiting.zero? ? t(".nobody_waiting") : admin_count(:waiting, waiting) %>
+              <%= link_to_if @waiting.assoc(current_user.username), title, auto_contacts_path %>
+            </p>
+            <% if @waiting.any? %>
+              <%# Everybody decides about their own callers. %>
+              <p class="row__sub">
+                <%= @waiting.first(Admin::DashboardController::SHOWN_WAITING).map { |username, count| "#{username}: #{number_with_delimiter(count)}" }.join(", ") %><% if @waiting.size > Admin::DashboardController::SHOWN_WAITING %>, …<% end %>
+              </p>
+            <% end %>
+          </div>
+          <% if @waiting.assoc(current_user.username) %><%= icon "chevron-right" %><% end %>
+        </li>
+        <li>
+          <%= link_to admin_spam_numbers_path, class: "row" do %>
+            <%= icon "ban" %>
+            <div class="row__main">
+              <p class="row__title"><%= admin_count(:spam_numbers, @spam_count) %></p>
+              <% if @last_spam_at %><p class="row__sub"><%= t(".last_spam_html", day: admin_day(@last_spam_at)) %></p><% end %>
+            </div>
+            <%= icon "chevron-right" %>
+          <% end %>
+        </li>
+      </ul>
+    </section>
   </div>
 </div>

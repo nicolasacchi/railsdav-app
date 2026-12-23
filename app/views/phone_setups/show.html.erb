@@ -1,85 +1,79 @@
-<% content_for :title, t(".title") %>
-<% server_url = "#{Railsdav.site_url.chomp("/")}/dav/" %>
+<div class="page people phone-setup">
+  <div class="page-head">
+    <%= page_title t(".title") %>
+    <p class="page-head__sub"><%= t(".intro") %></p>
+  </div>
 
-<div class="container phone-setup">
-<div class="page-header">
-  <h1><%= t(".title") %></h1>
-</div>
-<p class="text-muted"><%= t(".intro") %></p>
-
-<div class="card">
-  <h2><%= t(".password_heading") %></h2>
-  <% if @addressbook.nil? %>
-    <p><%= t(".no_addressbook") %></p>
-    <%= link_to t(".create_addressbook"), new_addressbook_path, class: "btn btn-primary" %>
-  <% else %>
-    <p><%= t(".password_explanation") %></p>
-    <% if @dav_password %>
-      <p><%= t(".password_for_html", addressbook: @addressbook.displayname) %></p>
-      <div class="dav-url">
-        <span><code><%= @dav_password %></code></span>
-        <%= render "shared/copy_button", text: @dav_password, label: t(".copy_password") %>
-      </div>
-      <p><strong><%= t(".password_shown_once") %></strong></p>
-    <% end %>
-    <%= form_tag password_phone_setup_path, method: :post, class: "share-form", data: { turbo_confirm: t(".confirm_password") } do %>
-      <% if @addressbooks.one? %>
-        <%= hidden_field_tag :addressbook, @addressbook.uri, id: nil %>
-      <% else %>
-        <select name="addressbook" class="search-input" aria-label="<%= t(".addressbook") %>">
-          <%= options_for_select(@addressbooks.map { |book| [ book.displayname, book.uri ] }, @addressbook.uri) %>
-        </select>
+  <div class="stack">
+    <% if @addressbook.nil? %>
+      <%= render "shared/empty", icon: "library", text: t(".no_addressbook"),
+            action: link_to(t(".create_addressbook"), new_addressbook_path, class: "btn btn--primary") %>
+    <% else %>
+      <% unless @own_phone || @dav_password %>
+        <section class="panel phone-setup__scan">
+          <%= qr_code(phone_setup_url(addressbook: (@addressbook.uri if @addressbooks.many?)), label: t(".scan_label")) %>
+          <div>
+            <h2><%= t(".scan_heading") %></h2>
+            <p><%= t(".scan") %></p>
+          </div>
+        </section>
       <% end %>
-      <button type="submit" class="btn <%= "btn-primary" unless @dav_password %>"><%= @dav_password ? t(".new_password") : t(".create_password") %></button>
+
+      <nav class="phone-setup__choice" aria-labelledby="which-phone">
+        <h2 id="which-phone"><%= t(".choose") %></h2>
+        <div class="segmented">
+          <% PhoneSetupsController::PHONES.each do |phone| %>
+            <%= link_to t(".#{phone}"), phone_setup_path(phone: phone, addressbook: params[:addressbook].presence), class: "segmented__item",
+                  "aria-current": ("true" if phone == @phone) %>
+          <% end %>
+        </div>
+      </nav>
+
+      <% if @phone %>
+        <% password_step = render("phone_setups/password", phone: @phone, addressbook: @addressbook, addressbooks: @addressbooks, password: @dav_password) %>
+        <ol class="panel steps">
+          <% if @phone == "iphone" %>
+            <%= render "phone_setups/iphone", password_step: password_step %>
+          <% else %>
+            <%= render "phone_setups/android", password_step: password_step, password: @dav_password %>
+          <% end %>
+        </ol>
+
+        <section class="panel">
+          <h2><%= t(".check_heading") %></h2>
+          <p><%= t(".check") %></p>
+          <details class="disclosure">
+            <summary><%= t(".missing") %><%= icon "chevron-down" %></summary>
+            <p><%= t(".missing_#{@phone}", site: Railsdav.site_name) %></p>
+          </details>
+          <details class="disclosure">
+            <summary><%= t(".refused") %><%= icon "chevron-down" %></summary>
+            <p><%= t(".refused_text", step: @phone == "iphone" ? 1 : 2) %></p>
+          </details>
+        </section>
+
+        <section class="panel">
+          <div class="panel__head"><h2><%= t(".next_heading") %></h2></div>
+          <ul class="rows">
+            <li class="row">
+              <%= icon "phone-forwarded" %>
+              <div class="row__main">
+                <p class="row__title"><%= link_to t(".lists_link"), addressbook_path(@addressbook.uri, section: "groups", anchor: "call-lists") %></p>
+                <p class="row__sub"><%= t(".lists_explanation", addressbook: @addressbook.displayname) %></p>
+              </div>
+              <div class="row__end"><%= icon "chevron-right" %></div>
+            </li>
+            <li class="row">
+              <%= icon "phone-incoming" %>
+              <div class="row__main">
+                <p class="row__title"><%= link_to t(".callers_link"), auto_contacts_path %></p>
+                <p class="row__sub"><%= t(".callers_explanation") %></p>
+              </div>
+              <div class="row__end"><%= icon "chevron-right" %></div>
+            </li>
+          </ul>
+        </section>
+      <% end %>
     <% end %>
-    <% if @addressbooks.many? %>
-      <p class="text-muted"><%= t(".password_per_book") %></p>
-    <% end %>
-  <% end %>
-</div>
-
-<div class="card">
-  <h2><%= t(".iphone_heading") %></h2>
-  <ol class="setup-steps">
-    <li>
-      <%= t(".iphone_download") %>
-      <div class="actions"><%= link_to t(".iphone_button"), apple_profile_phone_setup_path, class: "btn btn-primary" %></div>
-    </li>
-    <li><%= t(".iphone_install") %></li>
-    <li><%= t(".iphone_password") %></li>
-  </ol>
-  <p class="text-muted"><%= t(".iphone_unsigned") %></p>
-</div>
-
-<div class="card">
-  <h2><%= t(".android_heading") %></h2>
-  <ol class="setup-steps">
-    <li><%= link_to t(".android_install"), "https://play.google.com/store/apps/details?id=at.bitfire.davdroid", target: "_blank", rel: "noopener noreferrer" %></li>
-    <li><%= t(".android_add") %></li>
-    <li>
-      <%= t(".android_fill_in") %>
-      <dl class="setup-values">
-        <dt><%= t(".server") %></dt>
-        <dd><code><%= server_url %></code> <%= render "shared/copy_button", text: server_url, label: t(".copy_server") %></dd>
-        <dt><%= t(".username") %></dt>
-        <dd><code><%= current_user.username %></code> <%= render "shared/copy_button", text: current_user.username, label: t(".copy_username") %></dd>
-      </dl>
-    </li>
-    <li><%= t(".android_sync") %></li>
-  </ol>
-</div>
-
-<div class="card">
-  <h2><%= t(".lists_heading") %></h2>
-  <p><%= t(".lists_explanation") %></p>
-  <% if @addressbook %>
-    <%= link_to t(".lists_link", addressbook: @addressbook.displayname), addressbook_path(@addressbook.uri), class: "btn btn-sm" %>
-  <% end %>
-</div>
-
-<div class="card">
-  <h2><%= t(".callers_heading") %></h2>
-  <p><%= t(".callers_explanation") %></p>
-  <%= link_to t(".callers_link"), auto_contacts_path, class: "btn btn-sm" %>
-</div>
+  </div>
 </div>

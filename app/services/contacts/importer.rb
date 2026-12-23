@@ -50,7 +50,9 @@ module Contacts
       errors = []
 
       vcards.each.with_index(1).each_slice(BATCH_SIZE) do |batch|
-        ActiveRecord::Base.transaction { import_batch(batch, counts, errors) }
+        ContactHistory.track(source: "import") do
+          ActiveRecord::Base.transaction { import_batch(batch, counts, errors) }
+        end
       end
 
       ImportResult.new(**counts, errors: errors)

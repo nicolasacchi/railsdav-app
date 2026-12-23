@@ -74,6 +74,51 @@ RSpec.describe Vcard::Parser do
     end
   end
 
+  describe ".update_photo and .remove_photo" do
+    let(:data) { "\xFF\xD8\xFF".b + ("x" * 200) }
+    let(:others) { ["TEL:+393331234567", "item2.X-ABLabel:kept", "NOTE:a long\r\n  note"] }
+
+    def card(version, *lines)
+      ["BEGIN:VCARD", "VERSION:#{version}", "UID:p", *lines, "END:VCARD"].join("\r\n") + "\r\n"
+    end
+
+    def with_photo(stored)
+      described_class.update_photo(stored, data: data, content_type: "image/jpeg")
+    end
+
+    it "writes what each version of the format wants, in lines of at most 75 bytes" do
+      {
+        "2.1" => "PHOTO;ENCODING=BASE64;JPEG:", "3.0" => "PHOTO;ENCODING=b;TYPE=JPEG:", "4.0" => "PHOTO:data:image/jpeg;base64,"
+      }.each do |version, start|
+        result = with_photo(card(version, *others))
+
+        expect(described_class.unfold(result)).to include("#{start}#{Base64.strict_encode64(data)}\n")
+        expect(result.lines(chomp: true).map(&:bytesize).max).to eq(75)
+        expect(described_class.remove_photo(result)).to eq(card(version, *others))
+      end
+    end
+
+    it "ends the picture of a vCard 2.1 with an empty line" do
+      expect(with_photo(card("2.1", *others))).to end_with("\r\n\r\nEND:VCARD\r\n")
+    end
+
+    it "puts the new picture in the place of the old ones, whose crop and label go" do
+      old = "item1.PHOTO;X-ABCROP-RECTANGLE=ABClipRect_1&0&0&9&9&x==;ENCODING=b;TYPE=JPEG:AAAA\r\n AAAA"
+      stored = card("3.0", "FN:Ann", old, "item1.X-ABLabel:x", *others, "PHOTO;VALUE=uri:https://example.com/ann.jpg")
+      result = with_photo(stored)
+
+      expect(result).to start_with("BEGIN:VCARD\r\nVERSION:3.0\r\nUID:p\r\nFN:Ann\r\nPHOTO;ENCODING=b;TYPE=JPEG:")
+      expect(result).to end_with("\r\n#{others.join("\r\n")}\r\nEND:VCARD\r\n")
+      expect(result.scan("PHOTO").size).to eq(1)
+      expect(result).not_to match(/ABCROP|item1/)
+      expect(described_class.remove_photo(stored)).to eq(card("3.0", "FN:Ann", *others))
+    end
+
+    it "keeps the line ends of the card" do
+      expect(with_photo(card("3.0", *others).gsub("\r\n", "\n"))).not_to include("\r")
+    end
+  end
+
   describe ".merge_form" do
     it "keeps what the form does not know about" do
       result = described_class.merge_form(phone_written_card, form)
@@ -341,6 +386,96 @@ RSpec.describe Vcard::Parser do
         address = { type: "HOME", street: "ViaRoma 1", city: "Forlì" }
 
         expect(lines_after(lines, addresses: [address])).to eq(["ADR;WORK:Casella à;;Via\\nRoma 1;Forlì;;;"])
+      end
+    end
+
+    context "with a type for each number, e-mail address and website" do
+      def card(*lines, version: "3.0")
+        ["BEGIN:VCARD", "VERSION:#{version}", "UID:typed", "FN:Ann", "N:;Ann;;;", *lines, "END:VCARD"].join("\r\n") + "\r\n"
+      end
+
+      # The rows of the form for +stored+, and the empty one at the end.
+      def rows(stored, field)
+        shown = described_class.parse(stored).public_send(field)
+        shown.map { |entry| { type: entry[:label], value: entry[:value] } } + [{ type: described_class::LABELS["TEL"].first, value: "" }]
+      end
+
+      # The lines of the card after the block has changed the rows.
+      def phones_after(stored)
+        result = described_class.merge_form(stored, phones: rows(stored, :phones).tap { |rows| yield rows })
+        result.lines(chomp: true)[5..-2]
+      end
+
+      let(:apple) do
+        [
+          "item1.TEL;type=pref:+39 333 1234567", "item1.X-ABLabel:Ufficio\\, mare", "TEL;type=IPHONE;type=CELL;type=VOICE:+393470000000",
+          "item2.TEL:+390212345678", "item2.X-ABLabel:_$!<HomeFAX>!$_", 'TEL;TYPE="voice,cell";PREF=1:+393480000000',
+          "TEL;TYPE=PAGER:+39800", "TEL;VALUE=uri:tel:+39-335-123;ext=1", "item3.EMAIL;type=INTERNET:ann@exam\r\n ple.com",
+          "item3.X-ABLabel:_$!<Other>!$_", "item4.URL;type=pref:https://example.com/a,b", "item4.X-ABLabel:_$!<HomePage>!$_"
+        ]
+      end
+      let(:old) do
+        ["TEL;CELL;PREF:+393331234567", "TEL;WORK;VOICE;ENCODING=QUOTED-PRINTABLE:+39=2002=\r\n123", "TEL;X-Barca:+390801234567",
+         "EMAIL;INTERNET;HOME:ann@example.com"]
+      end
+
+      it "reads the type of every spelling, and the card's own words as they are" do
+        labels = ->(lines, version) { described_class.parse(card(*lines, version: version)).phones.map { |phone| phone[:label] } }
+
+        expect(labels.(apple, "3.0")).to eq(["Ufficio, mare", "CELL", "FAX", "CELL", "PAGER", "OTHER"])
+        expect(labels.(old, "2.1")).to eq(%w[CELL WORK Barca])
+      end
+
+      it "returns an unedited card byte for byte" do
+        [card(*apple), card(*old, version: "2.1")].each do |stored|
+          fields = %i[phones emails urls].index_with { |field| rows(stored, field) }
+          expect(described_class.merge_form(stored, fields)).to eq(stored)
+        end
+      end
+
+      it "changes the type of one number in its line only, next to its other types" do
+        expect(phones_after(card(*apple)) { |rows| rows[1][:type] = "WORK" })
+          .to eq(apple.join("\r\n").sub("type=IPHONE;type=CELL;type=VOICE", "type=WORK;type=VOICE").split("\r\n"))
+        {
+          [apple[5], "HOME"] => 'TEL;TYPE="voice,HOME";PREF=1:+393480000000', [apple[6], "OTHER"] => "TEL:+39800",
+          [apple[7], "WORK"] => "TEL;VALUE=uri;TYPE=WORK:tel:+39-335-123;ext=1"
+        }.each do |(line, type), expected|
+          expect(phones_after(card(line)) { |rows| rows[0][:type] = type }).to eq([expected])
+        end
+      end
+
+      it "writes a vCard 2.1 the way it writes types" do
+        result = phones_after(card(*old.first(3), version: "2.1")) do |rows|
+          rows[0][:type] = "HOME"
+          rows[1][:type] = "FAX"
+          rows[3] = { type: "CELL", value: "+393330000000" }
+        end
+        expect(result).to eq(["TEL;HOME;PREF:+393331234567", "TEL;FAX;ENCODING=QUOTED-PRINTABLE:+39=2002123", old[2], "TEL;CELL:+393330000000"])
+      end
+
+      it "replaces the label of its own by a type from the list" do
+        expect(phones_after(card(*apple.first(2))) { |rows| rows[0][:type] = "CELL" }).to eq(["TEL;type=pref;TYPE=CELL:+39 333 1234567"])
+      end
+
+      it "removes a number with its label, keeps the others in order and adds the new one at the end" do
+        result = phones_after(card(*apple.first(5))) do |rows|
+          rows[0][:value] = ""
+          rows[2][:value] = "+390287654321"
+          rows[3] = { type: "MAIN", value: "+390800000000" }
+        end
+        expect(result).to eq([apple[2], "item2.TEL:+390287654321", apple[4], "TEL;TYPE=MAIN:+390800000000"])
+      end
+
+      it "finds the line of a number again when a client leaves the removed rows out" do
+        stored = card("TEL;TYPE=HOME:+390212345678", "item1.TEL:+393331234567", "item1.X-ABLabel:Barca")
+        expect(phones_after(stored) { |rows| rows.shift }).to eq(["item1.TEL:+393331234567", "item1.X-ABLabel:Barca"])
+        expect(phones_after(stored) { |rows| rows.shift; rows[0][:value] = "+393330000000" })
+          .to eq(["item1.TEL:+393330000000", "item1.X-ABLabel:Barca"])
+      end
+
+      it "ignores a type nobody offered" do
+        expect(phones_after(card("TEL;TYPE=HOME:+390212345678")) { |rows| rows[0][:type] = "X\r\nNOTE:x"; rows[1] = { type: ";x:", value: "+39800" } })
+          .to eq(["TEL;TYPE=HOME:+390212345678", "TEL:+39800"])
       end
     end
 

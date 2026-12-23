@@ -1,26 +1,35 @@
 en:
   layouts:
     application:
-      nav:
-        label: "Main"
-        menu: "Menu"
-        contacts: "Contacts"
-        addressbooks: "Address books"
-        callers: "Callers"
-        family: "Family"
-        pending_invitations:
-          one: "pending invitation"
-          other: "pending invitations"
-        admin: "Admin"
-        profile: "Profile and settings"
-        log_in: "Log in"
-        log_out: "Log out"
-        sign_up: "Sign up"
+      skip: "Skip to content"
+      actions: "Actions"
       footer:
-        tagline: "Self-hosted CardDAV for people who own their data."
+        tagline: "Your contacts, on your own server."
         terms: "Terms"
         privacy: "Privacy"
         cookies: "Cookies"
-      copied: "Copied"
+    nav:
+      label: "Main"
+      contacts: "Contacts"
+      calls: "Calls"
+      to_decide:
+        one: "caller to decide about"
+        other: "callers to decide about"
+      tidy: "Tidy up"
+      addressbooks: "Books"
+      family: "Family"
+      invitations:
+        one: "pending invitation"
+        other: "pending invitations"
+      more: "More"
+      account: "Your account"
+      trash: "Trash"
+      phone_setup: "Connect your phone"
+      profile: "Profile"
+      admin: "Administration"
+      log_out: "Log out"
+    topbar:
+      log_in: "Log in"
+      sign_up: "Sign up"
     mailer:
       tagline: "Your contacts, your server."

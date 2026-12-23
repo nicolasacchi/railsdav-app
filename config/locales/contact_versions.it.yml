@@ -1,0 +1,112 @@
+it:
+  contact_versions:
+    encrypted: "Contatto cifrato"
+    unnamed: "Senza nome"
+    by_user: "%{source} (%{username})"
+    sources:
+      web: "dal sito"
+      dav: "dal telefono"
+      import: "da un file importato"
+      merge: "unendo i doppioni"
+      server: "in automatico"
+      restore: "con un ripristino"
+
+    errors:
+      uid_taken: "%{name} c'è già in questa rubrica, quindi non è stato ripristinato."
+      book_encrypted: "%{name} non è stato ripristinato: la rubrica ora è cifrata e la vecchia scheda sarebbe leggibile."
+      invalid: "%{name} non è stato ripristinato: la vecchia scheda non si può più salvare."
+
+    changes:
+      name:
+        added: "Nome aggiunto"
+        removed: "Nome tolto"
+        changed: "Nome cambiato"
+      structured_name:
+        added: "Nome e cognome aggiunti"
+        removed: "Nome e cognome tolti"
+        changed: "Nome e cognome cambiati"
+      nickname:
+        added: "Soprannome aggiunto"
+        removed: "Soprannome tolto"
+        changed: "Soprannome cambiato"
+      phones:
+        added: "Numero aggiunto"
+        removed: "Numero tolto"
+        changed: "Numero cambiato"
+      emails:
+        added: "Email aggiunta"
+        removed: "Email tolta"
+        changed: "Email cambiata"
+      addresses:
+        added: "Indirizzo aggiunto"
+        removed: "Indirizzo tolto"
+        changed: "Indirizzo cambiato"
+      organization:
+        added: "Azienda aggiunta"
+        removed: "Azienda tolta"
+        changed: "Azienda cambiata"
+      title:
+        added: "Qualifica aggiunta"
+        removed: "Qualifica tolta"
+        changed: "Qualifica cambiata"
+      role:
+        added: "Ruolo aggiunto"
+        removed: "Ruolo tolto"
+        changed: "Ruolo cambiato"
+      urls:
+        added: "Sito web aggiunto"
+        removed: "Sito web tolto"
+        changed: "Sito web cambiato"
+      birthday:
+        added: "Compleanno aggiunto"
+        removed: "Compleanno tolto"
+        changed: "Compleanno cambiato"
+      anniversary:
+        added: "Anniversario aggiunto"
+        removed: "Anniversario tolto"
+        changed: "Anniversario cambiato"
+      note:
+        added: "Note aggiunte"
+        removed: "Note tolte"
+        changed: "Note cambiate"
+      impp:
+        added: "Account di messaggistica aggiunto"
+        removed: "Account di messaggistica tolto"
+        changed: "Account di messaggistica cambiato"
+      social_profiles:
+        added: "Profilo social aggiunto"
+        removed: "Profilo social tolto"
+        changed: "Profilo social cambiato"
+      gender:
+        added: "Genere aggiunto"
+        removed: "Genere tolto"
+        changed: "Genere cambiato"
+      pronouns:
+        added: "Pronomi aggiunti"
+        removed: "Pronomi tolti"
+        changed: "Pronomi cambiati"
+      photo:
+        added: "Foto aggiunta"
+        removed: "Foto tolta"
+        changed: "Foto cambiata"
+      groups:
+        added: "Aggiunto al gruppo"
+        removed: "Tolto dal gruppo"
+      other:
+        changed: "Cambiato un dettaglio che qui non si vede, come il tipo di un numero."
+
+    index:
+      window_title: "Cronologia di %{name}"
+      title: "Cronologia"
+      back: "Torna alla scheda"
+      intro: "Le modifiche degli ultimi %{days} giorni. «Ripristina» riporta la scheda a com'era prima."
+      empty: "Nessuna modifica recente."
+      deleted: "Contatto eliminato"
+      unreadable: "La scheda è cifrata: qui non si vede che cosa è cambiato."
+      call_choice: "Quando chiamava, allora: %{choice}."
+      restore: "Ripristina"
+      restore_from: "Ripristina la scheda com'era prima di questa modifica: %{time}"
+      restore_confirm: "Riportare la scheda a com'era prima di questa modifica? Tornano com'erano anche i gruppi, il segno di preferito e che cosa succede quando chiama. Se cambi idea, puoi tornare indietro da qui."
+
+    restore:
+      restored: "Scheda ripristinata."

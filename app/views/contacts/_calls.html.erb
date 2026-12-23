@@ -1,0 +1,12 @@
+<%# locals: (calls:) %>
+<% shown = 3 %>
+<section class="panel contact-calls" aria-labelledby="contact-calls-heading">
+  <div class="panel__head"><%= contact_heading t("contacts.detail.calls"), below: 1, id: "contact-calls-heading" %></div>
+  <ul class="rows"><%= render partial: "contacts/call", collection: calls.first(shown) %></ul>
+  <% if calls.size > shown %>
+    <details class="disclosure">
+      <summary><%= t("contacts.detail.all_calls", count: calls.size) %><%= icon "chevron-down" %></summary>
+      <ul class="rows"><%= render partial: "contacts/call", collection: calls.drop(shown) %></ul>
+    </details>
+  <% end %>
+</section>

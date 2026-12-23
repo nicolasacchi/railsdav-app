@@ -16,17 +16,17 @@ class PasswordResetsController < ApplicationController
   def edit
     @user = User.find_by_password_reset_token(params[:token])
     if @user.nil?
-      redirect_to login_path, alert: t("password_resets.invalid_link")
+      redirect_to forgot_password_path, alert: t("password_resets.invalid_link")
     end
   end
 
   def update
     @user = User.find_by_password_reset_token(params[:token])
     if @user.nil?
-      return redirect_to login_path, alert: t("password_resets.invalid_link")
+      return redirect_to forgot_password_path, alert: t("password_resets.invalid_link")
     end
 
-    if @user.update(password: params[:password], password_confirmation: params[:password_confirmation])
+    if @user.update(password: params[:password].to_s.presence)
       start_session_for(@user)
       redirect_to all_contacts_path, notice: t(".password_reset")
     else

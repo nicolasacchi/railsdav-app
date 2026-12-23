@@ -1,0 +1,44 @@
+<%# locals: (auto_contact:, place:) -%>
+<%# What the online lookup of the number found. A frame of its own: while a lookup
+    runs it asks again by itself, and the rest of the queue stays as it is.
+    Asking again costs money and rarely tells more, so a search that found
+    nothing does not offer it. %>
+<%
+  lookup = caller_lookup(auto_contact)
+  can_look_up = lookup_enabled? && %w[pending paused not_found].exclude?(lookup.state)
+  look_up = capture do
+%>
+  <%= button_to t(lookup.found || auto_contact.enriched_at || lookup.state == "failed" ? ".again" : ".first"), retry_enrichment_auto_contact_path(auto_contact, place), class: "btn btn--quiet btn--sm" if can_look_up %>
+<% end %>
+<%= turbo_frame_tag "lookup-#{auto_contact.id}", class: "lookup" do %>
+  <% if lookup.found %>
+    <details class="disclosure lookup__result">
+      <summary>
+        <%= icon "globe", size: 18 %>
+        <span><%= lookup.headline ? t(lookup.uncertain ? ".maybe" : ".found", result: lookup.headline) : t(".something") %></span>
+        <%= icon "chevron-down", size: 18 %>
+      </summary>
+      <div class="lookup__details">
+        <% if lookup.facts.any? || lookup.website || lookup.sources.any? %>
+          <dl class="facts">
+            <% lookup.facts.each do |key, value| %><dt><%= t(".facts.#{key}") %></dt><dd><%= value %></dd><% end %>
+            <% if lookup.website %><dt><%= t(".facts.website") %></dt><dd><%= web_link(lookup.website) %></dd><% end %>
+            <% if lookup.sources.any? %><dt><%= t(".facts.sources") %></dt><% lookup.sources.each do |source| %><dd><%= web_link(source) %></dd><% end %><% end %>
+          </dl>
+        <% end %>
+        <% if lookup.note %><p><%= t(".not_applied.#{lookup.note}") %></p><% end %>
+        <% if lookup.repeat %><p><%= t(".states.#{lookup.repeat}") %></p><% end %>
+        <%= look_up %>
+      </div>
+    </details>
+  <% end %>
+  <% if lookup.state == "pending" %>
+    <p class="lookup__state" data-controller="frame-reload" data-frame-reload-url-value="<%= auto_contacts_path(place) %>" data-frame-reload-every-value="5000">
+      <%= icon "globe", size: 18 %><span><%= t(".states.pending") %></span></p>
+  <% elsif !lookup.found && (lookup.state != "none" || can_look_up) %>
+    <div class="lookup__state">
+      <% if lookup.state != "none" %><%= icon "globe", size: 18 %><span><%= t(".states.#{lookup.state}") %></span><% end %>
+      <%= look_up %>
+    </div>
+  <% end %>
+<% end %>

@@ -1,0 +1,26 @@
+en:
+  contacts:
+    overview:
+      heading: "At a glance"
+      hint: "Choose a contact from the list to open it here."
+      to_decide:
+        one: "One call to decide on"
+        other: "%{count} calls to decide on"
+      allow: "Let through"
+      allow_named: "Let calls from %{name} through"
+      block: "Block"
+      block_named: "Block calls from %{name}"
+      see_all: "See all"
+      recent_calls: "Latest calls"
+      birthdays: "Birthdays"
+      today: "Today"
+      tomorrow: "Tomorrow"
+      day_format: "%-d %B"
+      call_time_format: "%-d %b, %H:%M"
+      turns:
+        one: "turns 1"
+        other: "turns %{count}"
+      duplicates:
+        one: "1 duplicate to join"
+        other: "%{count} duplicates to join"
+      keys: "Keyboard shortcuts"

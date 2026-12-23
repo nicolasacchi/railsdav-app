@@ -1,0 +1,12 @@
+<%# What turbo-rails sends to a <turbo-frame>, plus the messages: they are outside
+    the frame, and app/javascript/lib/flash.js takes them over into the page. %>
+<html>
+  <head>
+    <%= csrf_meta_tags %>
+    <%= yield :head %>
+  </head>
+  <body>
+    <%= yield %>
+    <%= render "shared/flash" %>
+  </body>
+</html>

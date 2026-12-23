@@ -1,18 +1,21 @@
 it:
+  password_field:
+    show: "Mostra"
+    show_label: "Mostra la password"
+    hide: "Nascondi"
+    hide_label: "Nascondi la password"
   sessions:
     new:
       title: "Accedi"
-      subtitle: "Ciao di nuovo."
       email: "Email"
-      email_placeholder: "tu@example.com"
       password: "Password"
-      password_placeholder: "La tua password"
+      stay: "Resta collegato su questo dispositivo"
       forgot_password: "Password dimenticata?"
       submit: "Accedi"
       no_account: "Non hai un account?"
-      sign_up: "Registrati"
+      sign_up: "Creane uno"
     create:
-      logged_in: "Accesso effettuato."
-      invalid_credentials: "Email o password non corretta."
+      logged_in: "Ciao, %{user}."
+      invalid_credentials: "Email o password non corretta. Controlla e riprova."
     destroy:
-      logged_out: "Hai effettuato l'uscita."
+      logged_out: "Sei uscito dal tuo account."

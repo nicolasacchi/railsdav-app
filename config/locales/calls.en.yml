@@ -1,0 +1,44 @@
+en:
+  calls:
+    tabs:
+      label: "Calls"
+      to_decide: "To decide"
+      log: "Log"
+    formats:
+      day: "%A, %-d %B"
+      day_with_year: "%A, %-d %B %Y"
+      time: "%H:%M"
+    # Within a sentence: "the last one yesterday at 18:20".
+    moments:
+      today: "today at %H:%M"
+      yesterday: "yesterday at %H:%M"
+      day: "on %-d %B at %H:%M"
+      day_with_year: "on %-d %B %Y"
+    today: "Today"
+    yesterday: "Yesterday"
+    unnamed: "No name"
+    unverified: "Not verified"
+    call_back: "Call %{name} back"
+    open_call: "Open the call"
+    open_call_of: "Open the call from %{name} at %{time}"
+    earlier:
+      one: "1 earlier call"
+      other: "%{count} earlier calls"
+    index:
+      title: "Calls"
+      search: "Search by name or number"
+      search_hint: "Name or number"
+      search_button: "Search"
+      clear_search: "Clear the search"
+      outcomes_label: "Show"
+      outcomes:
+        all: "All"
+        messages: "Messages"
+        answered: "Answered"
+        to_check: "Unclear"
+      count:
+        one: "1 call"
+        other: "%{count} calls"
+      empty: "No calls yet. Once the assistant answers the phone for you, you find here who called, when, and what they wanted."
+      no_match: "No calls found."
+      show_all: "Show all"

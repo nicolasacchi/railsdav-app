@@ -1,0 +1,9 @@
+<%# locals: (href:, icon_name:, title:, text:) %>
+<li class="row task">
+  <%= icon icon_name, class: "task__icon" %>
+  <div class="row__main">
+    <p class="row__title"><%= link_to title, href %></p>
+    <p class="row__sub"><%= text %></p>
+  </div>
+  <div class="row__end"><%= icon "chevron-right" %></div>
+</li>

@@ -10,7 +10,8 @@ module Contacts
     # +contact+ must have no unsaved changes: it is locked and read again.
     # +saved_elsewhere+: the user has an ordinary contact for the same number, so
     # a capture beside it gets the choice but keeps its unverified name marked.
-    def self.call(contact:, policy:, decided_at: Time.current, saved_elsewhere: false)
+    # +announce+: tell callscreen, which finds the choice out by itself otherwise.
+    def self.call(contact:, policy:, decided_at: Time.current, saved_elsewhere: false, announce: true)
       contact.with_lock do
         contact.update!(call_screening_policy: (policy unless policy == INHERIT), call_screening_policy_set_at: decided_at)
 
@@ -22,7 +23,7 @@ module Contacts
         end
       end
 
-      Callscreen.notify_contact_change(user: contact.addressbook.user, contact: contact, event: "updated")
+      Callscreen.notify_contact_change(user: contact.addressbook.user, contact: contact, event: "updated") if announce
       contact
     end
 

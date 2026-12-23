@@ -25,7 +25,8 @@ module CardDav
         when "max-resource-size"
           resource_type == :addressbook ? { found: true, value: "1048576" } : { found: false }
         when "addressbook-description"
-          resource_type == :addressbook ? { found: true, value: resource.description || "" } : { found: false }
+          # The page of a public link does not show it either.
+          resource_type == :addressbook && !context.public_token ? { found: true, value: resource.description || "" } : { found: false }
         when "address-data"
           resource_type == :contact ? address_data(resource) : { found: false }
         else

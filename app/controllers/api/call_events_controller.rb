@@ -44,6 +44,22 @@ module Api
       }
     end
 
+    # The owner deleted a call in callscreen. The reference alone identifies it:
+    # `phone` may come along, but the contacts that list the call may have
+    # changed their numbers since.
+    def destroy
+      ref = text_param(:call_id)&.first(MAX_REF_LENGTH).presence
+      return render(json: { ok: false, error: "missing_call_id" }, status: :unprocessable_content) if ref.nil?
+
+      contact_ids = Contacts::CallEraser.call(user: @api_user, ref: ref)
+      render json: {
+        ok: true,
+        action: contact_ids.any? ? "removed" : "skipped",
+        contact_id: contact_ids.first,
+        reason: ("not_found" if contact_ids.empty?)
+      }
+    end
+
     private
 
     # Arrays and hashes are rejected rather than stringified: `["+39…"].to_s`

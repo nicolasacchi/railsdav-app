@@ -1,0 +1,84 @@
+/* Family, profile and connecting a phone. */
+@layer pages {
+  .people h2 + p { margin-top: var(--s-1); }
+  .people .stack > h2 + p { margin-top: calc(-1 * var(--s-2)); }
+
+  /* ---------- What a family shares ---------- */
+
+  .sharing { display: flex; flex-direction: column; gap: var(--s-3); }
+  .sharing > li { display: flex; gap: var(--s-3); }
+  .sharing .icon { margin-top: 2px; color: var(--muted); }
+  .sharing__more { padding-left: 32px; }
+  .sharing__more > a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; }
+
+  /* ---------- Family ---------- */
+
+  .family__note { margin-top: var(--s-4); }
+  .family__end { display: flex; justify-content: center; padding-top: var(--s-4); }
+
+  .invite { display: grid; justify-items: center; gap: var(--s-4); }
+  .invite > .stack { width: 100%; }
+  .invite .qr-code { width: min(256px, 100%); height: auto; border-radius: var(--r-1); }
+  @media (min-width: 768px) {
+    .invite { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--s-5); }
+    .invite__create, .family__create { justify-self: start; align-self: flex-start; }
+  }
+  @media (max-width: 767.98px) { .invite__create > .btn { width: 100%; } }
+  .invite__off { margin-inline: calc(-1 * var(--s-3)); }
+
+  /* ---------- Connecting a phone ---------- */
+
+  .phone-setup .page-head__sub { max-width: 36rem; }
+  .phone-setup__scan { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-5); }
+  .phone-setup__scan .qr-code { width: 176px; height: auto; border-radius: var(--r-1); }
+  .phone-setup__scan > div { flex: 1 1 16rem; }
+  .phone-setup__choice > h2 { margin-bottom: var(--s-2); }
+  .phone-setup__choice .segmented__item { min-height: 54px; font-size: 1.0625rem; }
+
+  .steps { counter-reset: step; }
+  .step { position: relative; display: flex; gap: var(--s-3); counter-increment: step; padding-block: var(--s-5); scroll-margin-top: var(--s-4); }
+  .step:first-child { padding-top: 0; }
+  .step:last-child { padding-bottom: 0; }
+  .step + .step { border-top: 1px solid var(--border); }
+  .step::before {
+    content: counter(step);
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-top: -2px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font: 700 1.0625rem/1 var(--font);
+  }
+  .step__body { flex: 1; --gap: var(--s-3); }
+  .step__body .btn { align-self: flex-start; }
+  .step__body p { font-size: 1.0625rem; line-height: 1.625rem; }
+  .step__body > .stack { --gap: var(--s-3); }
+
+  .phone-password { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-1); background: var(--surface-2); font: 600 1.5rem/2rem var(--font); letter-spacing: 0.05em; }
+
+  .phone-values > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s-2); padding: var(--s-2) 0; }
+  .phone-values > div + div { border-top: 1px solid var(--border); }
+  .phone-values dt { color: var(--muted); font: var(--small); }
+  .phone-values dd { grid-row: 2; overflow-wrap: anywhere; }
+  .phone-values dd code { font-size: 1rem; }
+  .phone-values .btn { grid-column: 2; grid-row: 1 / 3; }
+
+  .phone-setup .disclosure > p { padding-bottom: var(--s-3); }
+
+  /* ---------- Profile ---------- */
+
+  .profile { --page-w: 640px; }
+  .profile .panel { scroll-margin-top: var(--s-4); }
+  .profile__name { display: flex; align-items: center; gap: var(--s-3); }
+  .profile__name > div { min-width: 0; overflow-wrap: anywhere; }
+  @media (min-width: 768px) { .profile__save { align-self: flex-start; min-width: 8rem; } }
+  .profile__forgotten { margin-top: var(--s-4); }
+  .profile .switch:has(:disabled) { cursor: default; opacity: 0.5; }
+  .profile__delete > summary { color: var(--text-2); }
+  .profile__delete .btn { align-self: flex-start; }
+}

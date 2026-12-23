@@ -1,0 +1,8 @@
+<%# locals: (part:) -%>
+<%# How things stand with a part of the book, below its name. %>
+<% case part %>
+<% when "calls" %><%= t("calling.policies.#{@addressbook.call_screening_policy_was}") %>
+<% when "groups" %><%= t(".groups", count: @groups_count) %>
+<% when "sharing" %><%= [shared_with(@people_shares), (t("addressbooks.public_link_on") if @public_link)].compact.join(" · ").presence || t(".only_you") %>
+<% else %><%= t(".#{part}") %>
+<% end %>

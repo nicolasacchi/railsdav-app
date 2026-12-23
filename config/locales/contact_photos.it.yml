@@ -1,0 +1,10 @@
+it:
+  contact_photos:
+    update:
+      saved: "Foto salvata."
+      none_chosen: "Non hai scelto nessuna foto."
+    destroy:
+      removed: "Foto tolta."
+    errors:
+      too_large: "La foto è troppo grande. Scegline una più leggera, meno di 700 KB."
+      wrong_type: "Questo file non si può usare come foto. Scegli un'immagine JPEG, PNG, GIF o WebP."

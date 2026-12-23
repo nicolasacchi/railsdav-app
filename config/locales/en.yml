@@ -5,14 +5,8 @@ en:
 
   authentication:
     login_required: "Please log in."
+    outdated_form: "This page had been open for a long time and nothing was saved. It is ready again now: please try once more."
     email_required: "Please set your email address to continue."
-
-  encryption_classification:
-    encrypted_blob: "Encrypted blob"
-    encrypted_vcard: "Encrypted vCard"
-    bootstrap_vcard: "E2E bootstrap marker"
-    plaintext_vcard: "Plaintext vCard"
-    unknown: "Unknown"
 
   users:
     default_addressbook:
@@ -22,6 +16,8 @@ en:
   activerecord:
     attributes:
       addressbook:
+        uri: "Address for apps"
+        displayname: "Name"
         call_screening_policy: "When they call"
       contact:
         call_screening_policy: "When they call"

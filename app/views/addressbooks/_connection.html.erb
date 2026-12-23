@@ -1,0 +1,25 @@
+<%= render "addressbooks/section_head", title: t("addressbooks.sections.connection") %>
+<% if @dav_password %><%= render "addressbooks/new_password", password: @dav_password, connect: false %><% end %>
+
+<section class="panel" aria-labelledby="book-phone">
+  <div class="book-connect">
+    <%= icon "smartphone", size: 32 %>
+    <div class="book-connect__text">
+      <h3 id="book-phone"><%= t(".phone_heading") %></h3>
+      <p><%= t(".phone_text") %></p>
+    </div>
+    <%= link_to t("addressbooks.connect_phone"), phone_setup_path(addressbook: @addressbook.uri), class: class_names("btn", "btn--primary": @dav_password.nil?) %>
+  </div>
+</section>
+
+<section class="panel" aria-labelledby="book-by-hand">
+  <h3 class="book-part__title" id="book-by-hand"><%= t(".by_hand") %></h3>
+  <%= render "addressbooks/dav_facts", url: book_dav_url(@addressbook) %>
+  <% unless @dav_password %>
+    <div class="book-password">
+      <p><%= t(".password_text") %></p>
+      <%= button_to t(".new_password"), regenerate_dav_password_addressbook_path(@addressbook.uri), class: "btn",
+            form: { data: { turbo_confirm: t(".new_password_confirm") } } %>
+    </div>
+  <% end %>
+</section>

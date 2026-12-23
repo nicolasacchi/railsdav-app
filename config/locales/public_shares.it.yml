@@ -1,13 +1,16 @@
 it:
   public_shares:
     show:
-      shared_by_html: "Condivisa da <strong>%{username}</strong> — %{contacts}"
-      contacts:
-        one: "1 contatto"
-        other: "%{count} contatti"
-      empty: "Nessun contatto in questa rubrica."
-      encrypted: "[Contatto cifrato]"
-      pages: "Pagine"
-      previous: "« Indietro"
-      next: "Avanti »"
-      page_of: "Pagina %{page} di %{pages}"
+      shared_by_html: "Condivisa da <strong>%{username}</strong> · %{people}"
+      list: "Persone"
+      search: "Cerca un nome o un numero"
+      nobody_found: "Nessuno trovato per «%{query}»."
+      show_all: "Mostra tutti"
+      download_all: "Scarica tutti (vCard)"
+      wait: "Troppi download di seguito. Riprova tra un minuto."
+      empty: "In questa rubrica non c'è ancora nessuno."
+      encrypted: "Contatto cifrato"
+      unnamed: "Senza nome"
+      call: "Chiama %{name}"
+      write_to: "Scrivi a %{name}"
+      save: "Salva nei miei contatti"

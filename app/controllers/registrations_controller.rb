@@ -1,4 +1,6 @@
 class RegistrationsController < ApplicationController
+  include RecognizesPhone
+
   skip_before_action :require_login
   skip_before_action :require_email
   before_action :require_open_registration_or_invitation
@@ -19,8 +21,13 @@ class RegistrationsController < ApplicationController
       # registration never verifies the address, so signing up with someone
       # else's email must not hand over the books they were invited to.
       AddressbookShare.claim_for!(@user, email: @pending_share.invited_email) if @pending_share
-      start_session_for(@user)
-      redirect_to @family ? family_join_path(join_token) : all_contacts_path, notice: t(".notice")
+      # A relative who joins on the phone is not asked to sign in there again.
+      start_session_for(@user, stay: @family.present? && phone_of_browser.present?)
+      return redirect_to all_contacts_path, notice: t(".notice") unless @family
+
+      # The button said "and join", so nobody is asked a second time.
+      @user.family_memberships.pending.sole.accept!
+      redirect_to phone_setup_path, notice: t(".joined")
     else
       render :new, status: :unprocessable_content
     end

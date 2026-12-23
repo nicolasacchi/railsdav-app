@@ -5,14 +5,8 @@ it:
 
   authentication:
     login_required: "Accedi per continuare."
+    outdated_form: "Questa pagina era rimasta aperta a lungo e non è stato salvato nulla. Ora è di nuovo pronta: riprova."
     email_required: "Inserisci il tuo indirizzo email per continuare."
-
-  encryption_classification:
-    encrypted_blob: "Dati cifrati"
-    encrypted_vcard: "vCard cifrata"
-    bootstrap_vcard: "Scheda di avvio della cifratura"
-    plaintext_vcard: "vCard in chiaro"
-    unknown: "Sconosciuto"
 
   users:
     default_addressbook:

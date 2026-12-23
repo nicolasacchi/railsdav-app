@@ -7,9 +7,9 @@ RSpec.describe "Families", type: :request do
   let(:outsider) { create(:user) }
 
   let(:invite_notice) do
-    "If that address belongs to a registered user, they will see the invitation on their Family page."
+    "If this person has an account, the invitation is on their Family page and in their mail."
   end
-  let(:owner_only) { "Only the family owner can do that." }
+  let(:owner_only) { "Only the person who created the family can do that." }
 
   def login_as(user)
     post login_path, params: { email: user.email, password: "password123" }
@@ -115,6 +115,14 @@ RSpec.describe "Families", type: :request do
       expect(mail.html_part.body.to_s).to include(family_url(ActionMailer::Base.default_url_options))
     end
 
+    it "finds a person by username too, and answers the same" do
+      expect { post family_memberships_path, params: { email: invitee.username.upcase } }
+        .to change { family.memberships.pending.where(user: invitee).count }.by(1)
+
+      expect(flash[:notice]).to eq(invite_notice)
+      expect(deliveries.last.to).to eq([invitee.email])
+    end
+
     it "keeps the owner-chosen family name out of the mail" do
       family.update!(name: "Urgent: verify at evil.example")
       post family_memberships_path, params: { email: invitee.email }
@@ -191,9 +199,9 @@ RSpec.describe "Families", type: :request do
     it "shows up on the invitee's Family page and in the navigation" do
       get family_path
 
-      expect(response.body).to include("Rossi", owner.username, "What is shared")
+      expect(response.body).to include("Rossi", owner.username, "get a copy of the card")
       expect(doc.at_css(%(form[action="#{accept_family_membership_path(invitation)}"]))).to be_present
-      expect(doc.at_css(%(a.nav-link[href="#{family_path}"] .nav-count)).text).to eq("1")
+      expect(doc.at_css(%(a.nav-link[href="#{family_path}"] .count)).text).to eq("1 pending invitation")
     end
 
     it "shows no count in the navigation without a pending invitation" do
@@ -201,7 +209,7 @@ RSpec.describe "Families", type: :request do
       get family_path
 
       expect(doc.at_css(%(a.nav-link[href="#{family_path}"]))).to be_present
-      expect(doc.at_css(".nav-count")).to be_nil
+      expect(doc.at_css("nav .count")).to be_nil
     end
 
     it "makes the invitee a member once accepted" do
@@ -232,7 +240,7 @@ RSpec.describe "Families", type: :request do
 
       get family_path
 
-      expect(response.body).to include("Delete your current family to accept")
+      expect(response.body).to include("first delete your own family")
     end
 
     it "says so when it is withdrawn while being accepted" do
@@ -451,25 +459,40 @@ RSpec.describe "Families", type: :request do
   describe "what the page says about sharing" do
     before { login_as(owner) }
 
-    it "states the limits of what is copied" do
+    it "states the limits of what is copied, and leads to the details" do
       get family_path
 
-      text = doc.at_css(".family-explainer").text.squish
-      expect(text).to include("Only calls that were understood count")
-      expect(text).to include("Contacts you have blocked are never shared")
-      expect(text).to include("at most #{Contacts::CallerCapture::FAMILY_COPIES_PER_DAY} copies per day")
-      expect(text).to include("everything on the card except your notes and groups: also the address, birthday, photo and other numbers")
-      expect(text).to include("If they share that book later, others can see the copy too")
+      text = doc.at_css(".sharing").text.squish
+      expect(text).to include("get a copy of the card", "Your notes and the contacts you block are never copied",
+                              "Copies stay with the people who already have them")
+
+      get doc.at_css(%(a[href="#{privacy_path(anchor: "family")}"]))["href"]
+      expect(doc.at_css("#family")).to be_present
+      expect(doc.text).to include("at most #{Contacts::CallerCapture::FAMILY_COPIES_PER_DAY} per member per day")
+    end
+
+    it "says how many address books each member shares, but not which" do
+      family = Family.create_for!(owner: owner, name: "Rossi")
+      family.invite!(member).accept!
+      create(:addressbook, user: member, uri: "lawyer", displayname: "Lawyer")
+      create(:addressbook, user: member, uri: "vault", encryption_enabled: true)
+      owner.addressbooks.update_all(family_sharing: false)
+      get family_path
+
+      line = ->(user) { doc.css(".row").find { |row| row.at_css(".row__title")&.text&.include?(user.username) }.text }
+      expect(line[member]).to include("shares 2 address books")
+      expect(line[owner]).to include("shares no address book")
+      expect(response.body).not_to include("Lawyer")
     end
 
     it "warns a user whose only address book is shared, and offers a way out" do
       get family_path
-      expect(doc.at_css(".auto-unavailable")).to be_nil
+      expect(doc.at_css("#capture-unavailable")).to be_nil
 
       create(:addressbook_share, addressbook: owner.addressbooks.first, user: member)
       get family_path
 
-      notice = doc.at_css(".auto-unavailable")
+      notice = doc.at_css("#capture-unavailable")
       expect(notice.text.squish).to include("cannot be added")
       expect(notice.at_css(%(a[href="#{new_addressbook_path}"]))).to be_present
     end
@@ -482,7 +505,7 @@ RSpec.describe "Families", type: :request do
     end
 
     def row_for(name)
-      doc.css(".family-row").find { |row| row.text.include?(name) }
+      doc.css(".row").find { |row| row.at_css(".row__title")&.text == name }
     end
 
     it "shows each of the user's own books with its sharing state and a link to its settings" do
@@ -492,13 +515,13 @@ RSpec.describe "Families", type: :request do
 
       get family_path
 
-      expect(row_for("Contacts").text).to include("Shared with family")
+      expect(row_for("Contacts").text).to include("Shared")
       expect(row_for("Work book").text).to include("Not shared")
-      expect(row_for("Vault book").text).to include("Encrypted — never shared")
+      expect(row_for("Vault book").text).to include("Encrypted, never shared")
       expect(row_for("Work book").at_css(%(a[href="#{edit_addressbook_path("work")}"]))).to be_present
       expect(row_for("Vault book").at_css(%(a[href="#{edit_addressbook_path("vault")}"]))).to be_present
       expect(response.body).not_to include("Someone else")
-      expect(doc.at_css(%(a[href="#{auto_contacts_path(kind: "family")}"])).text).to eq("Contacts shared with me")
+      expect(doc.at_css(%(main a[href="#{auto_contacts_path(kind: "family")}"])).text).to eq("Contacts shared with me")
     end
   end
 end

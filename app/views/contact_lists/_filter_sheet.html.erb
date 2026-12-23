@@ -1,0 +1,67 @@
+<%# locals: (listing:) %>
+<%# The filters of the sidebar for phones and tablets: chips, all in sight. The
+    sheet stays open while they are chosen; its button says what is left. %>
+<div class="sheet__body contact-chips">
+  <% if listing.books.many? %>
+    <section aria-labelledby="filter-books">
+      <h3 id="filter-books"><%= t("contact_lists.filters.books") %></h3>
+      <div class="cluster">
+        <% [nil, *listing.books].each do |book| %>
+          <%= contact_filter_link(book ? book_label(book) : t("contact_lists.filters.every_book"),
+                contact_list_path(listing, addressbook_id: book&.id, group_id: nil, group_name: nil),
+                key: "book #{book&.id}", current: listing.book == book, removable: false, chip: true) %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <section aria-labelledby="filter-with">
+    <h3 id="filter-with"><%= t("contact_lists.filters.with") %></h3>
+    <div class="cluster">
+      <% (listing.own_books? ? %w[star photo phone] : %w[photo phone]).each do |with| %>
+        <%= contact_filter_link(t("contact_lists.with.#{with}"), contact_list_path(listing, with: (with unless listing.with == with)),
+              key: "with #{with}", current: listing.with == with, chip: true) %>
+      <% end %>
+    </div>
+  </section>
+
+  <% if (groups = contact_group_filters(listing)).any? %>
+    <section aria-labelledby="filter-groups">
+      <h3 id="filter-groups"><%= t("contact_lists.filters.groups") %></h3>
+      <div class="cluster">
+        <% groups.each do |name, count, current| %>
+          <%= contact_filter_link(name, contact_list_path(listing, group_id: nil, group_name: (name unless current)),
+                key: "group #{name}", current: current, chip: true, count: count) %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <% if listing.own_books? %>
+    <section aria-labelledby="filter-calls">
+      <h3 id="filter-calls"><%= t("contact_lists.filters.calls") %></h3>
+      <div class="cluster">
+        <% UiHelper::POLICY_ICONS.each_key do |choice| %>
+          <%= contact_filter_link(t("contact_lists.calls.filter.#{choice}"), contact_list_path(listing, calls: (choice unless listing.calls == choice)),
+                key: "calls #{choice}", current: listing.calls == choice, chip: true, picture: call_choice_picture(choice)) %>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <section aria-labelledby="filter-sort">
+    <h3 id="filter-sort"><%= t("contact_lists.filters.sort") %></h3>
+    <div class="segmented">
+      <% { "name" => nil, "recent" => "recent" }.each do |sort, value| %>
+        <%= link_to t("contact_lists.sort.#{sort}"), contact_list_path(listing, sort: value), class: "segmented__item",
+              "aria-current": (true if listing.sort == sort), data: { list_link: "sort #{sort}" } %>
+      <% end %>
+    </div>
+  </section>
+</div>
+<div class="sheet__foot contact-chips__foot">
+  <% if active_contact_filters(listing).any? %>
+    <%= link_to t("contact_lists.clear_filters"), all_contacts_path({ q: listing.query.presence }.compact), class: "btn btn--quiet", data: { list_link: "clear" } %>
+  <% end %>
+  <button type="button" class="btn btn--primary" popovertarget="contact-filter-sheet" popovertargetaction="hide"><%= t("contact_lists.show_results", count: listing.count, number: number_with_delimiter(listing.count)) %></button>
+</div>

@@ -1,0 +1,21 @@
+it:
+  ui:
+    cancel: "Annulla"
+    close: "Chiudi"
+    copied: "Copiato"
+    confirm: "Conferma"
+    no_answer:
+      heading: "Nessuna risposta"
+      text: "Il server non risponde. Controlla la connessione e riprova."
+      again: "Riprova"
+    call_policy:
+      inherit: "Segui il gruppo o la rubrica"
+    pagination:
+      label: "Pagine"
+      previous: "Indietro"
+      next: "Avanti"
+      place: "Pagina %{page} di %{pages}"
+  pwa:
+    manifest:
+      search: "Cerca un contatto"
+      calls: "Chiamate da decidere"

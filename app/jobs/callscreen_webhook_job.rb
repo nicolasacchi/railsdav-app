@@ -5,6 +5,8 @@ require "json"
 # callscreen's polling is the fallback if the endpoint stays down.
 class CallscreenWebhookJob < ApplicationJob
   queue_as :default
+  # The numbers of a contact do not belong into the log.
+  self.log_arguments = false
 
   retry_on StandardError, wait: 30.seconds, attempts: 3
 

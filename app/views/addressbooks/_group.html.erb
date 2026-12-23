@@ -1,0 +1,70 @@
+<%# locals: (group:, count:) -%>
+<% managed = group.server_managed? %>
+<% waiting = managed && group.holds_auto_contacts? %>
+<li class="row book-group" id="group-<%= group.id %>">
+  <div class="row__main">
+    <h3 class="row__title"><%= link_to group.name, all_contacts_path(addressbook_id: @addressbook.id, group_id: group.id) %></h3>
+    <ul class="book-facts">
+      <li><%= people_count(count) %></li>
+      <% if group.call_screening_policy %>
+        <li><span class="visually-hidden"><%= t("addressbooks.when_calling") %> </span><%= policy_badge group.call_screening_policy %></li>
+      <% end %>
+      <% if call_list?(group) %><li><%= icon "smartphone", size: 16 %><%= t(".on_phone") %></li><% end %>
+      <% if managed %><li><span class="badge badge--muted"><%= t(".automatic") %></span></li><% end %>
+    </ul>
+  </div>
+  <div class="row__end">
+    <% if waiting %>
+      <%= link_to t(".decide"), (family_group?(group) ? auto_contacts_path(kind: "family") : auto_contacts_path), class: "btn btn--sm" %>
+    <% else %>
+      <button type="button" class="btn btn--icon btn--quiet" popovertarget="edit-group-<%= group.id %>" aria-label="<%= t(".edit", name: group.name) %>"><%= icon "pencil" %></button>
+    <% end %>
+  </div>
+
+  <% unless waiting %>
+    <div class="sheet" id="edit-group-<%= group.id %>" popover role="dialog" aria-labelledby="edit-group-<%= group.id %>-title">
+      <div class="sheet__head">
+        <h2 id="edit-group-<%= group.id %>-title"><%= group.name %></h2>
+        <button type="button" class="btn btn--icon btn--quiet" popovertarget="edit-group-<%= group.id %>" popovertargetaction="hide" aria-label="<%= t("ui.close") %>"><%= icon "x" %></button>
+      </div>
+      <div class="sheet__body stack book-stack">
+        <% unless managed %>
+          <div class="call-policy">
+            <h3 class="call-policy__title" id="group-<%= group.id %>-calls"><%= t(".calls") %></h3>
+            <%= form_with url: addressbook_group_path(@addressbook.uri, group), method: :patch do %>
+              <div class="segmented" role="group" aria-labelledby="group-<%= group.id %>-calls">
+                <% (CallingHelper::CHOICES - ["inherit"]).each do |choice| %>
+                  <button type="submit" name="call_screening_policy" value="<%= choice %>" class="segmented__item segmented__item--<%= choice %>"
+                          aria-pressed="<%= choice == group.call_screening_policy %>" title="<%= t("calling.hints.#{choice}") %>">
+                    <%= icon UiHelper::POLICY_ICONS.fetch(choice) %><span><%= t("calling.policies.#{choice}") %></span>
+                  </button>
+                <% end %>
+              </div>
+              <div class="call-policy__foot">
+                <% book_choice = t("calling.policies.#{@addressbook.call_screening_policy}") %>
+                <% if group.call_screening_policy %>
+                  <p class="call-policy__source"><%= t("calling.hints.#{group.call_screening_policy}") %></p>
+                  <button type="submit" name="call_screening_policy" value="" class="btn btn--quiet btn--sm"><%= t(".follow_book", choice: book_choice) %></button>
+                <% else %>
+                  <p class="call-policy__source"><%= t(".no_choice", choice: book_choice) %></p>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+        <%= form_with url: addressbook_group_path(@addressbook.uri, group), method: :patch, class: "field" do %>
+          <label class="field__label" for="group-<%= group.id %>-name"><%= t("addressbooks.groups.name") %></label>
+          <div class="input-group">
+            <input class="input" id="group-<%= group.id %>-name" name="name" value="<%= group.name %>" required autocomplete="off">
+            <button type="submit" class="btn"><%= t(".rename") %></button>
+          </div>
+        <% end %>
+        <div class="book-group__delete">
+          <%= button_to addressbook_group_path(@addressbook.uri, group), method: :delete, class: "btn btn--danger",
+                form: { data: { turbo_confirm: t(".delete_confirm", name: group.name) } } do %><%= icon "trash" %><%= t(".delete") %><% end %>
+          <p class="muted small"><%= t(".delete_hint") %></p>
+        </div>
+      </div>
+    </div>
+  <% end %>
+</li>

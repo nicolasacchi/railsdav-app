@@ -7,7 +7,7 @@ RSpec.describe "Registration", type: :request do
     it "renders the registration form" do
       get register_path
       expect(response).to have_http_status(200)
-      expect(response.body).to include("Create account")
+      expect(response.body).to include("Create your account")
     end
 
     it "states a password rule that matches what is accepted" do

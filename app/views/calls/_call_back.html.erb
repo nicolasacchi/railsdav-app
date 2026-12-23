@@ -1,0 +1,19 @@
+<%# locals: (call:) -%>
+<%# The log does not say which number a call came from: with several, the user picks one. %>
+<%
+  contact = call.contact
+  name = caller_name(contact)
+  numbers = contact.contact_phone_numbers.map(&:e164)
+  menu_id = "call-back-#{call.id}"
+%>
+<% if numbers.one? %>
+  <%= link_to phone_href(numbers.first), class: "btn btn--icon btn--quiet" do %><%= icon "phone", label: t("calls.call_back", name: name) %><% end %>
+<% elsif numbers.any? %>
+  <button type="button" class="btn btn--icon btn--quiet" popovertarget="<%= menu_id %>"><%= icon "phone", label: t("calls.call_back", name: name) %></button>
+  <div class="menu" id="<%= menu_id %>" popover>
+    <p class="menu__title"><%= t("calls.call_back", name: name) %></p>
+    <% numbers.each do |number| %>
+      <%= link_to phone_href(number), class: "menu__item" do %><%= icon "phone" %><%= phone_text(number) %><% end %>
+    <% end %>
+  </div>
+<% end %>

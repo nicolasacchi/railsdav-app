@@ -7,7 +7,7 @@ class PagesController < ApplicationController
     # "/" only forwards logged-in users: a message set on the way here (a
     # refused admin page) still has to reach the page they land on.
     flash.keep
-    redirect_to addressbooks_path
+    redirect_to all_contacts_path
   end
 
   def terms; end

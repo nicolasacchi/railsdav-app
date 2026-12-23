@@ -1,0 +1,18 @@
+<% present = @addressbook.call_screening_policy_was %>
+<section class="panel" aria-labelledby="book-calls">
+  <h2 class="book-calls__title" id="book-calls"><%= t(".heading") %></h2>
+  <div class="call-policy">
+    <%= form_with url: addressbook_path(@addressbook.uri), method: :patch do %>
+      <div class="segmented" role="group" aria-labelledby="book-calls" aria-describedby="book-calls-hint">
+        <% (CallingHelper::CHOICES - ["inherit"]).each do |choice| %>
+          <button type="submit" name="addressbook[call_screening_policy]" value="<%= choice %>" class="segmented__item segmented__item--<%= choice %>"
+                  aria-pressed="<%= choice == present %>" title="<%= t("calling.hints.#{choice}") %>">
+            <%= icon UiHelper::POLICY_ICONS.fetch(choice) %><span><%= t("calling.policies.#{choice}") %></span>
+          </button>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+  <p class="book-calls__hint" id="book-calls-hint"><%= t("calling.hints.#{present}") %></p>
+  <p class="muted small"><%= t(".exceptions") %></p>
+</section>

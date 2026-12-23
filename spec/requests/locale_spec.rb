@@ -56,12 +56,12 @@ RSpec.describe "Language of the web pages", type: :request do
       expect(response.parsed_body.at_css("h1").text).to eq("Password dimenticata")
 
       get reset_password_path(token: user.password_reset_token), headers: browser("it")
-      expect(response.parsed_body.at_css("h1").text).to eq("Reimposta la password")
+      expect(response.parsed_body.at_css("h1").text).to eq("Scegli una nuova password")
     end
 
     it "asks to log in, and refuses a wrong password, in Italian" do
       get all_contacts_path, headers: browser("it")
-      expect(flash[:alert]).to eq("Accedi per continuare.")
+      expect(flash[:notice]).to eq("Accedi per continuare.")
 
       post login_path, params: { email: user.email, password: "wrong" }, headers: browser("it")
       expect(response.body).to include("Email o password non corretta.")
@@ -101,7 +101,7 @@ RSpec.describe "Language of the web pages", type: :request do
       user.update!(locale: "it")
 
       login_as(user, headers: browser("en"))
-      expect(flash[:notice]).to eq("Accesso effettuato.")
+      expect(flash[:notice]).to eq("Ciao, #{user.username}.")
 
       get edit_profile_path, headers: browser("en")
       expect(page_language).to eq("it")
@@ -134,17 +134,17 @@ RSpec.describe "Language of the web pages", type: :request do
     it "is saved, confirmed in the new language, and can be taken back" do
       patch profile_path, params: { user: { locale: "it" } }
       expect(user.reload.locale).to eq("it")
-      expect(flash[:notice]).to eq("Profilo aggiornato.")
+      expect(flash[:notice]).to eq("Profilo salvato.")
 
       get edit_profile_path
       expect(response.parsed_body.at_css("h1").text).to eq("Profilo")
       expect(response.parsed_body.css(".nav-link").map { |link| link.text.strip })
-        .to include("Contatti", "Rubriche", "Chi ha chiamato", "Famiglia")
+        .to include("Contatti", "Chiamate", "Riordina", "Rubriche", "Famiglia")
       expect(language_select.at_css("option[selected]")["value"]).to eq("it")
 
       patch profile_path, params: { user: { locale: "" } }
       expect(user.reload.locale).to be_nil
-      expect(flash[:notice]).to eq("Profile updated.")
+      expect(flash[:notice]).to eq("Profile saved.")
     end
 
     it "refuses a language the app does not have" do
@@ -164,11 +164,11 @@ RSpec.describe "Language of the web pages", type: :request do
     it "is the recipient's choice" do
       user.update!(locale: "en")
 
-      expect(requested_mail("it").subject).to eq("Reset your password")
+      expect(requested_mail("it").subject).to eq("Choose a new password")
     end
 
     it "is the browser's for a recipient without a choice" do
-      expect(requested_mail("it").subject).to eq("Reimposta la tua password")
+      expect(requested_mail("it").subject).to eq("Scegli una nuova password")
     end
   end
 end

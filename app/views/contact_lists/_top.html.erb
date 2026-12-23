@@ -1,0 +1,30 @@
+<%# locals: (listing:) %>
+<%# Above the names, only while nothing limits the list: callers who wait for a
+    decision (the panel beside the list says it on a desktop) and the favourites. %>
+<% unless listing.filtered? %>
+  <% if callers_to_decide_count.positive? %>
+    <%= link_to auto_contacts_path, class: "contacts__waiting" do %><%= icon "phone-incoming" %><span><%= t("contact_lists.to_decide", count: callers_to_decide_count) %></span><%= icon "chevron-right" %><% end %>
+  <% end %>
+
+  <% favourites = Contacts::Overview.new(user: current_user).favourites %>
+  <% if favourites.any? %>
+    <section aria-label="<%= t("contact_lists.with.star") %>">
+      <ul class="favourites">
+        <% favourites.each do |contact| %>
+          <%
+            name = contact.cached_display_name.present? && !contact.encrypted? ? readable_number(contact.cached_display_name) : t("contact_lists.row.nameless")
+            page = contact_page_path(contact.addressbook, contact)
+            number = phone_href(contact.contact_phone_numbers.first&.e164)
+          %>
+          <%# A tap calls on a phone, a click opens the contact everywhere else. %>
+          <% if number %>
+            <li class="only-phone"><%= link_to number, class: "favourite", "aria-label": t("contact_lists.row.call", name: name) do %><span class="favourite__face"><%= avatar contact %><%= icon "phone", size: 12 %></span><span class="favourite__name"><%= name %></span><% end %></li>
+          <% end %>
+          <% if page %>
+            <li<% if number %> class="only-wide"<% end %>><%= link_to page, class: "favourite", data: { opens: true } do %><span class="favourite__face"><%= avatar contact %></span><span class="favourite__name"><%= name %></span><% end %></li>
+          <% end %>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+<% end %>

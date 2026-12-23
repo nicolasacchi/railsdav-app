@@ -1,0 +1,42 @@
+<% name = @contact.encrypted? ? t("contact_versions.encrypted") : @contact.cached_display_name.presence || t("contact_versions.unnamed") %>
+<% content_for :title, t(".window_title", name: name) %>
+<div class="page">
+  <%# The list beside it loads this page into its own frame. %>
+  <turbo-frame id="contact-detail" data-turbo="false">
+    <%= link_to addressbook_contact_path(@addressbook.uri, @contact.uri), class: "btn btn--quiet contact-back" do %><%= icon "chevron-left" %><%= t(".back") %><% end %>
+    <div class="page-head">
+      <%= contact_heading t(".title"), class: "page-title" %>
+      <p class="page-head__sub"><%= name %></p>
+    </div>
+
+    <div class="panel">
+      <% if @entries.empty? %>
+        <%= render "shared/empty", icon: "history", text: t(".empty"), action: nil %>
+      <% else %>
+        <p class="muted small"><%= t(".intro", days: ContactVersion::KEPT_FOR.in_days.to_i) %></p>
+        <ol class="timeline" reversed>
+          <% @entries.each do |entry| %>
+            <% version = entry.version %>
+            <% changed_at = moment_text(version.created_at) %>
+            <li class="timeline__entry">
+              <span class="timeline__mark"><%= version_icon(version) %></span>
+              <div class="timeline__main">
+                <%= contact_heading below: 1, class: "timeline__when" do %><%= time_tag version.created_at, changed_at.upcase_first %>, <%= version_origin(version) %><% end %>
+                <% if version.deletion? %><p><%= t(".deleted") %></p><% end %>
+                <% entry.changes.flat_map { |change| version_lines(change) }.each do |line| %>
+                  <p class="timeline__change"><%= line.text %><% if line.new %>: <% if line.old %><del><%= line.old %></del> <span aria-hidden="true">→</span> <% end %><ins><%= line.new %></ins><% end %></p>
+                <% end %>
+                <% if version.encrypted? %><p><%= t(".unreadable") %></p><% end %>
+                <% if version.call_choice != @contact.call_screening_policy %>
+                  <p class="muted"><%= t(".call_choice", choice: t("calling.policies.#{version.call_choice || "inherit"}")) %></p>
+                <% end %>
+              </div>
+              <%= button_to restore_version_addressbook_contact_path(@addressbook.uri, @contact.uri, version_id: version.id),
+                    class: "btn btn--sm", aria: { label: t(".restore_from", time: changed_at) }, form: { class: "timeline__restore", data: { turbo_confirm: t(".restore_confirm") } } do %><%= t(".restore") %><% end %>
+            </li>
+          <% end %>
+        </ol>
+      <% end %>
+    </div>
+  </turbo-frame>
+</div>

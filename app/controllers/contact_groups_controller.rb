@@ -4,10 +4,10 @@ class ContactGroupsController < ApplicationController
   before_action :refuse_managed_group, only: [:update, :destroy], unless: :call_choice?
 
   def create
-    @addressbook.contact_groups.create!(name: params[:name])
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: t(".created")
+    group = @addressbook.contact_groups.create!(name: params[:name])
+    redirect_to groups_page(group), notice: t(".created", name: group.name)
   rescue ActiveRecord::RecordInvalid => e
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: e.message
+    redirect_to groups_page, alert: refusal(e.record)
   end
 
   # The call choice and the name have a form each: saving one never submits an
@@ -18,7 +18,7 @@ class ContactGroupsController < ApplicationController
     old_name = @group.name
     new_name = params[:name]
     if new_name.blank?
-      return redirect_back(fallback_location: addressbook_path(@addressbook.uri), alert: t(".blank_name"))
+      return redirect_to(groups_page(@group), alert: t("contact_groups.blank_name"))
     end
 
     ActiveRecord::Base.transaction do
@@ -37,9 +37,9 @@ class ContactGroupsController < ApplicationController
       end
     end
 
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: t(".renamed")
+    redirect_to groups_page(@group), notice: t(".renamed", name: @group.name)
   rescue ActiveRecord::RecordInvalid => e
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: e.message
+    redirect_to groups_page(@group), alert: refusal(e.record)
   end
 
   def destroy
@@ -55,9 +55,9 @@ class ContactGroupsController < ApplicationController
       @group.destroy!
     end
 
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: t(".deleted")
+    redirect_to groups_page, notice: t(".deleted", name: @group.name)
   rescue ActiveRecord::RecordInvalid => e
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: e.message
+    redirect_to groups_page, alert: refusal(e.record)
   end
 
   private
@@ -73,7 +73,7 @@ class ContactGroupsController < ApplicationController
   def refuse_managed_group
     return unless @group.holds_auto_contacts?
 
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), alert: t("contact_groups.managed", name: @group.name)
+    redirect_to groups_page(@group), alert: t("contact_groups.managed", name: @group.name)
   end
 
   def call_choice?
@@ -82,10 +82,23 @@ class ContactGroupsController < ApplicationController
 
   def save_call_choice
     if @group.server_managed?
-      return redirect_back(fallback_location: addressbook_path(@addressbook.uri), alert: t(".no_choice_allowed", name: @group.name))
+      return redirect_to(groups_page(@group), alert: t(".no_choice_allowed", name: @group.name))
     end
 
     @group.update!(call_screening_policy: params[:call_screening_policy].presence)
-    redirect_back fallback_location: addressbook_path(@addressbook.uri), notice: t(".choice_saved")
+    redirect_to groups_page(@group), notice: t(".choice_saved", name: @group.name)
+  end
+
+  # Back to the row that was changed: a book can have many groups.
+  def groups_page(group = nil)
+    addressbook_path(@addressbook.uri, section: "groups", anchor: ("group-#{group.id}" if group))
+  end
+
+  def refusal(record)
+    return record.errors.full_messages.to_sentence unless record.is_a?(ContactGroup)
+    return t("contact_groups.blank_name") if record.errors.of_kind?(:name, :blank)
+    return t("contact_groups.taken", name: record.name) if record.errors.of_kind?(:name, :taken)
+
+    record.errors.full_messages.to_sentence
   end
 end

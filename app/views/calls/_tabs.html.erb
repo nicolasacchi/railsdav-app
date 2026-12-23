@@ -1,0 +1,7 @@
+<nav class="tabs" aria-label="<%= t("calls.tabs.label") %>">
+  <%= link_to auto_contacts_path, "aria-current": ("page" if controller_name == "auto_contacts") do %>
+    <%= t("calls.tabs.to_decide") %>
+    <% if callers_to_decide_count.positive? %><span class="count"><%= callers_to_decide_count %></span><% end %>
+  <% end %>
+  <%= link_to t("calls.tabs.log"), calls_path, "aria-current": ("page" if controller_name == "calls") %>
+</nav>

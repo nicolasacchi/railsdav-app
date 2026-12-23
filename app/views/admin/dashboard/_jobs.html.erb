@@ -1,0 +1,41 @@
+<%# locals: (health:) -%>
+<% if health.queue? && !health.worker_running? %>
+  <li class="row admin-state">
+    <%= icon "alert-triangle", class: "admin-state__bad" %>
+    <div class="row__main">
+      <p class="row__title"><%= t(".stopped") %></p>
+      <p class="row__sub"><%= t(".stopped_text") %></p>
+    </div>
+  </li>
+<% end %>
+<% if health.failed_jobs_count.positive? %>
+  <li class="row admin-state">
+    <%= icon "alert-triangle", class: "admin-state__bad" %>
+    <div class="row__main">
+      <p class="row__title"><%= admin_count(:failed_jobs, health.failed_jobs_count) %></p>
+      <ul class="admin-failures">
+        <% health.failed_jobs.each do |failure| %>
+          <li>
+            <p class="small"><%= t(".names.#{failure.job.class_name.underscore}", default: failure.job.class_name) %>, <%= admin_day(failure.created_at) %></p>
+            <p class="row__sub"><%= (failure.message.presence || failure.exception_class).to_s.lines.first.to_s.truncate(200) %></p>
+          </li>
+        <% end %>
+      </ul>
+      <details class="disclosure">
+        <summary><%= t(".what_to_do") %><%= icon "chevron-down" %></summary>
+        <p class="row__sub"><%= t(".retry") %></p>
+        <%= admin_command %(bin/rails runner "SolidQueue::FailedExecution.find_each(&:retry)") %>
+        <p class="row__sub"><%= t(".discard") %></p>
+        <%= admin_command %(bin/rails runner "SolidQueue::FailedExecution.find_each(&:discard)") %>
+      </details>
+    </div>
+  </li>
+<% elsif !health.queue? || health.worker_running? %>
+  <li class="row admin-state">
+    <%= icon health.queue? ? "check" : "info" %>
+    <div class="row__main">
+      <p class="row__title"><%= t(health.queue? ? ".good" : ".no_queue") %></p>
+      <% unless health.queue? %><p class="row__sub"><%= t(".no_queue_text") %></p><% end %>
+    </div>
+  </li>
+<% end %>

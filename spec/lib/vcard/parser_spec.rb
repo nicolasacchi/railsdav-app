@@ -244,7 +244,7 @@ RSpec.describe Vcard::Parser do
 
     it "are read, with their label" do
       result = described_class.parse(vcard)
-      expect(result.phones).to eq([{ type: "Casa", value: "+390591234567" }])
+      expect(result.phones).to eq([{ type: "Casa", value: "+390591234567", label: "Casa" }])
       expect(result.categories).to eq(["Friends"])
     end
 

@@ -1,0 +1,31 @@
+<%# locals: (auto_contact:) -%>
+<%
+  contact = auto_contact.contact
+  name = caller_title(auto_contact)
+  number = phone_text(auto_contact.phone)
+  screening = contact.effective_screening
+  place = { kind: @kind, page: (@pagy.page if @kind && @pagy.page > 1) }
+  menu_id = "decide-#{auto_contact.id}"
+%>
+<li class="row" tabindex="-1" data-caller-queue-target="caller">
+  <%= avatar contact %>
+  <div class="row__main">
+    <p class="row__title"><%= link_to name, addressbook_contact_path(contact.addressbook.uri, contact.uri) %></p>
+    <p class="row__sub"><%= auto_contact.source_user ? t(".from", username: auto_contact.source_user.username) : t(".from_former_member") %><% if name != number %> · <span class="nowrap"><%= number %></span><% end %></p>
+  </div>
+  <div class="row__end">
+    <% unless screening.automatic? %><%= policy_icon screening.policy %><% end %>
+    <button type="button" class="btn btn--sm" popovertarget="<%= menu_id %>" aria-label="<%= t(".decide_about", name: name) %>"><%= t(".decide") %></button>
+    <div class="menu" id="<%= menu_id %>" popover>
+      <p class="menu__title"><%= t(".menu", name: name) %></p>
+      <%= form_with url: confirm_auto_contact_path(auto_contact, place), data: { turbo_frame: "callers" } do %>
+        <% AutoContactsController::DECISIONS.each do |choice| %>
+          <button type="submit" name="policy" value="<%= choice %>" class="menu__item"><%= icon UiHelper::POLICY_ICONS.fetch(choice), class: "policy-icon--#{choice}" %><%= t("calling.policies.#{choice}") %></button>
+        <% end %>
+      <% end %>
+      <hr class="menu__sep">
+      <%= button_to auto_contact_path(auto_contact, place), method: :delete, class: "menu__item menu__item--danger",
+            form: { data: { turbo_frame: "callers" } } do %><%= icon "trash" %><%= t(".remove") %><% end %>
+    </div>
+  </div>
+</li>

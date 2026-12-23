@@ -1,0 +1,6 @@
+<%# Beside the list there is nothing to go back to. %>
+<% unless turbo_frame_request? %>
+  <% path, section = way_back %>
+  <% name = t("layouts.nav.#{section}") %>
+  <%= link_to path, class: "btn btn--quiet contact-back", "aria-label": t("contacts.detail.back", section: name) do %><%= icon "chevron-left" %><%= name %><% end %>
+<% end %>

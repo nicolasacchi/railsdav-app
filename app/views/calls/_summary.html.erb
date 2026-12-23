@@ -1,0 +1,7 @@
+<%# locals: (text:) -%>
+<%# What the caller wanted. Of a long text three lines, the rest on request. %>
+<% if text.length > 160 %>
+  <details class="said said--long"><summary><span><%= text %></span><%= icon "chevron-down", size: 18 %></summary></details>
+<% else %>
+  <p class="said"><%= text %></p>
+<% end %>

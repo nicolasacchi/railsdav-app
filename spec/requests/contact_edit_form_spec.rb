@@ -158,7 +158,7 @@ RSpec.describe "Contact form", type: :request do
         open_form(unnamed)
         expect(field("full_name")["value"].to_s).to eq("")
 
-        submit_form("phones[]" => "+390212345678")
+        submit_form("phones[][value]" => "+390212345678")
         expect(unnamed.reload.cached_display_name).to eq("+390212345678")
       end
 
@@ -178,6 +178,85 @@ RSpec.describe "Contact form", type: :request do
 
       submit_form("call_screening_policy" => "inherit")
       expect(contact.reload.call_screening_policy).to be_nil
+    end
+
+    describe "types of numbers and addresses" do
+      let!(:apple) do
+        store("apple", "FN:Ann", "N:;Ann;;;", "item1.TEL;type=pref:+393331234567", "item1.X-ABLabel:Ufficio %{x}",
+              "TEL;type=CELL;type=VOICE:+393470000000", "EMAIL;type=INTERNET;type=WORK:ann@example.com")
+      end
+
+      def options_of(name)
+        field(name).css("option").to_h { |option| [option.text, option.key?("selected")] }
+      end
+
+      it "offers the usual ones, and the card's own word where it has one" do
+        open_form(apple)
+        expect(options_of("phones[][type]")).to eq(
+          "Mobile" => false, "Home" => false, "Work" => false, "Main" => false, "Fax" => false, "Other" => false, "Ufficio %{x}" => true
+        )
+        expect(options_of("emails[][type]")).to eq("Personal" => false, "Work" => true, "Other" => false)
+      end
+
+      it "leaves the card and the clients alone when nothing was changed" do
+        open_form(apple)
+        expect { submit_form }.not_to change { [apple.reload.vcard_data, book.reload.sync_token] }
+      end
+
+      it "saves another type and drops the label it replaces" do
+        open_form(apple)
+        submit_form("phones[][type]" => "HOME")
+        expect(apple.reload.vcard_data).to include("\r\nTEL;type=pref;TYPE=HOME:+393331234567\r\nTEL;type=CELL;type=VOICE:")
+        expect(apple.vcard_data).not_to include("X-ABLabel")
+      end
+
+      it "names the type among what the user had entered when the card changed meanwhile" do
+        open_form(apple)
+        Contact.find(apple.id).update!(vcard_data: apple.vcard_data.sub("END:VCARD", "NICKNAME:Annie\r\nEND:VCARD"))
+        submit_form("phones[][type]" => "MAIN")
+
+        entered = response.parsed_body.css("#unsaved-input").text
+        expect(entered).to include("Main: +393331234567", "Mobile: +393470000000")
+        expect(entered).not_to include("ann@example.com")
+      end
+    end
+
+    describe "the picture" do
+      let(:jpeg) { "\xFF\xD8\xFFpicture".b }
+      let(:data_url) { "data:image/jpeg;base64,#{Base64.strict_encode64(jpeg)}" }
+
+      it "is saved together with the other fields, and removed again" do
+        open_form
+        submit_form("photo_data" => data_url, "nickname" => "Mimmo")
+        expect(contact.reload.vcard_data).to include("NICKNAME:Mimmo")
+        expect(Contacts::Photo.from(contact).data).to eq(jpeg)
+
+        open_form
+        expect(form.at_css("img")["src"]).to eq(
+          addressbook_contact_photo_path(book.uri, contact.uri, v: contact.photo_version)
+        )
+        patch form["action"], params: { remove_photo: "1" }
+        expect(contact.reload.vcard_data).not_to include("PHOTO")
+      end
+
+      it "that cannot be used is refused without losing what was typed" do
+        open_form
+        submit_form("photo_data" => "data:image/svg+xml;base64,#{Base64.strict_encode64("<svg/>")}", "nickname" => "Mimmo")
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response.body).to include("cannot be used as a photo")
+        expect(field("nickname")["value"]).to eq("Mimmo")
+        expect(contact.reload.vcard_data).to eq(stored)
+      end
+
+      it "stays chosen while another mistake is corrected" do
+        open_form
+        submit_form("photo_data" => data_url, "raw_vcard" => "oops")
+        expect(field("photo_data")["value"]).to eq(data_url)
+
+        submit_form("raw_vcard" => "")
+        expect(contact.reload.has_photo).to be(true)
+      end
     end
 
     describe "groups" do
@@ -243,7 +322,7 @@ RSpec.describe "Contact form", type: :request do
         expect(groups_of(ann)).to be_empty
 
         get addressbook_contact_path(book.uri, contact.uri)
-        expect(response.parsed_body.css(".group-badge").map(&:text)).to eq(["Tennis"])
+        expect(response.parsed_body.css(".contact-groups li").map { |group| group.text.strip }).to eq(["Tennis"])
       end
 
       it "files a new contact on the card of one ticked group and names the other in its own" do
@@ -295,7 +374,7 @@ RSpec.describe "Contact form", type: :request do
         expect(response.body).to include("This contact was changed elsewhere")
         expect(contact.reload).to have_attributes(vcard_data: synced, call_screening_policy: nil)
         expect(field("first_name")["value"]).to eq("Mario")
-        expect(form.css("[name='phones[]']").map { |input| input["value"].to_s }).to eq(["+393331234567", "+390212345678", ""])
+        expect(form.css("[name='phones[][value]']").map { |input| input["value"].to_s }).to eq(["+393331234567", "+390212345678", ""])
         expect(unsaved).to eq("First name" => "Maria <b>", "When they call" => "Block")
       end
 
@@ -423,8 +502,9 @@ RSpec.describe "Contact form", type: :request do
     it "links real phone numbers and e-mail addresses" do
       page = show_card("TEL;TYPE=CELL:+39 333 123-4567", "EMAIL:mario@example.com")
 
-      expect(page.at_css('a[href="tel:+393331234567"]').text.strip).to eq("+39 333 123-4567")
-      expect(page.at_css('a[href="mailto:mario@example.com"]').text.strip).to eq("mario@example.com")
+      expect(page.at_css('.contact-facts a[href="tel:+393331234567"]').text.strip).to eq("333 123 4567")
+      expect(page.at_css('[data-copy="+39 333 123-4567"]')).to be_present
+      expect(page.at_css('.contact-facts a[href="mailto:mario@example.com"]').text.strip).to eq("mario@example.com")
     end
 
     it "shows hostile values as text, never as a link or markup" do
@@ -445,6 +525,31 @@ RSpec.describe "Contact form", type: :request do
       expect(response.parsed_body.at_css("title").text).to eq("Gino D'Angelo </title><b> · #{Railsdav.site_name}")
     end
 
+    it "offers WhatsApp and messages for a mobile only, and no call to a fax" do
+      page = show_card("TEL;TYPE=CELL:+393331234567", "TEL;TYPE=HOME:+390212345678", "TEL;TYPE=FAX:+390212345679")
+
+      reaches = page.css(".reaches a").map { |link| link["href"] }
+      expect(reaches).to eq(%w[tel:+393331234567 tel:+390212345678 https://wa.me/393331234567 sms:+393331234567])
+    end
+
+    it "links only what is a web address" do
+      page = show_card("URL:example.com/shop", "URL:javascript:alert(1)", "X-SOCIALPROFILE;TYPE=twitter:mario")
+
+      expect(page.css(".contact-facts a").map { |link| link["href"] }).to eq(["https://example.com/shop"])
+      expect(page.css(".contact-facts").text).to include("javascript:alert(1)", "mario")
+    end
+
+    it "leads back to the list as it was, also after a change on the page" do
+      get addressbook_contact_path(book.uri, contact.uri), headers: { "Referer" => all_contacts_url(q: "rossi") }
+      expect(response.parsed_body.at_css(".contact-back")["href"]).to eq(all_contacts_path(q: "rossi"))
+
+      get addressbook_contact_path(book.uri, contact.uri), headers: { "Referer" => addressbook_contact_url(book.uri, contact.uri) }
+      expect(response.parsed_body.at_css(".contact-back")["href"]).to eq(all_contacts_path(q: "rossi"))
+
+      get addressbook_contact_path(book.uri, contact.uri), headers: { "Referer" => "https://example.com/contacts" }
+      expect(response.parsed_body.at_css(".contact-back")["href"]).to eq(all_contacts_path(q: "rossi"))
+    end
+
     it "writes birthdays and anniversaries as dates" do
       page = show_card("BDAY:19850412", "ANNIVERSARY:--0601")
 
@@ -453,10 +558,48 @@ RSpec.describe "Contact form", type: :request do
   end
 
   describe "creating" do
+    it "starts with the name and the number another page hands over" do
+      get new_addressbook_contact_path(book.uri), params: { name: "Bea De Luca", phone: "333 765 4321" }
+
+      values = response.parsed_body.css(".contact-form input").to_h { |input| [input["id"], input["value"]] }
+      expect(values).to include("first_name" => "Bea", "last_name" => "De Luca", "phone_1" => "333 765 4321")
+      expect(response.parsed_body.at_css("#phone_1_type option[selected]")["value"]).to eq("CELL")
+    end
+
+    it "says who has the number already, in the user's own books only" do
+      theirs = create(:addressbook)
+      create(:addressbook_share, addressbook: theirs, user: user)
+      theirs.contacts.create!(uri: "zia.vcf", vcard_data: Vcard::Parser.generate(full_name: "Zia Pina", phones: ["+393331234567"]))
+
+      get new_addressbook_contact_path(book.uri), params: { check: ["333 123 4567"] }
+      expect(response.body).to include("Mario Rossi", addressbook_contact_path(book.uri, contact.uri))
+      expect(response.body).not_to include("Zia Pina", "<html")
+
+      get new_addressbook_contact_path(book.uri), params: { check: ["333 123 4567"], except: contact.id }
+      expect(response.body.strip).to be_empty
+    end
+
     it "saves the choice for calls with a new contact" do
       post addressbook_contacts_path(book.uri), params: { first_name: "Ann", call_screening_policy: "voicemail" }
 
       expect(book.contacts.order(:id).last.call_screening_policy).to eq("voicemail")
+    end
+
+    it "saves the type of each number and leaves empty rows out" do
+      post addressbook_contacts_path(book.uri), params: {
+        first_name: "", phones: [{ type: "MAIN", value: "+390212345678" }, { type: "CELL", value: "" }],
+        emails: [{ type: "OTHER", value: "ann@example.com" }]
+      }
+
+      card = book.contacts.order(:id).last.vcard_data
+      expect(card.lines(chomp: true).grep(/TEL|EMAIL/)).to eq(["EMAIL:ann@example.com", "TEL;TYPE=MAIN:+390212345678"])
+    end
+
+    it "refuses a form whose typed rows are all empty" do
+      expect {
+        post addressbook_contacts_path(book.uri), params: { first_name: "", phones: [{ type: "CELL", value: "" }] }
+      }.not_to change(book.contacts, :count)
+      expect(response.body).to include("Enter at least a name")
     end
 
     it "accepts a pasted card that has no UID" do
@@ -482,7 +625,7 @@ RSpec.describe "Contact form", type: :request do
            params: { raw_vcard: "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:org\r\nKIND:org\r\nFN:Acme Spa\r\nEND:VCARD\r\n" }
 
       get all_contacts_path, params: { q: "acme" }
-      expect(response.parsed_body.css(".contact-item").text).to include("Acme Spa")
+      expect(response.parsed_body.css(".contact-row").text).to include("Acme Spa")
     end
 
     it "rejects an empty form and says why" do

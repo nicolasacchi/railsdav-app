@@ -1,0 +1,18 @@
+<%# locals: (url:, password: nil) -%>
+<%# What has to be typed into an app that connects by hand. %>
+<dl class="dav-facts">
+  <div>
+    <dt><%= t(".server") %></dt>
+    <dd><code><%= url %></code><%= render "shared/copy_button", text: url, label: t(".copy_server") %></dd>
+  </div>
+  <div>
+    <dt><%= t(".username") %></dt>
+    <dd><code><%= dav_login %></code><%= render "shared/copy_button", text: dav_login, label: t(".copy_username") %></dd>
+  </div>
+  <% if password %>
+    <div>
+      <dt><%= t(".password") %></dt>
+      <dd><%= password %></dd>
+    </div>
+  <% end %>
+</dl>

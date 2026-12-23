@@ -1,25 +1,38 @@
-<%# locals: url, http_method, submit_label, cancel_path %>
-<% display = @display %>
-<% editing = @contact.persisted? %>
-<%= form_with url: url, method: http_method, local: true do |f| %>
+<%# locals: (url:, http_method:, submit_label:, cancel_path:) %>
+<%
+  display = @display
+  editing = @contact.persisted?
+  nameless = editing && display && nameless_card?(display)
+  one_line = { class: "input", autocomplete: "off", enterkeyhint: "done" }
+%>
+<%= form_with url: url, method: http_method, local: true, multipart: true, class: "panel contact-form",
+      data: { controller: "contact-form",
+              contact_form_changed_value: @contact.errors.any?,
+              contact_form_check_url_value: new_addressbook_contact_path(@addressbook.uri, **contact_route_params(@addressbook)),
+              contact_form_except_value: @contact.id,
+              contact_form_question_value: t("contact_form.leave.question"), contact_form_leave_value: t("contact_form.leave.leave") } do |f| %>
+  <div class="contact-form__fields">
   <% if @contact.errors.any? %>
-    <div class="flash flash-alert" role="alert">
-      <% @contact.errors.full_messages.each do |msg| %>
-        <p><%= msg %></p>
-      <% end %>
-      <% if @unsaved_fields.present? || @unsaved_raw %>
-        <p><%= t(".entered") %></p>
-        <dl id="unsaved-input">
-          <% @unsaved_fields.each do |label, text| %>
-            <dt><strong><%= label %></strong></dt>
-            <dd style="white-space: pre-wrap;"><%= text.presence || t(".empty") %></dd>
-          <% end %>
-          <% if @unsaved_raw %>
-            <dt><strong><%= t("contacts.raw_vcard") %></strong></dt>
-            <dd class="form-group"><textarea readonly rows="8" aria-label="<%= t(".entered_raw") %>"><%= "\n#{@unsaved_raw}" %></textarea></dd>
-          <% end %>
-        </dl>
-      <% end %>
+    <div class="notice notice--danger" role="alert" tabindex="-1" data-contact-form-target="problem">
+      <%= icon "alert-triangle" %>
+      <div class="notice__text">
+        <% @contact.errors.full_messages.each do |message| %>
+          <p><%= message %></p>
+        <% end %>
+        <% if @unsaved_fields.present? || @unsaved_raw %>
+          <p><%= t(".entered") %></p>
+          <dl id="unsaved-input" class="facts">
+            <% @unsaved_fields.each do |label, text| %>
+              <dt><%= label %></dt>
+              <dd class="unsaved-text"><%= text.presence || t(".empty") %></dd>
+            <% end %>
+            <% if @unsaved_raw %>
+              <dt><%= t("contacts.raw_vcard") %></dt>
+              <dd><textarea class="textarea" readonly rows="8" aria-label="<%= t(".entered_raw") %>"><%= "\n#{@unsaved_raw}" %></textarea></dd>
+            <% end %>
+          </dl>
+        <% end %>
+      </div>
     </div>
   <% end %>
 
@@ -28,149 +41,78 @@
     <%= f.hidden_field :card_etag, value: @contact.etag_in_database %>
   <% end %>
 
-  <% if editing && display && nameless_card?(display) %>
-    <div class="form-group">
-      <%= f.label :full_name, t("contacts.fields.full_name") %>
-      <%= f.text_field :full_name, value: editable_name(display), placeholder: display.full_name %>
+  <% stored_picture = addressbook_contact_photo_path(@addressbook.uri, @contact.uri, v: @contact.photo_version, **contact_route_params(@addressbook)) if editing && @contact.has_photo_in_database %>
+  <% removing = params[:remove_photo] == "1" %>
+  <% shown_picture = chosen_picture || (stored_picture unless removing) %>
+  <div class="photo-field" data-controller="photo-picker">
+    <label class="photo-field__face" for="photo">
+      <%= tag.img src: shown_picture, alt: t("contact_form.photo_preview"), width: 96, height: 96, class: "avatar avatar--lg",
+                  hidden: shown_picture.nil?, data: { photo_picker_target: "preview", stored: stored_picture } %>
+      <span class="avatar avatar--lg photo-field__none"><%= icon "camera", size: 32 %></span>
+    </label>
+    <div class="photo-field__buttons">
+      <%= f.file_field :photo, accept: Contacts::Photo::SIGNATURES.keys.join(","), class: "photo-field__input", id: "photo", "aria-label": t("contact_form.photo"),
+                       data: { photo_picker_target: "file", action: "change->photo-picker#choose" } %>
+      <label class="btn photo-field__choose" for="photo"><%= t("contact_form.choose_photo") %></label>
+      <label class="btn photo-field__change" for="photo"><%= t("contact_form.change_photo") %></label>
+      <label class="btn btn--quiet photo-field__remove" data-photo-picker-target="removeRow"<%= " hidden" unless shown_picture || stored_picture %>>
+        <%= check_box_tag :remove_photo, "1", removing, class: "photo-field__input", "aria-label": t("contact_form.remove_photo"),
+                          data: { photo_picker_target: "remove", action: "change->photo-picker#toggleRemoval" } %>
+        <span class="photo-field__take"><%= t("contact_form.take_photo_away") %></span>
+        <span class="photo-field__return"><%= t("contact_form.put_photo_back") %></span>
+      </label>
+      <%= f.hidden_field :photo_data, value: chosen_picture, data: { photo_picker_target: "data" }, autocomplete: "off" %>
+      <p class="field__error" role="alert" hidden data-photo-picker-target="error"><%= t("contact_photos.errors.wrong_type") %></p>
+    </div>
+  </div>
+
+  <% if nameless %>
+    <div class="field">
+      <%= f.label :full_name, t("contacts.fields.full_name"), class: "field__label" %>
+      <%= f.text_field :full_name, value: editable_name(display), placeholder: display.full_name, **one_line %>
     </div>
   <% else %>
-    <div class="form-group">
-      <%= f.label :first_name, t(".first_name") %>
-      <%= f.text_field :first_name, value: display&.first_name %>
+    <div class="field-pair">
+      <% %i[first_name last_name].each do |name| %>
+        <div class="field">
+          <%= f.label name, t(".#{name}"), class: "field__label" %>
+          <%= f.text_field name, value: display&.public_send(name), autocapitalize: "words", **one_line %>
+        </div>
+      <% end %>
     </div>
-    <div class="form-group">
-      <%= f.label :last_name, t(".last_name") %>
-      <%= f.text_field :last_name, value: display&.last_name %>
-    </div>
-
-    <details>
-      <summary><%= t(".name_details") %></summary>
-      <div class="form-group">
-        <%= f.label :name_prefix, t(".name_prefix") %>
-        <%= f.text_field :name_prefix, value: display&.name_prefix %>
-      </div>
-      <div class="form-group">
-        <%= f.label :middle_name, t(".middle_name") %>
-        <%= f.text_field :middle_name, value: display&.middle_name %>
-      </div>
-      <div class="form-group">
-        <%= f.label :name_suffix, t(".name_suffix") %>
-        <%= f.text_field :name_suffix, value: display&.name_suffix %>
-      </div>
-    </details>
   <% end %>
 
-  <div class="form-group">
-    <%= f.label :nickname, t("contacts.fields.nickname") %>
-    <%= f.text_field :nickname, value: display&.nickname %>
+  <div data-action="change->contact-form#check" data-contact-form-target="phones">
+    <%= render "contacts/value_rows", field: :phones, kind: "phone", entries: display&.phones || [], new_label: "CELL",
+               input: { type: "tel" } %>
+    <div class="already-saved" role="status" data-contact-form-target="saved"><%= render "contacts/already_saved", numbers: display.phones.pluck(:value) if display && !editing %></div>
   </div>
-  <div class="form-group">
-    <%= f.label :pronouns, t("contacts.fields.pronouns") %>
-    <%= f.text_field :pronouns, value: display&.pronouns, placeholder: t(".pronouns_example") %>
+  <%# Not type="email": it refuses to send an address a phone has stored in its
+      own way, and rewrites foreign domain names. %>
+  <%= render "contacts/value_rows", field: :emails, kind: "email", entries: display&.emails || [], new_label: "HOME",
+             input: { inputmode: "email", autocapitalize: "none", spellcheck: false } %>
+
+  <div class="field">
+    <%= f.label :organization, t("contacts.fields.organization"), class: "field__label" %>
+    <%= f.text_field :organization, value: display&.organization, autocapitalize: "words", **one_line %>
   </div>
 
-  <%# Each repeatable field always ends with one empty input, so a second
-      e-mail, phone or website can be added without touching the raw vCard. %>
-  <div class="form-group">
-    <label for="email_1"><%= t("contacts.fields.emails") %></label>
-    <% ((display&.emails || []).map { |e| e[:value] } + [nil]).each_with_index do |value, i| %>
-      <%= text_field_tag "emails[]", value, id: "email_#{i + 1}", inputmode: "email", autocomplete: "off",
-                         "aria-label": t(".email_number", number: i + 1) %>
-    <% end %>
-  </div>
-  <div class="form-group">
-    <label for="phone_1"><%= t("contacts.fields.phones") %></label>
-    <% ((display&.phones || []).map { |p| p[:value] } + [nil]).each_with_index do |value, i| %>
-      <%= text_field_tag "phones[]", value, id: "phone_#{i + 1}", type: "tel", autocomplete: "off",
-                         "aria-label": t(".phone_number", number: i + 1) %>
-    <% end %>
-  </div>
-  <div class="form-group">
-    <%= f.label :organization, t("contacts.fields.organization") %>
-    <%= f.text_field :organization, value: display&.organization %>
-  </div>
-  <div class="form-group">
-    <%= f.label :title, t("contacts.fields.title") %>
-    <%= f.text_field :title, value: display&.title %>
-  </div>
-  <div class="form-group">
-    <%= f.label :role, t("contacts.fields.role") %>
-    <%= f.text_field :role, value: display&.role %>
-  </div>
-  <div class="form-group">
-    <%= f.label :note, t("contacts.fields.note") %>
-    <%= f.text_area :note, rows: 3, value: display&.note %>
-  </div>
-
-  <div class="form-group">
-    <%= f.label :birthday, t("contacts.fields.birthday") %>
-    <%= f.date_field :birthday, value: display&.birthday %>
-  </div>
-  <div class="form-group">
-    <%= f.label :anniversary, t("contacts.fields.anniversary") %>
-    <%= f.date_field :anniversary, value: display&.anniversary %>
-  </div>
-
-  <div class="form-group">
-    <label for="url_1"><%= t("contacts.fields.urls") %></label>
-    <% ((display&.urls || []).map { |u| u[:value] } + [nil]).each_with_index do |value, i| %>
-      <%= text_field_tag "urls[]", value, id: "url_#{i + 1}", placeholder: "https://...",
-                         "aria-label": t(".website_number", number: i + 1) %>
-    <% end %>
-  </div>
-
-  <details>
-    <summary><%= t("contacts.fields.addresses") %></summary>
-    <% ((display&.addresses || []) + [{}]).each_with_index do |a, i| %>
-      <fieldset class="form-fieldset">
-        <legend><%= t(".address_number", number: i + 1) %></legend>
-        <div class="form-group">
-          <label for="address_<%= i + 1 %>_type"><%= t(".address_type") %></label>
-          <select name="addresses[][type]" id="address_<%= i + 1 %>_type">
-            <option value="HOME" <%= 'selected' if a[:type]&.upcase == 'HOME' %>><%= t("contacts.address_types.home") %></option>
-            <option value="WORK" <%= 'selected' if a[:type]&.upcase == 'WORK' %>><%= t("contacts.address_types.work") %></option>
-            <option value="OTHER" <%= 'selected' if !%w[HOME WORK].include?(a[:type]&.upcase) && a[:type].present? %>><%= t("contacts.address_types.other") %></option>
-          </select>
-        </div>
-        <% %i[street city state zip country].each do |key| %>
-          <div class="form-group">
-            <label for="address_<%= i + 1 %>_<%= key %>"><%= t(".#{key}") %></label>
-            <input type="text" name="addresses[][<%= key %>]" id="address_<%= i + 1 %>_<%= key %>" value="<%= a[key] %>">
-          </div>
-        <% end %>
-      </fieldset>
-    <% end %>
-  </details>
-
-  <details>
-    <summary><%= t(".social_and_messaging") %></summary>
-    <div class="form-group">
-      <span class="form-label"><%= t(".instant_messaging") %></span>
-      <% ((display&.impp || []) + [{}]).each_with_index do |im, i| %>
-        <div class="form-pair">
-          <input type="text" name="impp[][type]" value="<%= im[:type] %>" placeholder="<%= t(".messaging_type") %>" aria-label="<%= t(".messaging_service_number", number: i + 1) %>">
-          <input type="text" name="impp[][value]" value="<%= im[:value] %>" placeholder="<%= t(".messaging_handle") %>" aria-label="<%= t(".messaging_handle_number", number: i + 1) %>">
-        </div>
+  <% if @addressbook.user_id == current_user.id %>
+    <div class="field">
+      <% if editing %>
+        <%# Tells #update which choice this page showed. %>
+        <%= hidden_field_tag :shown_call_choice, call_choice(@contact), id: nil %>
       <% end %>
+      <%= label_tag :call_screening_policy, t("calling.heading"), class: "field__label" %>
+      <%= select_tag :call_screening_policy, call_choice_options(@call_choice || call_choice(@contact)),
+                     class: "select", "aria-describedby": "calls-hint" %>
+      <p class="field__hint" id="calls-hint"><%= t(".calls_hint") %></p>
     </div>
-    <div class="form-group">
-      <span class="form-label"><%= t(".social_profiles") %></span>
-      <% ((display&.social_profiles || []) + [{}]).each_with_index do |sp, i| %>
-        <div class="form-pair">
-          <input type="text" name="social_profiles[][type]" value="<%= sp[:type] %>" placeholder="<%= t(".social_service") %>" aria-label="<%= t(".social_service_number", number: i + 1) %>">
-          <input type="text" name="social_profiles[][value]" value="<%= sp[:value] %>" placeholder="<%= t(".social_handle") %>" aria-label="<%= t(".social_profile_number", number: i + 1) %>">
-        </div>
-      <% end %>
-    </div>
-    <div class="form-group">
-      <%= f.label :gender, t("contacts.fields.gender") %>
-      <%= f.text_field :gender, value: display&.gender %>
-    </div>
-  </details>
+  <% end %>
 
   <% if @groups.any? %>
-    <fieldset class="form-group form-fieldset-plain">
-      <legend class="form-label"><%= t("contacts.fields.groups") %></legend>
+    <fieldset>
+      <legend class="field__label"><%= t("contacts.fields.groups") %></legend>
       <%# Sent even when every box is unticked, so groups can be cleared. %>
       <%= hidden_field_tag "group_ids[]", "", id: nil %>
       <% selected_groups = editing ? @groups.map(&:id) & @contact.contact_group_ids : Array(params[:group_ids]).map(&:to_i) %>
@@ -178,42 +120,107 @@
         <%# Tells #update which boxes this page showed ticked. %>
         <%= hidden_field_tag :shown_group_ids, selected_groups.join(","), id: nil %>
       <% end %>
-      <div class="group-checkboxes">
+      <div class="cluster">
         <% @groups.each do |group| %>
-          <label class="checkbox-label">
-            <%= check_box_tag "group_ids[]", group.id, selected_groups.include?(group.id), id: "group_#{group.id}" %>
-            <%= group.name %>
-          </label>
+          <label class="chip"><%= check_box_tag "group_ids[]", group.id, selected_groups.include?(group.id), id: "group_#{group.id}" %><%= icon "check", size: 16 %><%= group.name %></label>
         <% end %>
       </div>
     </fieldset>
   <% end %>
 
-  <% if @addressbook.user_id == current_user.id %>
-    <div class="form-group">
-      <% if editing %>
-        <%# Tells #update which choice this page showed. %>
-        <%= hidden_field_tag :shown_call_choice, call_choice(@contact), id: nil %>
-      <% end %>
-      <%= label_tag :call_screening_policy, t("calling.heading") %>
-      <%= select_tag :call_screening_policy, call_choice_options(@call_choice || call_choice(@contact)) %>
-      <small class="text-muted form-hint">
-        <%= t(".calls_hint") %>
-      </small>
-    </div>
-  <% end %>
+  <% raw = editing ? @raw_vcard : params[:raw_vcard].presence %>
+  <% folded = folded_fields_in_use(display) %>
+  <details class="disclosure contact-form__more"<%= " open" if raw %>>
+    <summary><span><%= t("contact_form.more_fields") %><% if folded.any? %> <span class="contact-form__inside"><%= folded.join(", ") %></span><% end %></span><%= icon("chevron-down") %></summary>
+    <div class="contact-form__folded">
+      <div class="field-pair">
+        <div class="field">
+          <%= f.label :nickname, t("contacts.fields.nickname"), class: "field__label" %>
+          <%= f.text_field :nickname, value: display&.nickname, **one_line %>
+        </div>
+        <div class="field">
+          <%= f.label :birthday, t("contacts.fields.birthday"), class: "field__label" %>
+          <%= f.date_field :birthday, value: display&.birthday, class: "input", autocomplete: "off" %>
+          <%= render "contacts/kept_date", date: display&.birthday %>
+        </div>
+      </div>
+      <div class="field">
+        <%= f.label :note, t("contacts.fields.note"), class: "field__label" %>
+        <%= f.text_area :note, rows: 3, value: display&.note, class: "textarea" %>
+      </div>
 
-  <details class="raw-vcard">
-    <summary><%= editing ? t(".edit_raw") : t(".paste_raw") %></summary>
-    <div class="form-group">
-      <%= f.label :raw_vcard, t("contacts.raw_vcard") %>
-      <%= f.text_area :raw_vcard, value: (editing ? @raw_vcard || @contact.vcard_data_in_database : params[:raw_vcard]),
-                      placeholder: "BEGIN:VCARD\nVERSION:3.0\n...", rows: 8 %>
+      <div class="contact-form__addresses" data-controller="repeated-fields">
+        <% ((display&.addresses || []) + [{}]).each.with_index(1) do |address, number| %>
+          <fieldset class="address" data-repeated-fields-target="row">
+            <legend class="field__label"><%= t(".address_number", number: number) %></legend>
+            <%= select_tag "addresses[][type]",
+                           options_for_select(%w[HOME WORK OTHER].map { |type| [t("contacts.address_types.#{type.downcase}"), type] },
+                                              Vcard::Parser.address_type_option(address[:type])),
+                           id: "address_#{number}_type", class: "select address__type", "aria-label": "#{t(".address_type")}, #{t(".address_number", number: number)}" %>
+            <button type="button" class="btn btn--icon btn--quiet address__remove" hidden data-repeated-fields-target="remove"
+                    data-action="repeated-fields#remove" aria-label="<%= t("contact_form.remove_address", number: number) %>"><%= icon("x") %></button>
+            <% %i[street zip city state country].each do |part| %>
+              <div class="field address__<%= part %>">
+                <label class="field__label field__label--small" for="address_<%= number %>_<%= part %>"><%= t(".#{part}") %></label>
+                <%= text_field_tag "addresses[][#{part}]", address[part], id: "address_#{number}_#{part}", **one_line %>
+              </div>
+            <% end %>
+          </fieldset>
+        <% end %>
+        <div>
+          <button type="button" class="btn btn--quiet btn--sm value-row__add" hidden data-repeated-fields-target="add"
+                  data-action="repeated-fields#add"><%= icon("plus") %><%= t("contact_form.add_address") %></button>
+        </div>
+      </div>
+
+      <%= render "contacts/value_rows", field: :urls, kind: "url", entries: display&.urls || [], new_label: "OTHER",
+                 input: { inputmode: "url", autocapitalize: "none", spellcheck: false, placeholder: "https://..." } %>
+
+      <div class="field-pair">
+        <% { title: nil, role: nil, name_prefix: nil, middle_name: nil, name_suffix: nil, pronouns: t(".pronouns_example"), gender: nil }.each do |name, example| %>
+          <% part_of_name = name.in?(%i[name_prefix middle_name name_suffix]) %>
+          <% next if part_of_name && nameless %>
+          <div class="field">
+            <%= f.label name, t(part_of_name ? ".#{name}" : "contacts.fields.#{name}"), class: "field__label" %>
+            <%= f.text_field name, value: display&.public_send(name), placeholder: example, **one_line %>
+          </div>
+        <% end %>
+        <div class="field">
+          <%= f.label :anniversary, t("contacts.fields.anniversary"), class: "field__label" %>
+          <%= f.date_field :anniversary, value: display&.anniversary, class: "input", autocomplete: "off" %>
+          <%= render "contacts/kept_date", date: display&.anniversary %>
+        </div>
+      </div>
+
+      <% [[:impp, ".instant_messaging", "messaging", "messaging_service_number", "messaging_handle_number"],
+          [:social_profiles, ".social_profiles", "social", "social_service_number", "social_profile_number"]].each do |field, heading, kind, type_label, value_label| %>
+        <fieldset class="field">
+          <legend class="field__label"><%= t(heading) %></legend>
+          <% ((display&.public_send(field) || []) + [{}]).each.with_index(1) do |entry, number| %>
+            <div class="value-row value-row--texts">
+              <%= text_field_tag "#{field}[][type]", entry[:type], id: nil, "aria-label": t(".#{type_label}", number: number),
+                                 placeholder: t(kind == "social" ? ".social_service" : ".messaging_type"), **one_line %>
+              <%= text_field_tag "#{field}[][value]", entry[:value], id: nil, "aria-label": t(".#{value_label}", number: number),
+                                 placeholder: t(".#{kind}_handle"), autocapitalize: "none", **one_line %>
+            </div>
+          <% end %>
+        </fieldset>
+      <% end %>
+
+      <details class="disclosure"<%= " open" if raw %>>
+        <summary><%= editing ? t(".edit_raw") : t(".paste_raw") %><%= icon("chevron-down") %></summary>
+        <div class="field">
+          <%= f.label :raw_vcard, t("contacts.raw_vcard"), class: "field__label" %>
+          <%= f.text_area :raw_vcard, value: raw || (@contact.vcard_data_in_database if editing), class: "textarea contact-form__raw",
+                          placeholder: "BEGIN:VCARD\nVERSION:3.0\n...", rows: 8, spellcheck: false, autocapitalize: "none" %>
+        </div>
+      </details>
     </div>
   </details>
+  </div>
 
-  <div class="actions">
-    <%= f.submit submit_label, class: "btn btn-primary" %>
-    <%= link_to t(".cancel"), cancel_path, class: "btn", data: { panel_link: editing || nil } %>
+  <div class="bottom-bar contact-form__bar">
+    <%= link_to t(".cancel"), cancel_path, class: "btn" %>
+    <%= f.submit submit_label, class: "btn btn--primary" %>
   </div>
 <% end %>

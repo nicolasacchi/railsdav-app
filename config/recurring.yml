@@ -7,6 +7,15 @@ prune_sync_changes:
   class: PruneSyncChangesJob
   schedule: every day at 3:30am
 
+prune_contact_versions:
+  class: PruneContactVersionsJob
+  schedule: every day at 3:45am
+
+# Operations on many contacts that a restart cut off
+resume_contact_operations:
+  class: ContactOperationJob
+  schedule: every 5 minutes
+
 database_backup:
   class: BackupDatabaseJob
   schedule: every day at 4am

@@ -1,7 +1,11 @@
+<%# locals: record %>
 <% if record.errors.any? %>
-  <div class="flash flash-alert" role="alert">
-    <% record.errors.full_messages.each do |message| %>
-      <p><%= message %></p>
-    <% end %>
+  <div class="notice notice--danger" role="alert">
+    <%= icon "alert-triangle" %>
+    <div class="notice__text">
+      <% record.errors.full_messages.each do |message| %>
+        <p><%= message %></p>
+      <% end %>
+    </div>
   </div>
 <% end %>

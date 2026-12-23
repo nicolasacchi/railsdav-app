@@ -1,0 +1,93 @@
+<%# locals: (contact:, display:, title:, addressbook:, owned:, writable:, groups:, group_names:, books:) %>
+<%# Everything that is not done every day. The entries that open a sheet lead to a
+    page, or work as a plain button, where there is no script. %>
+<%
+  route = contact_route_params(addressbook)
+  person = display.present? && display.kind != "group"
+  card = export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: "vcf", **route)
+  code = qr_addressbook_contact_path(addressbook.uri, contact.uri, **route)
+  location = addressbook_contact_location_path(addressbook.uri, contact.uri, **route)
+  free_groups = groups.reject { |group| group.server_managed? || group_names.include?(group.name) }
+  sheet = ->(id) { { action: "contact-page#open", contact_page_sheet_param: id } }
+  name = title || t(".this_contact")
+%>
+<button type="button" class="btn btn--icon" popovertarget="card-menu" aria-label="<%= t("contacts.detail.more") %>"><%= icon "more-horizontal" %></button>
+<div class="menu contact-menu" id="card-menu" popover data-contact-page-target="menu">
+  <% if person %>
+    <% if books.any? %>
+      <% if writable %>
+        <button type="button" class="menu__item" popovertarget="card-move" data-action="contact-page#open" data-contact-page-sheet-param="card-move"><%= icon "folder-input" %><%= t(".move") %></button>
+      <% end %>
+      <button type="button" class="menu__item" popovertarget="card-copy" data-action="contact-page#open" data-contact-page-sheet-param="card-copy"><%= icon "copy" %><%= t(owned ? ".copy" : ".copy_to_mine") %></button>
+    <% end %>
+    <% if writable %>
+      <button type="button" class="menu__item" popovertarget="card-group" data-action="contact-page#open" data-contact-page-sheet-param="card-group"><%= icon "tag" %><%= t(".add_group") %></button>
+    <% end %>
+    <hr class="menu__sep">
+    <%= link_to code, class: "menu__item", data: { action: "contact-page#share", contact_page_sheet_param: "card-qr" } do %><%= icon "share" %><%= t(".share") %><% end %>
+    <%= link_to code, class: "menu__item", data: sheet.("card-qr") do %><%= icon "qr-code" %><%= t(".qr") %><% end %>
+  <% end %>
+  <% if owned %>
+    <%= link_to history_addressbook_contact_path(addressbook.uri, contact.uri), class: "menu__item" do %><%= icon "history" %><%= t(".history") %><% end %>
+  <% end %>
+  <% if display %>
+    <%= link_to card, class: "menu__item", data: { action: "contact-page#raw", contact_page_sheet_param: "card-raw", turbo_frame: "_top" } do %><%= icon "info" %><%= t(".raw") %><% end %>
+  <% end %>
+  <div class="contact-menu__export">
+    <span><%= icon "download" %><%= t(".export") %></span>
+    <% { "vcf" => "vCard", "csv" => "CSV", "json" => "JSON" }.each do |format, label| %>
+      <% next if display.nil? && format != "vcf" %>
+      <%= link_to label, export_addressbook_contact_path(addressbook.uri, contact.uri, export_format: format, **route), class: "btn btn--sm", data: { turbo_frame: "_top" }, "aria-label": "#{t(".export")}: #{label}" %>
+    <% end %>
+  </div>
+  <% if writable %>
+    <hr class="menu__sep">
+    <%= button_to addressbook_contact_path(addressbook.uri, contact.uri, **route), method: :delete, class: "menu__item menu__item--danger",
+          form: { data: { turbo_confirm: owned ? t(".delete_confirm", name: name) : t(".delete_confirm_shared", name: name, username: addressbook.user.username) } } do %><%= icon "trash" %><%= t(".delete") %><% end %>
+  <% end %>
+</div>
+
+<% if person %>
+  <% { "card-move" => ".move", "card-copy" => (owned ? ".copy" : ".copy_to_mine") }.each do |id, heading| %>
+    <% next if books.empty? || (id == "card-move" && !writable) %>
+    <%= render layout: "contacts/sheet", locals: { id: id, title: t(heading) } do %>
+      <%= form_with url: location, method: :patch do %>
+        <% if id == "card-copy" %><%= hidden_field_tag :copy, "1", id: nil %><% end %>
+        <% books.each do |book| %>
+          <button type="submit" class="menu__item" name="to" value="<%= book.id %>"><%= icon "book-user" %><span><%= book_label(book) %></span></button>
+        <% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <% if writable %>
+    <%= render layout: "contacts/sheet", locals: { id: "card-group", title: t(".add_group") } do %>
+      <%= form_with url: bulk_change_path(change: "add_group") do %>
+        <%= hidden_field_tag "ids[]", contact.id, id: nil %>
+        <%= hidden_field_tag :return_to, addressbook_contact_path(addressbook.uri, contact.uri, **route), id: nil %>
+        <%# The first button is what Enter in the name of a new group presses. %>
+        <button type="submit" hidden></button>
+        <% free_groups.each do |group| %>
+          <button type="submit" class="menu__item" name="group" value="<%= group.name %>"><%= icon "tag" %><span><%= group.name %></span></button>
+        <% end %>
+        <div class="field contact-new-group">
+          <label class="field__label" for="card-new-group"><%= t("contacts.menu.new_group") %></label>
+          <div class="input-group">
+            <input type="text" class="input" id="card-new-group" name="new_group" maxlength="100" autocomplete="off" enterkeyhint="done">
+            <button type="submit" class="btn"><%= t("contacts.menu.create_group") %></button>
+          </div>
+        </div>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <%= render layout: "contacts/sheet", locals: { id: "card-qr", title: t(".qr") } do %>
+    <turbo-frame id="contact_qr" src="<%= code %>" loading="lazy"><span class="skeleton contact-qr-place"></span></turbo-frame>
+  <% end %>
+<% end %>
+<% if display %>
+  <%= render layout: "contacts/sheet", locals: { id: "card-raw", title: t(".raw") } do %>
+    <pre class="contact-raw" tabindex="0" data-contact-page-target="raw" data-failed="<%= t("contacts.menu.raw_failed") %>"><%= t("contacts.menu.raw_loading") %></pre>
+    <p><%= link_to card, class: "btn", data: { turbo_frame: "_top" } do %><%= icon "download" %><%= t("contacts.menu.download") %><% end %></p>
+  <% end %>
+<% end %>

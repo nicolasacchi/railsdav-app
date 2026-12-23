@@ -1,40 +1,64 @@
 en:
+  activerecord:
+    attributes:
+      user:
+        password_challenge: "The current password"
+    errors:
+      models:
+        user:
+          attributes:
+            password_challenge:
+              invalid: "is not correct"
   profiles:
+    too_many_passwords: "Too many attempts with the password. Try again in an hour."
     edit:
       title: "Profile"
-      email_required: "An email address is now required for your account."
+      email_required: "Enter your email address to go on: you need it to log in and when you forget the password."
+
+      account_heading: "My account"
+      username: "Username"
+      username_hint: "Your family sees it and your phone uses it. It cannot be changed."
       email: "Email"
-      email_placeholder: "you@example.com"
       current_password: "Current password"
-      current_password_hint: "Only needed when you change the email address."
+      current_password_hint: "Needed to change the email address."
       language: "Language"
       language_automatic: "Automatic"
-      language_hint: "Automatic uses the language of your browser."
-      automation_heading: "Call automation"
-      auto_capture_callers: "Add unknown callers to my contacts"
-      auto_capture_callers_hint: "Numbers that call you and are not in your contacts are added to the \"%{group}\" group for review, in an address book you share with nobody."
-      family_copies_hint_html: "This switch covers unknown callers only: copies of your family's contacts are controlled on the %{family_page}."
-      family_page: "Family page"
-      auto_contacts_book: "Address book for people added automatically"
-      auto_contacts_book_automatic: "Automatic"
-      auto_contacts_book_hint: "Used for unknown callers and family copies. With an encrypted address book, \"Automatic\" adds nobody; if you choose one, somebody who is only in the encrypted book may be added here again, unencrypted."
-      online_enrichment: "Look up unknown callers online"
-      online_enrichment_hint: "The caller's phone number, and the name they gave if any, is sent to a web-search service to find a public listing; nothing else about the call is sent."
-      online_enrichment_unavailable: "Not configured on this server."
-      review_callers: "Review callers"
-      family_sharing: "Family sharing"
-      phone_setup: "Connect your phone"
       submit: "Save"
-      delete_heading: "Delete account"
-      delete_warning: "This will permanently delete your account and all your data, including address books, contacts, and shares. This action cannot be undone."
-      delete_family_warning_html: "<strong>You own the family “%{family}”. Deleting your account deletes that family for all its members.</strong> Contacts already copied stay with the people who received them."
-      delete_password: "Confirm your password"
-      delete_password_placeholder: "Enter your password to confirm"
+
+      password_heading: "Password"
+      new_password: "New password"
+      new_password_hint: "At least 8 characters, 72 at most. Your other devices have to log in again; connected phones go on working."
+      change_password: "Change password"
+      forgotten: "Forgot the current one?"
+      forgotten_link: "Get a link by email"
+
+      callers_heading: "Who calls me"
+      auto_capture_callers: "Save callers with an unknown number"
+      auto_capture_callers_hint: "They are in “%{group}” and you decide whether to keep them. They go into an address book you share with nobody."
+      auto_contacts_book: "Address book to save them in"
+      auto_contacts_book_automatic: "Choose automatically"
+      auto_contacts_book_hint: "Also used for copies from the family."
+      auto_contacts_book_encrypted: "You have an encrypted address book: automatically, nobody is saved. If you choose a book, somebody who is only in the encrypted one may be saved here again, unencrypted."
+      online_enrichment: "Look the number up online"
+      online_enrichment_hint: "The number, and the name if the caller gave one, goes to a search service. Nothing else about the call."
+      online_enrichment_unavailable: "Not available on this server."
+
+      connections_heading: "Connections"
+      phone_setup: "Connect your phone"
+      phone_setup_hint: "iPhone, iPad or Android"
+      family: "Family"
+      screening: "Call screening"
+      screening_hint: "Connected: it follows the choices you make here for each contact."
+
+      delete_heading: "Delete the account"
+      delete_warning: "Your address books, contacts and shares are deleted for good. This cannot be undone."
+      delete_family_warning_html: "<strong>You created “%{family}”: if you delete your account, the family is deleted for everybody.</strong> Contacts already copied stay with the people who received them."
+      delete_password: "Your password, to confirm"
       delete_submit: "Delete my account"
-      delete_confirm: "Are you absolutely sure? This cannot be undone."
+      delete_confirm: "Delete your account and all your contacts? This cannot be undone."
     update:
-      current_password_required: "Enter your current password to change the email address."
-      updated: "Profile updated."
+      updated: "Profile saved."
+      password_changed: "Password changed."
     destroy:
       deleted: "Your account has been deleted."
-      incorrect_password: "Incorrect password. Account not deleted."
+      incorrect_password: "Incorrect password. The account was not deleted."

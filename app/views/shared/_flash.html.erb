@@ -1,0 +1,12 @@
+<%# The message of the last action. Rendered by both layouts, never by a page. %>
+<div id="flash" class="toasts">
+  <% { notice: "status", alert: "alert" }.each do |kind, role| %>
+    <% next if flash[kind].blank? %>
+    <div class="toast toast--<%= kind %>" data-controller="toast"
+         data-action="pointerenter->toast#hold pointerleave->toast#release focusin->toast#hold focusout->toast#release">
+      <div class="flash flash-<%= kind %>" role="<%= role %>"><%= flash[kind] %></div>
+      <%= render "trash/undo" if kind == :notice %>
+      <button type="button" class="btn btn--icon toast__close" data-action="toast#close" aria-label="<%= t("ui.close") %>"><%= icon "x" %></button>
+    </div>
+  <% end %>
+</div>

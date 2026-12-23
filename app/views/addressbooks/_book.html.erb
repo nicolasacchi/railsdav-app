@@ -1,0 +1,57 @@
+<%# locals: (section:) -%>
+<%# The frame of every page of a book: its name, the list of its parts, and the
+    part that is open. On a phone the parts are a list to go into and come back
+    from; from 1024 px the list stands beside the part. +section+ is nil on the
+    first page. %>
+<% name = @addressbook.displayname_was %>
+<% content_for :title, [(t("addressbooks.sections.#{section}") if section), name].compact.join(" · ") %>
+<div class="page page--wide book<%= " book--inside" if section %>">
+  <%= link_to addressbooks_path, class: "book-back" do %><%= icon "chevron-left" %><%= t("addressbooks.index.title") %><% end %>
+  <div class="page-head book__head">
+    <div class="book__name">
+      <h1 class="page-title">
+        <% if section %><%= link_to addressbook_path(@addressbook.uri) do %><%= icon "chevron-left" %><span><%= name %></span><% end %><% else %><%= name %><% end %>
+      </h1>
+      <ul class="book-facts book__facts">
+        <li><%= people_count(@people_count) %></li>
+        <% if @addressbook.encryption_enabled? %><li><%= icon "lock", size: 16 %><%= t("addressbooks.encrypted") %></li><% end %>
+        <% if @addressbook.description_was.present? %><li><%= @addressbook.description_was %></li><% end %>
+      </ul>
+    </div>
+    <div class="cluster book__actions">
+      <%# One thing at a time: a password that is shown only now comes first. %>
+      <% primary = section.nil? && @dav_password.nil? %>
+      <% if @people_count.zero? %>
+        <%= link_to new_addressbook_contact_path(@addressbook.uri), class: class_names("btn book__first", "btn--primary": primary) do %><%= icon "user-plus" %><%= t(".new_contact") %><% end %>
+        <%= link_to addressbook_path(@addressbook.uri, section: "files", anchor: "import"), class: "btn" do %><%= icon "upload" %><%= t(".import") %><% end %>
+      <% else %>
+        <%= link_to all_contacts_path(addressbook_id: @addressbook.id), class: class_names("btn book__first", "btn--primary": primary) do %><%= icon "book-user" %><%= t(".see_people") %><% end %>
+        <%= link_to new_addressbook_contact_path(@addressbook.uri), class: "btn" do %><%= icon "user-plus" %><span class="book__new"><%= t(".new_contact") %></span><% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="book__body">
+    <nav class="panel book__nav" aria-label="<%= t(".parts") %>">
+      <ul class="rows">
+        <% book_sections(@addressbook).each do |key, icon_name, path| %>
+          <% current = key == (section || "calls") %>
+          <li class="<%= "book__calls-link" if key == "calls" %>">
+            <%= link_to path, class: "row", "aria-current": ("page" if current) do %>
+              <%= icon icon_name %>
+              <span class="row__main">
+                <span class="row__title"><%= t("addressbooks.sections.#{key}") %></span>
+                <span class="row__sub"><%= render "addressbooks/state", part: key %></span>
+              </span>
+              <%= icon "chevron-right", class: "book__chevron" %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </nav>
+
+    <div class="stack book-stack book__part">
+      <%= yield %>
+    </div>
+  </div>
+</div>

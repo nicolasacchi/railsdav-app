@@ -1,0 +1,15 @@
+<% if @operation.in_progress? %>
+  <% content_for :head do %>
+    <noscript><meta http-equiv="refresh" content="5"></noscript>
+  <% end %>
+<% end %>
+<div class="page">
+  <header class="page-head">
+    <div>
+      <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
+      <%= page_title t("operations.kinds.#{@operation.kind}") %>
+    </div>
+    <p class="page-head__sub"><%= call_moment(@operation.created_at) %></p>
+  </header>
+  <%= render "operations/operation", operation: @operation %>
+</div>

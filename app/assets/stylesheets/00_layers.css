@@ -1,0 +1,9 @@
+/* The order of the layers: later ones win, whatever their selectors. This file
+   is linked first (stylesheet_link_tag :app goes by file name).
+
+   reset       element defaults, weaker than everything else
+   base        tokens, fonts, the body, two or three utilities
+   components  the kit
+   shell       sidebar, rail, bottom bar, signed-out frame
+   pages       page_<area>.css, one file per area */
+@layer reset, base, components, shell, pages;

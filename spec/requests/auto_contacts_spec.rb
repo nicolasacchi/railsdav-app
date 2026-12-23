@@ -33,6 +33,11 @@ RSpec.describe "Auto contacts review queue", type: :request do
     Nokogiri::HTML(response.body)
   end
 
+  # What the queue says about one caller.
+  def card(name)
+    doc.css(".caller").find { |node| node.at_css("h2").text == name }.text.squish
+  end
+
   describe "without a session" do
     it "redirects the queue to the login page" do
       get auto_contacts_path
@@ -56,115 +61,85 @@ RSpec.describe "Auto contacts review queue", type: :request do
     before { login_as(user) }
 
     it "lists the user's own auto contacts and nobody else's" do
-      auto_contact_for(user, name: "Mario Rossi", declared_name: "Mario from the bank", call_count: 3)
+      auto_contact_for(user, name: "Mario Rossi", declared_name: "Mario from the bank", declared_organization: "Example Bank",
+                             call_count: 3, call_summary: "Asks for a signature")
       auto_contact_for(other, name: "Intruder Contact", phone: "+390298765432")
 
       get auto_contacts_path
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Mario Rossi", "+390212345678", "Unverified", "Mario from the bank", "3 calls")
-      expect(response.body).not_to include("Intruder Contact")
-      expect(response.body).not_to include("+390298765432")
+      expect(card("Mario from the bank")).to include("Example Bank", "Not verified", "02 1234 5678", "3 calls", "Asks for a signature")
+      expect(response.body).not_to include("Intruder Contact", "0298765432")
     end
 
-    it "explains the unverified mark while there are contacts to review" do
+    it "shows the name of an unverified caller without the mark phones get" do
       auto_contact_for(user, name: "? Mario Rossi")
 
       get auto_contacts_path
 
-      expect(doc.text.squish).to include("A name starting with “?” is unverified")
+      expect(doc.at_css(".caller h2").text).to eq("Mario Rossi")
+      expect(card("Mario Rossi")).to include("Not verified")
     end
 
-    it "shows the entry's own policy when its calls are not simply screened" do
-      { "screen" => "Screened One", "allow" => "Allowed One", "block" => "Blocked One", nil => "Undecided One" }
-        .each_with_index do |(policy, name), index|
-          auto_contact_for(user, name: name, phone: "+39021234560#{index}").contact.update!(call_screening_policy: policy)
-        end
+    it "shows the number of a caller without a name, and what the call came to when nothing was said" do
+      auto_contact_for(user, name: "+390212345678", last_call_status: "voicemail")
 
       get auto_contacts_path
 
-      card = ->(name) { doc.css(".auto-card").find { |node| node.text.include?(name) }.text.squish }
-      expect(card.call("Allowed One")).to include("Set to allow: its calls come through without screening")
-      expect(card.call("Blocked One")).to include("Set to block: its calls are rejected")
-      expect(card.call("Screened One")).not_to match(/Set to|its calls/i)
-      expect(card.call("Undecided One")).not_to match(/Set to|its calls/i)
-      expect(doc.at_css(".auto-help").text.squish).to include("still screened, unless its entry says otherwise")
+      expect(doc.at_css(".caller h2").text).to eq("02 1234 5678")
+      expect(card("02 1234 5678")).to include("Left a message")
+      expect(card("02 1234 5678")).not_to include("Not verified")
     end
 
-    it "says what a list decides for a caller, unless the caller's own choice does" do
-      lists = %w[allow voicemail block].index_with do |policy|
-        default_book(user).contact_groups.create!(name: "List #{policy}", call_screening_policy: policy)
-      end
-      { "Listed One" => "allow", "Recorded One" => "voicemail", "Rejected One" => "block", "Own One" => "block" }
-        .each_with_index do |(name, list), index|
-          contact = auto_contact_for(user, name: name, phone: "+39021234560#{index}").contact
-          lists.fetch(list).contacts << contact
-          contact.update!(call_screening_policy: "allow") if name == "Own One"
-        end
+    it "offers to call back, WhatsApp for a mobile, and the call itself" do
+      mobile = auto_contact_for(user, phone: "+393331000792", last_call_ref: "call-1")
+      ContactCall.record!(contact: mobile.contact, ref: "call-1", occurred_at: 1.hour.ago, status: "legit", url: "https://phone.example.com/calls/1")
+      auto_contact_for(user, name: "Landline")
 
       get auto_contacts_path
 
-      card = ->(name) { doc.css(".auto-card").find { |node| node.text.include?(name) } }
-      expect(card.call("Listed One").text).to include("In the group “List allow”: its calls come through without screening.")
-      expect(card.call("Recorded One").text).to include("In the group “List voicemail”: its calls go straight to a message.")
-      expect(card.call("Rejected One").text).to include("In the group “List block”: its calls are rejected.")
-      expect(card.call("Rejected One").css("button").map { |button| button.text.strip }).to include("Keep blocked")
-      expect(card.call("Own One").text).to include("Set to allow").and(satisfy { |text| !text.include?("In the group") })
+      links = doc.css(".caller").map { |node| node.css("a").map { |link| link["href"] } }
+      expect(links).to contain_exactly(
+        include("tel:+393331000792", "https://wa.me/393331000792", "https://phone.example.com/calls/1"),
+        include("tel:+390212345678").and(satisfy { |hrefs| hrefs.none? { |href| href.include?("wa.me") } })
+      )
     end
 
-    %w[en it].each do |locale|
-      it "says that the user chose to screen a caller (#{locale})" do
-        user.update!(locale: locale)
-        Contacts::PolicyChange.call(contact: auto_contact_for(user).contact, policy: "screen")
+    it "says what the user has chosen before, for the caller or for a group" do
+      list = default_book(user).contact_groups.create!(name: "Suppliers", call_screening_policy: "block")
+      list.contacts << auto_contact_for(user, name: "Listed One").contact
+      auto_contact_for(user, name: "Undecided One")
+      blocked = auto_contact_for(user, name: "Blocked One").contact
+      Contacts::PolicyChange.call(contact: blocked, policy: "block")
+      Contacts::PolicyChange.call(contact: auto_contact_for(user, name: "Screened One").contact, policy: "screen")
 
-        get auto_contacts_path
+      get auto_contacts_path
 
-        expect(doc.at_css(".auto-card").text).to include(I18n.t("auto_contacts.index.own_choice.screen", locale: locale))
-      end
+      expect(card("Listed One")).to include("Your choice for the group “Suppliers”: “Block”.")
+      expect(card("Blocked One")).to include("Your choice so far: “Block”.")
+      expect(card("Screened One")).to include("Your choice so far: “Screen”.")
+      expect(card("Undecided One")).not_to include("Your choice")
     end
 
     it "says what the number itself tells, with the online lookup switched off" do
       user.update!(online_enrichment: false)
       auto_contact_for(user, phone: "+390212345678", enrichment_status: "skipped")
       auto_contact_for(user, phone: "+33142685300", enrichment_status: "not_found")
-      auto_contact_for(user, phone: "+39123")
 
       get auto_contacts_path
 
-      expect(doc.css(".auto-number-info").map(&:text)).to contain_exactly("Landline · Milan", "Abroad · France")
-    end
-
-    it "says that lookups wait for credit, unlike any other failure" do
-      auto_contact_for(user, name: "Unpaid One", enrichment_status: "failed", enrichment: { "failure" => "no_credit" })
-      auto_contact_for(user, name: "Broken One", phone: "+390233333333", enrichment_status: "failed", enrichment: { "failure" => "error" })
-
-      get auto_contacts_path
-
-      card = ->(name) { doc.css(".auto-card").find { |node| node.text.include?(name) }.text.squish }
-      expect(card.call("Unpaid One")).to include("The online lookup is paused: no credit left")
-      expect(card.call("Unpaid One")).not_to include("Lookup failed")
-      expect(card.call("Broken One")).to include("Lookup failed")
-      expect(card.call("Broken One")).not_to include("no credit")
-    end
-
-    it "offers to keep a blocked contact blocked, instead of blocking it again" do
-      auto_contact = auto_contact_for(user)
-      auto_contact.contact.update!(call_screening_policy: "block")
-
-      get auto_contacts_path
-
-      expect(doc.css(".auto-card-actions button").map { |button| button.text.strip })
-        .to eq(["Keep and let through", "Keep and screen", "Keep blocked", "Remove"])
+      expect(doc.css(".caller__number").map { |line| line.text.strip }).to contain_exactly(end_with("Landline · Milan"), end_with("Abroad · France"))
     end
 
     it "renders in Italian, whatever the state of an entry" do
       allow(Contacts::NumberLookup).to receive(:enabled?).and_return(true)
       user.update!(locale: "it")
       get auto_contacts_path
-      expect(doc.at_css(".empty-state").text.squish).to include("Qui non c'è nulla da controllare.")
+      expect(doc.at_css(".empty").text.squish).to include("Nessuno in attesa.")
 
       last_attempt = { "at" => "2026-12-22T14:05:00Z", "outcome" => "daily_limit" }
       states = AutoContact::ENRICHMENT_STATUSES.map { |status| [status, nil] } + [
+        ["skipped", { "reason" => "daily_limit" }],
         ["failed", { "failure" => "no_credit", "found" => true, "name" => "Studio Verdi" }],
         ["found", { "name" => "Studio Neri", "confidence" => 0.5, "website" => "https://example.com", "sources" => ["https://example.com/a"],
                     "applied" => false, "not_applied_reason" => "low_confidence", "last_attempt" => last_attempt }]
@@ -178,16 +153,15 @@ RSpec.describe "Auto contacts review queue", type: :request do
       get auto_contacts_path
 
       expect(response).to have_http_status(:ok)
-      expect(doc.at_css("h1").text).to eq("Chi ha chiamato")
+      expect(doc.text).not_to include("translation missing", "Translation missing")
       expect(doc.text.squish).to include(
-        "Fisso · Milano", "1 chiamata", "La ricerca online è in pausa: il credito è finito. Qui sotto c'è il risultato precedente.",
-        "Condiviso da #{other.username}", "Tieni e fai passare", "Tieni e filtra", "Blocca", "Rimuovi"
+        "Fisso · Milano", "Ha chiamato oggi", "Trovato online: Studio Verdi", "Online, ma incerto: Studio Neri",
+        "Ricerca online in pausa", "Da #{other.username}", "Fallo passare", "Filtra", "Blocca", "Rimuovi"
       )
     end
 
     it "links each entry to its contact page" do
-      auto_contact = auto_contact_for(user)
-      contact = auto_contact.contact
+      contact = auto_contact_for(user).contact
 
       get auto_contacts_path
 
@@ -195,36 +169,34 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(link&.text).to include("Mario Rossi")
     end
 
-    it "filters by kind" do
+    it "lists copies from the family below the callers, and either alone" do
       auto_contact_for(user, name: "Unknown Caller Person")
       auto_contact_for(user, kind: "family", name: "Aunt Family Copy", phone: "+390211111111",
                              source_user_id: other.id, enrichment_status: "none")
+      auto_contact_for(user, kind: "family", name: "Orphaned Copy", phone: "+390211111112", source_user_id: User.maximum(:id) + 1000)
+
+      get auto_contacts_path
+      expect(doc.css(".caller h2").map(&:text)).to eq(["Unknown Caller Person"])
+      expect(doc.at_css(".family-copies").text.squish).to include(
+        "Aunt Family Copy", "From #{other.username}", "Orphaned Copy", "From someone who left the family"
+      )
 
       get auto_contacts_path(kind: "family")
-      expect(response.body).to include("Aunt Family Copy", "Shared from #{other.username}")
+      expect(response.body).to include("Aunt Family Copy")
       expect(response.body).not_to include("Unknown Caller Person")
 
       get auto_contacts_path(kind: "caller")
       expect(response.body).to include("Unknown Caller Person")
       expect(response.body).not_to include("Aunt Family Copy")
-
-      get auto_contacts_path(kind: "bogus")
-      expect(response.body).to include("Unknown Caller Person", "Aunt Family Copy")
     end
 
-    it "names a departed family member generically" do
-      auto_contact_for(user, kind: "family", name: "Orphaned Copy", source_user_id: User.maximum(:id) + 1000)
-
+    it "leads to the log when nobody is waiting, and to the profile when callers are not added" do
       get auto_contacts_path
+      expect(doc.at_css(".empty a")["href"]).to eq(calls_path)
 
-      expect(response.body).to include("Orphaned Copy", "Shared from a former member")
-    end
-
-    it "explains the page and links to the profile when nothing is queued" do
+      user.update!(auto_capture_callers: false)
       get auto_contacts_path
-
-      expect(response).to have_http_status(:ok)
-      expect(doc.at_css(%(.empty-state a[href="#{edit_profile_path}"]))).to be_present
+      expect(doc.at_css(".empty a")["href"]).to eq(edit_profile_path)
     end
 
     it "says what does not work when every address book is shared" do
@@ -232,73 +204,72 @@ RSpec.describe "Auto contacts review queue", type: :request do
 
       get auto_contacts_path
 
-      notice = doc.at_css(".auto-unavailable")
+      notice = doc.at_css("#capture-unavailable")
       expect(notice.text.squish).to include("cannot be added")
       expect(notice.at_css(%(a[href="#{new_addressbook_path}"]))).to be_present
-      expect(doc.text.squish).not_to include("Adding unknown callers is on")
     end
 
     it "marks a caller the user has corrected as edited, not unverified" do
-      contact = auto_contact_for(user, name: "? Mario Rossi").contact
+      contact = auto_contact_for(user, name: "? Mario Rossi", declared_name: "Mario Rossi").contact
       contact.update!(vcard_data: contact.vcard_data.sub("FN:? Mario Rossi", "FN:Mario Bianchi"))
 
       get auto_contacts_path
 
-      expect(doc.css(".auto-card .status-badge").map { |badge| badge.text.strip }).to eq(["Edited by you"])
-
-      get addressbook_contact_path(default_book(user).uri, contact.uri)
-      expect(doc.at_css(".auto-banner").text.squish).to include("Added automatically after a call — edited by you.")
+      expect(card("Mario Bianchi")).to include("Edited by you")
+      expect(card("Mario Bianchi")).not_to include("Not verified")
     end
 
     {
-      { "reason" => "daily_limit" } => "Not looked up: the server's daily limit was reached",
-      { "reason" => "disabled_by_user" } => "Not looked up: online lookup is switched off in your profile",
-      { "reason" => ["x"] } => "Not looked up: online lookup was switched off",
-      nil => "Not looked up: online lookup was switched off"
-    }.each do |enrichment, message|
-      it "says why a lookup was skipped, given #{enrichment.inspect}" do
+      ["failed", { "failure" => "no_credit" }] => "Online lookup paused: it resumes by itself.",
+      ["failed", { "failure" => "error" }] => "The online lookup did not work.",
+      ["not_found", nil] => "There is nothing online about this number.",
+      ["skipped", { "reason" => "daily_limit" }] => "No more online lookups today."
+    }.each do |(status, enrichment), message|
+      it "says how a lookup ended: #{message}" do
+        auto_contact_for(user, enrichment_status: status, enrichment: enrichment)
+
+        get auto_contacts_path
+
+        expect(card("Mario Rossi")).to include(message)
+      end
+    end
+
+    [{ "reason" => "disabled_by_user" }, { "reason" => ["x"] }, nil].each do |enrichment|
+      it "does not mention a lookup the user knows is off, given #{enrichment.inspect}" do
         auto_contact_for(user, enrichment_status: "skipped", enrichment: enrichment)
 
         get auto_contacts_path
 
-        expect(doc.at_css(".auto-card").text.squish).to include(message)
+        expect(card("Mario Rossi")).not_to match(/online/i)
       end
     end
 
     it "says when a result was not written to the contact, and why" do
-      auto_contact_for(user, enrichment_status: "found",
+      auto_contact_for(user, name: "One", enrichment_status: "found",
                              enrichment: { "name" => "Studio Verdi", "applied" => false, "not_applied_reason" => "low_confidence" })
-      auto_contact_for(user, phone: "+390233333333", enrichment_status: "found",
+      auto_contact_for(user, name: "Two", phone: "+390233333333", enrichment_status: "found",
                              enrichment: { "name" => "Studio Neri", "applied" => false, "not_applied_reason" => "edited" })
-      auto_contact_for(user, phone: "+390244444444", enrichment_status: "found",
-                             enrichment: { "name" => "Studio Blu", "applied" => true })
+      auto_contact_for(user, name: "Three", phone: "+390244444444", enrichment_status: "found",
+                             enrichment: { "name" => "Studio Blu", "category" => "Dentist", "applied" => true })
 
       get auto_contacts_path
 
-      card = ->(name) { doc.css(".auto-card").find { |node| node.text.include?(name) }.text.squish }
-      expect(card.call("Studio Verdi")).to include("Not added to the contact: the result is too uncertain.")
-      expect(card.call("Studio Neri")).to include("Not added to the contact: you edited this contact.")
-      expect(card.call("Studio Blu")).not_to include("Not added to the contact")
+      expect(card("One")).to include("Online, but uncertain: Studio Verdi", "Not on the card, because it is too uncertain.")
+      expect(card("Two")).to include("Found online: Studio Neri", "Not on the card, because you edited it.")
+      expect(card("Three")).to include("Found online: Studio Blu, dentist")
+      expect(card("Three")).not_to include("Not on the card")
     end
 
-    it "shows a fruitless repeat next to the earlier result" do
-      auto_contact_for(user, enrichment_status: "found", enrichment: {
+    it "keeps showing the earlier result when a repeat brings nothing" do
+      auto_contact_for(user, name: "Repeated", enrichment_status: "found", enrichment: {
         "name" => "Studio Verdi", "last_attempt" => { "at" => "2026-12-22T14:05:00Z", "outcome" => "not_found" }
       })
+      auto_contact_for(user, name: "Broken", enrichment_status: "failed", enrichment: { "found" => true, "name" => "Studio Neri" })
 
       get auto_contacts_path
 
-      expect(doc.at_css(".auto-card").text.squish).to include(
-        "Studio Verdi", "Last attempt on 22 Dec 2026 14:05 UTC: nothing found. The earlier result is shown."
-      )
-    end
-
-    it "keeps showing the earlier result when a repeat fails" do
-      auto_contact_for(user, enrichment_status: "failed", enrichment: { "found" => true, "name" => "Studio Verdi" })
-
-      get auto_contacts_path
-
-      expect(doc.at_css(".auto-card").text.squish).to include("Lookup failed. The earlier result is shown.", "Studio Verdi")
+      expect(card("Repeated")).to include("Studio Verdi", "Another lookup found nothing more.")
+      expect(card("Broken")).to include("Studio Neri", "The online lookup did not work.")
     end
 
     ["oops", { "at" => 5, "outcome" => ["x"] }, { "at" => "yesterday", "outcome" => "not_found" }].each do |attempt|
@@ -325,7 +296,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
     it "names the button after whether a lookup was already made" do
       allow(Contacts::NumberLookup).to receive(:enabled?).and_return(true)
       never = auto_contact_for(user, enrichment_status: "skipped")
-      before = auto_contact_for(user, phone: "+390233333333", enrichment_status: "not_found", enriched_at: 1.day.ago)
+      before = auto_contact_for(user, phone: "+390233333333", enrichment_status: "found", enriched_at: 1.day.ago)
 
       get auto_contacts_path
 
@@ -338,10 +309,12 @@ RSpec.describe "Auto contacts review queue", type: :request do
       allow(Contacts::NumberLookup).to receive(:enabled?).and_return(true)
       pending_one = auto_contact_for(user, enrichment_status: "pending")
       failed_one = auto_contact_for(user, name: "Failed Lookup", phone: "+390233333333", enrichment_status: "failed")
+      paused_one = auto_contact_for(user, phone: "+390244444444", enrichment_status: "failed", enrichment: { "failure" => "no_credit" })
 
       get auto_contacts_path
 
-      expect(response.body).to include("Looking up…", "Lookup failed")
+      expect(response.body).to include("Looking up whose number it is…", "The online lookup did not work.")
+      expect(doc.at_css(%(form[action^="#{retry_enrichment_auto_contact_path(paused_one)}"]))).to be_nil
       expect(doc.at_css(%(form[action^="#{retry_enrichment_auto_contact_path(pending_one)}"]))).to be_nil
       expect(doc.at_css(%(form[action^="#{retry_enrichment_auto_contact_path(failed_one)}"]))).to be_present
     end
@@ -363,9 +336,10 @@ RSpec.describe "Auto contacts review queue", type: :request do
 
       source = doc.at_css('a[href="https://example.com/a"]')
       expect(source).to be_present
+      expect(source.text).to eq("example.com")
       expect(source["target"]).to eq("_blank")
       expect(source["rel"].split).to include("noopener", "noreferrer", "nofollow")
-      expect(response.body).to include("Found online", "82%")
+      expect(response.body).to include("Found online", "High")
     end
 
     [nil, "oops", { "name" => ["x"], "confidence" => "high", "sources" => "https://example.com/a", "website" => 7 }].each do |payload|
@@ -394,8 +368,36 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(categories_of(contact)).not_to include(Railsdav.caller_group_name)
 
       follow_redirect!
-      expect(response.body).to include("Contact kept.")
-      expect(response.body).not_to include("Mario Rossi")
+      expect(response.body).to include("Mario Rossi stays in your contacts.")
+      expect(doc.css(".caller")).to be_empty
+    end
+
+    it "names the person in the message, with a way to change the choice" do
+      auto_contact = auto_contact_for(user, name: "? Mario Rossi")
+      contact = auto_contact.contact
+
+      post confirm_auto_contact_path(auto_contact, policy: "allow")
+      follow_redirect!
+
+      expect(doc.at_css(".flash-notice").text).to eq("Calls from Mario Rossi now come through.")
+      expect(doc.at_css(".toast a")["href"]).to eq(addressbook_contact_path(contact.addressbook.uri, contact.uri))
+    end
+
+    it "returns to the page the decision was made on, but never to another site" do
+      post confirm_auto_contact_path(auto_contact_for(user), policy: "allow"), params: { return_to: "/contacts" }
+      expect(response).to redirect_to(all_contacts_path)
+
+      post confirm_auto_contact_path(auto_contact_for(user), policy: "allow"), params: { return_to: "https://evil.example.com/" }
+      expect(response).to redirect_to(auto_contacts_path)
+    end
+
+    it "shows the page before when the decision emptied the last one" do
+      waiting = Array.new(51) { |n| auto_contact_for(user, name: "Caller #{n}", last_call_at: n.minutes.ago) }
+
+      post confirm_auto_contact_path(waiting.last, policy: "allow", page: 2)
+      follow_redirect!
+
+      expect(doc.css(".caller").size).to eq(50)
     end
 
     it "lets the caller through from now on" do
@@ -451,7 +453,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
       post confirm_auto_contact_path(auto_contact, kind: "caller")
 
       expect(response).to redirect_to(auto_contacts_path(kind: "caller"))
-      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
+      expect(flash[:alert]).to eq("You have already decided about this caller.")
       expect(Contact.exists?(contact.id)).to be(true)
     end
 
@@ -464,7 +466,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
       post confirm_auto_contact_path(theirs)
 
       expect([response.status, response.location, flash.to_h]).to eq(unknown)
-      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
+      expect(flash[:alert]).to eq("You have already decided about this caller.")
       expect(AutoContact.exists?(theirs.id)).to be(true)
       expect(categories_of(theirs.contact)).to include(Railsdav.caller_group_name)
       expect(theirs.contact.reload.call_screening_policy).to eq("screen")
@@ -474,16 +476,16 @@ RSpec.describe "Auto contacts review queue", type: :request do
   describe "POST /auto_contacts/:id/block" do
     before { login_as(user) }
 
-    it "rejects the caller's calls and leaves the entry for review" do
+    it "rejects the caller's calls from now on and takes the entry out of the queue" do
       auto_contact = auto_contact_for(user)
 
       post block_auto_contact_path(auto_contact, kind: "caller")
 
       expect(response).to redirect_to(auto_contacts_path(kind: "caller"))
       expect(auto_contact.contact.reload.call_screening_policy).to eq("block")
+      expect(AutoContact.exists?(auto_contact.id)).to be(false)
       follow_redirect!
-      expect(doc.at_css(".flash-notice").text).to start_with("Blocked.")
-      expect(doc.at_css(".auto-card").text).to include("Set to block: its calls are rejected")
+      expect(doc.at_css(".flash-notice").text).to eq("Calls from Mario Rossi are blocked.")
     end
 
     it "does not touch another user's contact" do
@@ -492,7 +494,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
       post block_auto_contact_path(theirs)
       post confirm_auto_contact_path(theirs, policy: "allow")
 
-      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
+      expect(flash[:alert]).to eq("You have already decided about this caller.")
       expect(theirs.contact.reload.call_screening_policy).to eq("screen")
       expect(AutoContact.exists?(theirs.id)).to be(true)
     end
@@ -513,7 +515,16 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(default_book(user).sync_changes.where(uri: contact.uri, change_type: "deleted")).to exist
 
       follow_redirect!
-      expect(response.body).to include("Contact removed.")
+      expect(response.body).to include("Mario Rossi removed.")
+    end
+
+    it "puts the caller back into the queue when the user takes the removal back" do
+      auto_contact = auto_contact_for(user, declared_name: "Mario from the bank")
+
+      delete auto_contact_path(auto_contact)
+      post restore_trash_path, params: { version_ids: [flash[:undo_version_id]] }
+
+      expect(AutoContact.for_user(user).sole).to have_attributes(contact_id: auto_contact.contact_id, declared_name: "Mario from the bank")
     end
 
     it "leaves a contact alone that was kept in the meantime" do
@@ -527,7 +538,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
       delete auto_contact_path(auto_contact)
 
       expect(response).to redirect_to(auto_contacts_path)
-      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
+      expect(flash[:alert]).to eq("You have already decided about this caller.")
       expect(Contact.exists?(contact.id)).to be(true)
     end
 
@@ -540,7 +551,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
       delete auto_contact_path(theirs)
 
       expect([response.status, response.location, flash.to_h]).to eq(unknown)
-      expect(flash[:alert]).to eq("This caller is no longer waiting for review.")
+      expect(flash[:alert]).to eq("You have already decided about this caller.")
       expect(Contact.exists?(theirs.contact_id)).to be(true)
       expect(AutoContact.exists?(theirs.id)).to be(true)
       expect(default_book(other).sync_changes.where(change_type: "deleted")).not_to exist
@@ -562,7 +573,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
         expect(response).to redirect_to(auto_contacts_path)
         expect(auto_contact.reload.enrichment_status).to eq("pending")
         follow_redirect!
-        expect(response.body).to include("Lookup queued.")
+        expect(response.body).to include("Lookup started.")
       end
 
       it "stops queueing lookups for a user who keeps asking, since each one is paid for" do
@@ -579,7 +590,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
 
         expect(EnrichCallerContactJob).to have_received(:perform_later).exactly(5).times
         follow_redirect!
-        expect(response.body).to include("Too many lookups.")
+        expect(response.body).to include("Too many lookups in a short time.")
       end
 
       it "does not queue a second lookup while one is in flight" do
@@ -589,8 +600,8 @@ RSpec.describe "Auto contacts review queue", type: :request do
         post retry_enrichment_auto_contact_path(auto_contact)
 
         expect(response).to redirect_to(auto_contacts_path)
-        expect(flash[:alert]).to eq("A lookup is already running.")
-        expect(flash[:notice].to_s).not_to include("Lookup queued")
+        expect(flash[:alert]).to eq("The lookup is already running.")
+        expect(flash[:notice].to_s).not_to include("Lookup started")
       end
 
       it "restarts a lookup that died, once" do
@@ -599,13 +610,13 @@ RSpec.describe "Auto contacts review queue", type: :request do
         allow(EnrichCallerContactJob).to receive(:perform_later)
 
         get auto_contacts_path
-        expect(doc.at_css(".auto-card").text).to include("The lookup did not finish")
+        expect(card("Mario Rossi")).to include("The online lookup did not work.")
         expect(doc.at_css(%(form[action^="#{retry_enrichment_auto_contact_path(auto_contact)}"]))).to be_present
 
         2.times { post retry_enrichment_auto_contact_path(auto_contact) }
 
         expect(EnrichCallerContactJob).to have_received(:perform_later).with(auto_contact.id).once
-        expect(flash[:alert]).to eq("A lookup is already running.")
+        expect(flash[:alert]).to eq("The lookup is already running.")
       end
 
       it "refuses when the user switched lookups off" do
@@ -668,7 +679,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
       get addressbook_contact_path(book.uri, auto_contact.contact.uri)
 
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include("Added automatically after a call — unverified.")
+      expect(doc.at_css(".contact-review").text.squish).to include("Called and was not in your contacts")
       expect(doc.at_css(%(form[action="#{confirm_auto_contact_path(auto_contact)}"]))).to be_present
     end
 
@@ -678,7 +689,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
 
       get addressbook_contact_path(book.uri, auto_contact.contact.uri)
 
-      expect(doc.at_css(".auto-banner").text.squish).to include("Shared automatically from #{other.username}'s contacts.")
+      expect(doc.at_css(".contact-review").text.squish).to include("Copied from #{other.username}'s contacts")
     end
 
     it "is hidden from a user the addressbook is merely shared with" do
@@ -690,7 +701,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response.body).to include("Mario Rossi")
-      expect(response.body).not_to include("Added automatically after a call")
+      expect(doc.at_css(".contact-review")).to be_nil
       expect(doc.at_css(%(form[action="#{confirm_auto_contact_path(auto_contact)}"]))).to be_nil
     end
 
@@ -700,7 +711,7 @@ RSpec.describe "Auto contacts review queue", type: :request do
 
       get addressbook_contact_path(book.uri, contact.uri)
 
-      expect(response.body).not_to include("Added automatically", "Shared automatically")
+      expect(doc.at_css(".contact-review")).to be_nil
     end
   end
 end

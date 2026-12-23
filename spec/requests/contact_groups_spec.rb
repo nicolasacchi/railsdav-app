@@ -32,9 +32,10 @@ RSpec.describe "Contact Groups", type: :request do
       }.not_to change(ContactGroup, :count)
     end
 
-    it "redirects back" do
+    it "returns to the groups, at the new one" do
       post addressbook_groups_path(addressbook.uri), params: { name: "Work" }
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
+      group = addressbook.contact_groups.find_by!(name: "Work")
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "groups", anchor: "group-#{group.id}"))
     end
   end
 
@@ -97,7 +98,7 @@ RSpec.describe "Contact Groups", type: :request do
 
       expect { choose("voicemail") }.not_to change(&untouched)
 
-      expect(flash[:notice]).to eq("Choice for calls saved.")
+      expect(flash[:notice]).to eq("Choice for the group \"Work\" saved.")
       expect(Contact.find(contact.id).effective_screening).to have_attributes(policy: "voicemail", source: "group", group: "Work")
     end
 
@@ -121,13 +122,16 @@ RSpec.describe "Contact Groups", type: :request do
       expect(group.reload).to have_attributes(name: "Office", call_screening_policy: "allow")
     end
 
-    it "is shown as the selected option of the group" do
+    it "is shown with the group, whose name opens its people" do
       choose("block")
-      get addressbook_path(addressbook.uri)
+      get addressbook_path(addressbook.uri, section: "groups")
 
-      select = Nokogiri::HTML(response.body).at_css(".group-row select[name=call_screening_policy]")
-      expect(select.css("option").map { |option| option["value"] }).to eq(["", "allow", "screen", "voicemail", "block"])
-      expect(select.at_css("option[selected]")["value"]).to eq("block")
+      row = Nokogiri::HTML(response.body).at_css(".book-group")
+      expect(row.at_css(".badge--block").text).to eq("Block")
+      expect(row.at_css("h3 a")["href"]).to eq(all_contacts_path(addressbook_id: addressbook.id, group_id: group.id))
+      buttons = row.css("button[name=call_screening_policy]")
+      expect(buttons.map { |button| button["value"] }).to eq(["allow", "screen", "voicemail", "block", ""])
+      expect(buttons.select { |button| button["aria-pressed"] == "true" }.map { |button| button["value"] }).to eq(["block"])
     end
 
     it "is neither offered nor accepted for the groups the server manages, even empty ones" do
@@ -136,10 +140,10 @@ RSpec.describe "Contact Groups", type: :request do
         create(:contact_group, addressbook: addressbook, name: name)
       end
 
-      get addressbook_path(addressbook.uri)
+      get addressbook_path(addressbook.uri, section: "groups")
       page = Nokogiri::HTML(response.body)
-      expect(page.css(".group-row").size).to eq(2)
-      expect(page.css("select[name=call_screening_policy]")).to be_empty
+      expect(page.css(".book-group").size).to eq(2)
+      expect(page.css("button[name=call_screening_policy]")).to be_empty
 
       managed.each do |managed_group|
         choose("allow", of: managed_group)
@@ -202,9 +206,8 @@ RSpec.describe "Contact Groups", type: :request do
 
     it "redirects back with notice" do
       delete addressbook_group_path(addressbook.uri, group)
-      expect(response).to redirect_to(addressbook_path(addressbook.uri))
-      follow_redirect!
-      expect(response.body).to include("Contacts were not removed")
+      expect(response).to redirect_to(addressbook_path(addressbook.uri, section: "groups"))
+      expect(flash[:notice]).to include("ToDelete", "people are still there")
     end
   end
 
@@ -338,9 +341,14 @@ RSpec.describe "Contact Groups", type: :request do
         group = addressbook.contact_groups.find_by!(name: group_name)
 
         patch addressbook_group_path(addressbook.uri, group), params: { name: "To check" }
-        expect(flash[:alert]).to include("managed by the server", "Callers page")
+        expect(flash[:alert]).to include("not decided on yet", 'under "Calls"')
         delete addressbook_group_path(addressbook.uri, group)
-        expect(flash[:alert]).to include("managed by the server", "Callers page")
+        expect(flash[:alert]).to include("not decided on yet", 'under "Calls"')
+
+        get addressbook_path(addressbook.uri, section: "groups")
+        row = Nokogiri::HTML(response.body).at_css("#group-#{group.id}")
+        expect(row.css("form")).to be_empty
+        expect(row.at_css(%(a[href^="#{auto_contacts_path}"]))).to be_present
 
         expect(group.reload.name).to eq(group_name)
         expect(group.contacts).to eq([auto_contact.contact])
@@ -408,7 +416,7 @@ RSpec.describe "Contact Groups", type: :request do
     it "shows group filter pills" do
       get all_contacts_path
       expect(response.body).to include("Family")
-      expect(response.body).to include("group-tag")
+      expect(response.body).to include("contact-filters__groups")
     end
 
     it "hides KIND:group vCards from contact list" do
@@ -416,10 +424,10 @@ RSpec.describe "Contact Groups", type: :request do
       create(:contact, addressbook: addressbook, uid: "grp-vcard", uri: "grpcard.vcf", vcard_data: group_vcard)
 
       get all_contacts_path
-      # The group vCard should not appear as a contact-item in the list
-      # (it may appear as a group tag name in filter pills, but not as a contact)
+      # The group vCard should not appear as a row of the list
+      # (it may appear as a group in the filters, but not as a contact)
       doc = Nokogiri::HTML(response.body)
-      contact_names = doc.css(".contact-item .contact-name a").map(&:text).map(&:strip)
+      contact_names = doc.css(".contact-row__name").map(&:text).map(&:strip)
       expect(contact_names).not_to include("HiddenGroupVcard")
     end
   end

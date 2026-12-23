@@ -10,6 +10,15 @@ class BackupDatabaseJob < ApplicationJob
 
   DEFAULT_KEEP = 7
 
+  def self.dir
+    Rails.root.join(ENV.fetch("DB_BACKUP_DIR", "storage/backups"))
+  end
+
+  # The files that are there, oldest first.
+  def self.snapshots
+    Dir.glob(dir.join("primary-*.sqlite3")).sort
+  end
+
   def perform
     path = primary_database_path
     if path.blank?
@@ -17,7 +26,7 @@ class BackupDatabaseJob < ApplicationJob
       return nil
     end
 
-    dir = backup_dir
+    dir = self.class.dir
     FileUtils.mkdir_p(dir)
     timestamp = Time.current.utc.strftime("%Y%m%dT%H%M%SZ")
     dest = dir.join("primary-#{timestamp}.sqlite3")
@@ -25,16 +34,12 @@ class BackupDatabaseJob < ApplicationJob
     connection = ActiveRecord::Base.connection
     connection.execute("VACUUM INTO #{connection.quote(dest.to_s)}")
 
-    prune(dir)
+    prune
     Rails.logger.info("[backup] wrote #{dest} (#{File.size(dest)} bytes)")
     dest.to_s
   end
 
   private
-
-  def backup_dir
-    Rails.root.join(ENV.fetch("DB_BACKUP_DIR", "storage/backups"))
-  end
 
   def keep
     value = ENV.fetch("DB_BACKUP_KEEP", DEFAULT_KEEP).to_i
@@ -49,8 +54,8 @@ class BackupDatabaseJob < ApplicationJob
     database
   end
 
-  def prune(dir)
-    snapshots = Dir.glob(dir.join("primary-*.sqlite3")).sort
+  def prune
+    snapshots = self.class.snapshots
     excess = snapshots.size - keep
     return unless excess.positive?
     snapshots.first(excess).each { |file| File.delete(file) }

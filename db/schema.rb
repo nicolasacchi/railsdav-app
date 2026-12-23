@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_000001) do
   create_table "addressbook_shares", force: :cascade do |t|
     t.integer "addressbook_id", null: false
     t.datetime "created_at", null: false
@@ -84,6 +84,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
     t.index ["contact_id", "occurred_at"], name: "index_contact_calls_on_contact_id_and_occurred_at"
   end
 
+  create_table "contact_emails", force: :cascade do |t|
+    t.integer "contact_id", null: false
+    t.string "address", null: false
+    t.index ["address"], name: "index_contact_emails_on_address"
+    t.index ["contact_id", "address"], name: "index_contact_emails_on_contact_id_and_address", unique: true
+  end
+
   create_table "contact_group_memberships", force: :cascade do |t|
     t.integer "contact_group_id", null: false
     t.integer "contact_id", null: false
@@ -104,6 +111,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
     t.index ["group_contact_id"], name: "index_contact_groups_on_group_contact_id"
   end
 
+  create_table "contact_operations", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.string "kind", null: false
+    t.string "status", default: "pending", null: false
+    t.integer "total", default: 0, null: false
+    t.integer "done_count", default: 0, null: false
+    t.json "params"
+    t.string "error"
+    t.datetime "undone_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id"], name: "index_contact_operations_on_user_id"
+  end
+
   create_table "contact_phone_numbers", force: :cascade do |t|
     t.integer "contact_id", null: false
     t.datetime "created_at", null: false
@@ -113,6 +134,28 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
     t.datetime "updated_at", null: false
     t.index ["contact_id", "e164"], name: "index_contact_phone_numbers_on_contact_id_and_e164", unique: true
     t.index ["e164"], name: "index_contact_phone_numbers_on_e164"
+  end
+
+  create_table "contact_versions", force: :cascade do |t|
+    t.integer "addressbook_id", null: false
+    t.integer "contact_id", null: false
+    t.integer "contact_operation_id"
+    t.integer "user_id"
+    t.string "event", null: false
+    t.string "source", null: false
+    t.string "uri", null: false
+    t.string "uid", null: false
+    t.string "display_name", default: "", null: false
+    t.boolean "encrypted", default: false, null: false
+    t.text "vcard_data", null: false
+    t.json "details"
+    t.datetime "restored_at"
+    t.datetime "created_at", null: false
+    t.index ["addressbook_id", "event", "created_at"], name: "idx_on_addressbook_id_event_created_at_1a6faf1857"
+    t.index ["contact_id", "created_at"], name: "index_contact_versions_on_contact_id_and_created_at"
+    t.index ["contact_operation_id"], name: "index_contact_versions_on_contact_operation_id"
+    t.index ["created_at"], name: "index_contact_versions_on_created_at"
+    t.index ["user_id"], name: "index_contact_versions_on_user_id"
   end
 
   create_table "contacts", force: :cascade do |t|
@@ -132,10 +175,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
     t.string "uri", null: false
     t.text "vcard_data", null: false
     t.datetime "call_screening_policy_set_at"
+    t.string "sort_name", default: "~~", null: false
+    t.boolean "has_photo", default: false, null: false
+    t.datetime "starred_at"
     t.index "addressbook_id, CASE WHEN cached_display_name = '' THEN 1 ELSE 0 END, LOWER(cached_display_name)", name: "index_contacts_on_display_order"
     t.index ["addressbook_id", "encrypted"], name: "index_contacts_on_addressbook_id_and_encrypted"
+    t.index ["addressbook_id", "sort_name"], name: "index_contacts_on_addressbook_id_and_sort_name"
     t.index ["addressbook_id", "uid"], name: "index_contacts_on_addressbook_id_and_uid", unique: true
     t.index ["addressbook_id", "uri"], name: "index_contacts_on_addressbook_id_and_uri", unique: true
+    t.index ["starred_at"], name: "index_contacts_on_starred_at", where: "starred_at IS NOT NULL"
+  end
+
+  create_table "duplicate_exclusions", force: :cascade do |t|
+    t.integer "contact_id", null: false
+    t.integer "other_contact_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["contact_id", "other_contact_id"], name: "index_duplicate_exclusions_on_contact_id_and_other_contact_id", unique: true
+    t.index ["other_contact_id"], name: "index_duplicate_exclusions_on_other_contact_id"
   end
 
   create_table "families", force: :cascade do |t|
@@ -206,12 +262,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_000001) do
   add_foreign_key "addressbooks", "users"
   add_foreign_key "auto_contacts", "contacts", on_delete: :cascade
   add_foreign_key "contact_calls", "contacts", on_delete: :cascade
+  add_foreign_key "contact_emails", "contacts", on_delete: :cascade
   add_foreign_key "contact_group_memberships", "contact_groups"
   add_foreign_key "contact_group_memberships", "contacts"
   add_foreign_key "contact_groups", "addressbooks"
   add_foreign_key "contact_groups", "contacts", column: "group_contact_id"
+  add_foreign_key "contact_operations", "users", on_delete: :cascade
   add_foreign_key "contact_phone_numbers", "contacts", on_delete: :cascade
+  add_foreign_key "contact_versions", "addressbooks", on_delete: :cascade
+  add_foreign_key "contact_versions", "contact_operations", on_delete: :nullify
+  add_foreign_key "contact_versions", "users", on_delete: :nullify
   add_foreign_key "contacts", "addressbooks"
+  add_foreign_key "duplicate_exclusions", "contacts", column: "other_contact_id", on_delete: :cascade
+  add_foreign_key "duplicate_exclusions", "contacts", on_delete: :cascade
   add_foreign_key "families", "users", column: "owner_id"
   add_foreign_key "family_memberships", "families"
   add_foreign_key "family_memberships", "users"

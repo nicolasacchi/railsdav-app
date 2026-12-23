@@ -1,0 +1,139 @@
+<%# One doubtful case: the cards beside each other, a column per card. On a phone
+    the same table is stacked, field by field. %>
+<%
+  contacts = @cluster.contacts
+  target = @book if @across_books
+  choices = keeper_choices(contacts, target)
+  proposed = proposed_keeper(choices, target)
+  same, different = compared_fields(contacts).partition(&:same)
+  previous_path = duplicates_path(**page_options, page: @place - 1) if @place > 1
+  next_path = duplicates_path(**page_options, page: @place + 1)
+%>
+<div class="page page--wide review" data-controller="duplicate-review" data-action="submit->duplicate-review#rest keydown@window->duplicate-review#key">
+  <header class="page-head review__head">
+    <div>
+      <% if @safe.any? %>
+        <%= link_to duplicates_path(page_options.except(:page)), class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
+      <% else %>
+        <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back_to_tidy") %><% end %>
+      <% end %>
+      <%= page_title(t(".title")) %>
+    </div>
+    <nav class="review__place" aria-label="<%= t(".place", place: @place, count: @doubtful_count) %>">
+      <% if previous_path %>
+        <%= link_to previous_path, class: "btn btn--icon btn--quiet", "aria-label": t(".previous"), data: { duplicate_review_target: "previous" } do %><%= icon "chevron-left" %><% end %>
+      <% end %>
+      <span><%= t(".place", place: @place, count: number_with_delimiter(@doubtful_count)) %></span>
+      <%= link_to next_path, class: "btn btn--icon btn--quiet", "aria-label": t(".next") do %><%= icon "chevron-right" %><% end %>
+    </nav>
+    <p class="page-head__sub"><%= duplicate_reason(@cluster) %></p>
+  </header>
+
+  <div class="stack">
+    <% if @books.many? && @safe.empty? && @place == 1 %><%= render "duplicates/scope" %><% end %>
+
+    <%= form_with url: merge_duplicates_path, id: "review-merge", class: "panel", data: { duplicate_review_target: "form" } do %>
+      <% page_options.each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+      <% contacts.each do |contact| %><%= hidden_field_tag "ids[]", contact.id, id: nil %><% end %>
+      <fieldset class="compare-wrap">
+        <legend class="review__question"><%= t(".choose") %></legend>
+        <div class="compare-scroll">
+          <table class="<%= class_names("compare", contacts.size > 2 ? "compare--many" : "compare--two", "compare--crowd": contacts.size > 4) %>" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <td role="cell"></td>
+                <% contacts.each do |contact| %>
+                  <th scope="col" role="columnheader">
+                    <% inner = capture do %>
+                      <%= avatar contact %>
+                      <span class="keeper__text">
+                        <span class="keeper__name"><%= duplicate_name(contact) %></span>
+                        <% if @books.many? %><span class="keeper__sub"><%= contact.addressbook.displayname %></span><% end %>
+                        <% if choices.exclude?(contact) %><span class="keeper__sub"><%= t(".goes") %></span>
+                        <% elsif contact == proposed %><span class="keeper__sub"><%= t(".suggested") %></span><% end %>
+                      </span>
+                    <% end %>
+                    <% if choices.include?(contact) %>
+                      <label class="keeper">
+                        <%= radio_button_tag :keeper_id, contact.id, contact == proposed, id: "keep-#{contact.id}", data: { duplicate_review_target: "choice", action: "duplicate-review#choose" } %>
+                        <%= inner %>
+                      </label>
+                    <% else %>
+                      <div class="keeper"><%= inner %></div>
+                    <% end %>
+                  </th>
+                <% end %>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <% different.each do |field| %>
+                <tr role="row">
+                  <th scope="row" role="rowheader"><%= t("duplicates.fields.#{field.name}") %></th>
+                  <% field.cells.each_with_index do |values, index| %>
+                    <td role="cell" class="<%= "is-missing" if values.empty? %>">
+                      <span class="compare__who"><%= avatar contacts[index], size: :sm %></span>
+                      <div>
+                        <% if values.empty? %><span aria-hidden="true">–</span><span class="visually-hidden"><%= t(".missing") %></span><% end %>
+                        <% values.each do |value| %>
+                          <p<% if value.marked %> class="is-different"<% end %>><%= breakable(field.name, value.text) %></p>
+                        <% end %>
+                      </div>
+                    </td>
+                  <% end %>
+                </tr>
+              <% end %>
+            </tbody>
+            <% if same.any? %>
+              <tbody class="compare__same" role="rowgroup">
+                <% same.each do |field| %>
+                  <tr role="row">
+                    <th scope="row" role="rowheader"><%= t("duplicates.fields.#{field.name}") %></th>
+                    <td role="cell" colspan="<%= contacts.size %>">
+                      <% field.cells.first.each_with_index do |value, index| %>
+                        <p><%= breakable(field.name, value.text) %><% if index.zero? %> <span class="compare__equal"><%= t(".same") %></span><% end %></p>
+                      <% end %>
+                    </td>
+                  </tr>
+                <% end %>
+              </tbody>
+            <% end %>
+            <tbody class="compare__open" role="rowgroup">
+              <tr role="row">
+                <td role="cell"></td>
+                <% contacts.each do |contact| %>
+                  <td role="cell">
+                    <span class="compare__who"><%= avatar contact, size: :sm %></span>
+                    <% if (page = contact_page_or_nil(contact)) %>
+                      <%= link_to t(".open"), page, class: "btn btn--quiet btn--sm", "aria-label": t(".open_of", name: duplicate_name(contact), book: contact.addressbook.displayname) %>
+                    <% end %>
+                  </td>
+                <% end %>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </fieldset>
+    <% end %>
+
+    <section class="stack review__outcome" aria-labelledby="review-outcome">
+      <h2 id="review-outcome"><%= target ? t(".outcome_across", book: target.displayname) : t(".outcome") %></h2>
+      <% choices.each do |contact| %>
+        <div data-duplicate-review-target="outcome" data-keeper="<%= contact.id %>"<% if contact != proposed %> hidden<% end %>>
+          <%= render "duplicates/merged", outcome: merged_outcome(contacts, contact) %>
+        </div>
+      <% end %>
+    </section>
+
+    <%= form_with url: dismiss_duplicates_path, id: "review-dismiss" do %>
+      <% page_options.each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
+      <% contacts.each do |contact| %><%= hidden_field_tag "ids[]", contact.id, id: nil %><% end %>
+    <% end %>
+  </div>
+</div>
+
+<% content_for :bottom_bar do %>
+  <%= link_to t(".skip"), next_path, class: "btn btn--quiet review__skip", id: "review-skip" %>
+  <button class="btn" form="review-dismiss"><span class="only-phone"><%= t(".different") %></span><span class="only-wide"><%= t(".they_are") %></span></button>
+  <button class="btn btn--primary" form="review-merge" id="review-merge-button"><span><%= t(".merge") %><span class="only-wide"> <%= t(".merge_cards", count: contacts.size) %></span></span></button>
+  <span class="review__keys"><%= t(".keys") %></span>
+<% end %>

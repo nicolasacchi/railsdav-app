@@ -1,0 +1,8 @@
+<%# locals: (id:, title:) %>
+<div class="sheet" id="<%= id %>" popover role="dialog" aria-labelledby="<%= id %>-title">
+  <div class="sheet__head">
+    <h2 id="<%= id %>-title"><%= title %></h2>
+    <button type="button" class="btn btn--icon btn--quiet" popovertarget="<%= id %>" popovertargetaction="hide" aria-label="<%= t("ui.close") %>"><%= icon "x" %></button>
+  </div>
+  <div class="sheet__body stack"><%= yield %></div>
+</div>

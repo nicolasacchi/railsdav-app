@@ -14,9 +14,11 @@ RSpec.describe "Admin::Users API token", type: :request do
     follow_redirect!
     # The plaintext appears once, in its own copyable field, never persisted in
     # cleartext and not buried in the notice sentence.
-    shown = Nokogiri::HTML(response.body).at_css("code#api-token")&.text
+    shown = Nokogiri::HTML(response.body).at_css("input#api-token")&.attr("value")
     expect(User.authenticate_api_token(shown)).to eq(target)
     expect(Nokogiri::HTML(response.body).at_css(".flash-notice").text).not_to include(shown)
+
+    expect(response.headers["Cache-Control"]).to include("no-store")
 
     get admin_user_path(target)
     expect(response.body).not_to include(shown)

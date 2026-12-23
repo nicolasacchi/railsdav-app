@@ -1,0 +1,61 @@
+<%# The state of an operation, for any page: the frame follows it by itself while
+    it runs. Its links and buttons open the whole page. %>
+<%# locals: (operation:) %>
+<% number = ->(count) { number_with_delimiter(count) } %>
+<%= turbo_frame_tag dom_id(operation), target: "_top" do %>
+  <div class="panel stack operation">
+    <% if operation.in_progress? %>
+      <div class="operation__work" data-controller="frame-reload" data-frame-reload-url-value="<%= operation_path(operation) %>">
+        <% done = operation_progress(operation) %>
+        <p class="operation__count">
+          <% if operation.status == "pending" %>
+            <%= t("operations.show.waiting") %>
+          <% else %>
+            <%= t("operations.show.#{operation.undoing? ? "undoing" : "running_#{operation.kind}"}", done: number.(done), total: number.(operation.total)) %>
+          <% end %>
+        </p>
+        <progress class="progress" value="<%= done %>" max="<%= [operation.total, 1].max %>" aria-label="<%= t("operations.show.progress") %>"></progress>
+        <p class="small muted"><% if (left = operation_time_left(operation)) %><%= t("operations.show.time_left", time: left) %> <% end %><%= t("operations.show.may_leave") %></p>
+      </div>
+    <% else %>
+      <% case operation.status
+         when "failed" %>
+        <div class="notice notice--danger" role="alert"><%= icon "alert-triangle" %>
+          <div class="notice__text">
+            <p><%= operation.error.presence || t("operations.errors.unexpected") %></p>
+            <p><%= t("operations.show.until_then", count: operation.done_count, number: number.(operation.done_count)) %></p>
+          </div>
+        </div>
+      <% when "undone" %>
+        <div role="status" class="operation__result">
+          <% operation_undo_report(operation).each do |sentence| %><p><%= sentence %></p><% end %>
+        </div>
+      <% when "done" %>
+        <div role="status" class="operation__result">
+          <% if operation.kind == "bulk" %>
+            <% bulk_change_report(operation).each do |sentence| %><p><%= sentence %></p><% end %>
+          <% else %>
+            <% deleted = operation.contact_versions.deletions.count %>
+            <p><%= t("operations.show.merged", count: operation.done_count, number: number.(operation.done_count)) %></p>
+            <% if deleted.positive? %><p><%= t("operations.show.in_trash", count: deleted, number: number.(deleted), days: ContactVersion::KEPT_FOR.in_days.to_i) %></p><% end %>
+            <% merge_skips(operation).each do |reason, count| %>
+              <p><%= t("operations.show.skipped.#{reason}", count: count, number: number.(count)) %></p>
+            <% end %>
+          <% end %>
+        </div>
+      <% end %>
+
+      <div class="cluster">
+        <% if operation.kind == "merge" %>
+          <%= link_to t("operations.show.to_duplicates"), duplicates_path_of(operation), class: "btn btn--primary" %>
+        <% else %>
+          <%= link_to t("operations.show.to_contacts"), all_contacts_path, class: "btn btn--primary" %>
+        <% end %>
+        <% if operation.undoable? %>
+          <%= button_to t("operations.show.undo"), undo_operation_path(operation), class: "btn",
+                data: { turbo_confirm: t("operations.show.undo_confirm") } %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

@@ -1,0 +1,77 @@
+/* The form of a contact. In the panel beside the list it is as narrow as on a
+   phone, so it follows its own width. The bar stands outside the container: a
+   fixed element would be fixed to that. */
+@layer pages {
+  .contact-form { padding-bottom: 0; }
+  .contact-form__fields { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-5); padding-bottom: var(--panel-pad); }
+  .contact-form .field-pair { display: grid; gap: var(--s-4); }
+  .contact-form .unsaved-text { white-space: pre-wrap; }
+  .contact-form fieldset > legend { margin-bottom: var(--s-2); }
+  .contact-form .field__label--small { font: var(--small); color: var(--text-2); }
+
+  .photo-field { display: flex; align-items: center; gap: var(--s-4); }
+  .photo-field__face { flex: none; cursor: pointer; }
+  .photo-field__face img { display: block; }
+  .photo-field__face img:not([hidden]) + .photo-field__none { display: none; }
+  .photo-field__none { border: 1px dashed var(--border-control); background: var(--surface-2); color: var(--muted); }
+  .photo-field__buttons { position: relative; display: flex; flex-wrap: wrap; gap: var(--s-1); }
+  .photo-field__input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .photo-field__input:focus-visible + .btn, .photo-field__input:focus-visible ~ .photo-field__change, .photo-field__remove:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .photo-field__face:has(img[hidden]) + .photo-field__buttons > .photo-field__change,
+  .photo-field__face:has(img:not([hidden])) + .photo-field__buttons > .photo-field__choose { display: none; }
+  .photo-field__remove:has(:checked) > .photo-field__take, .photo-field__remove:not(:has(:checked)) > .photo-field__return { display: none; }
+
+  /* Narrow: the type stands above its value like a label, so that the value has
+     the whole line. */
+  .value-row { display: grid; grid-template: "type remove" auto "value value" auto / minmax(0, 1fr) auto; }
+  .field__label + .value-row { margin-top: calc(-1 * var(--s-2)); }
+  .value-row + .value-row { margin-top: var(--s-2); }
+  .value-row__type { grid-area: type; justify-self: start; width: auto; max-width: 100%; padding-left: 0; border-color: transparent; background-color: transparent; color: var(--text-2); }
+  .value-row__value { grid-area: value; }
+  .value-row__remove { grid-area: remove; }
+  .value-row--texts { grid-template: none / 2fr 3fr; gap: var(--s-2); }
+  .value-row__add { margin-left: calc(-1 * var(--s-3)); }
+  .already-saved > .notice { margin-top: var(--s-2); }
+
+  .contact-form .chip { position: relative; max-width: 100%; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+  .contact-form .chip input { position: absolute; opacity: 0; }
+  .contact-form .chip:not(:has(:checked)) > .icon { display: none; }
+
+  .contact-form__more { padding-top: var(--s-2); border-top: 1px solid var(--border); }
+  .contact-form__more > summary { justify-content: space-between; }
+  .contact-form__inside { margin-left: var(--s-1); color: var(--muted); font: var(--small); }
+  .contact-form__folded, .contact-form__addresses { display: flex; flex-direction: column; gap: var(--s-5); }
+  .contact-form__folded { padding-top: var(--s-3); }
+  .contact-form__addresses { gap: var(--s-4); }
+  /* Below 16 px an iPhone zooms in when the field gets the focus. */
+  .contact-form__raw { font: 0.875rem/1.25rem ui-monospace, monospace; }
+  @media (pointer: coarse) { .contact-form__raw { font-size: 1rem; line-height: 1.5rem; } }
+
+  .address { position: relative; display: grid; grid-template: "type type" auto "street street" auto "zip state" auto "city city" auto "country country" auto / 1fr 1fr; gap: var(--s-2); }
+  .address__type { grid-area: type; justify-self: start; width: auto; padding-left: 0; border-color: transparent; background-color: transparent; color: var(--text-2); }
+  .address__remove { position: absolute; top: 0; right: 0; }
+  .address__street { grid-area: street; }
+  .address__zip { grid-area: zip; }
+  .address__city { grid-area: city; }
+  .address__state { grid-area: state; }
+  .address__country { grid-area: country; }
+
+  .contact-form__bar > .btn { flex: 1; }
+
+  @container (min-width: 480px) {
+    .contact-form .field-pair { grid-template-columns: 1fr 1fr; }
+    .value-row { grid-template: "type value remove" auto / 9.5rem minmax(0, 1fr) 44px; gap: var(--s-2); }
+    .field__label + .value-row { margin-top: 0; }
+    .value-row + .value-row { margin-top: var(--s-1); }
+    .value-row__type { justify-self: stretch; padding-left: var(--s-3); border-color: var(--border-control); background-color: var(--surface); color: var(--text); }
+    .value-row--texts { grid-template: none / 9.5rem minmax(0, 1fr); padding-right: calc(44px + var(--s-2)); }
+    .address { grid-template: "type type type" auto "street street street" auto "zip city state" auto "country country country" auto / 1fr 2fr 1fr; }
+  }
+
+  @media (min-width: 768px) {
+    .contact-form__bar { justify-content: flex-end; margin-inline: calc(-1 * var(--panel-pad)); padding-inline: var(--panel-pad); border-radius: 0 0 var(--r-2) var(--r-2); }
+    /* A sticky element keeps clear of the padding of what scrolls. */
+    .contacts__detail .contact-form__bar { bottom: calc(-1 * var(--s-5)); }
+    .contact-form__bar > .btn { flex: none; min-width: 8rem; }
+  }
+}

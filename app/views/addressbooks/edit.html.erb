@@ -1,57 +1,33 @@
-<% content_for :title, t(".title", name: @addressbook.displayname_was) %>
-<div class="container">
-<div class="page-header">
-  <h1><%= t(".title", name: @addressbook.displayname_was) %></h1>
-</div>
+<%= render layout: "addressbooks/book", locals: { section: "settings" } do %>
+  <%= render "addressbooks/section_head", title: t("addressbooks.sections.settings") %>
 
-<div class="card">
-  <%= form_with model: @addressbook, url: addressbook_path(@addressbook.uri), method: :patch, local: true do |f| %>
-    <%= render "shared/form_errors", record: @addressbook %>
-    <div class="form-group">
-      <%= f.label :displayname, t("addressbooks.form.displayname") %>
-      <%= f.text_field :displayname, required: true %>
-    </div>
-    <div class="form-group">
-      <%= f.label :description, t("addressbooks.form.description") %>
-      <%= f.text_field :description %>
-    </div>
-    <fieldset class="form-fieldset-plain book-calls" aria-describedby="book-calls-hint">
-      <legend class="form-label"><%= t(".calls_heading") %></legend>
-      <div class="book-calls-choices">
-        <% (CallingHelper::CHOICES - ["inherit"]).each do |policy| %>
-          <label class="book-calls-choice">
-            <%= f.radio_button :call_screening_policy, policy %>
-            <span class="book-calls-label"><%= t("calling.policies.#{policy}") %></span>
-            <span class="book-calls-hint"><%= t("calling.hints.#{policy}") %></span>
-          </label>
-        <% end %>
+  <section class="panel" aria-label="<%= t("addressbooks.sections.settings") %>">
+    <%= form_with model: @addressbook, url: addressbook_path(@addressbook.uri_was), method: :patch, class: "stack book-stack" do |f| %>
+      <%= render "shared/form_errors", record: @addressbook %>
+      <div class="field">
+        <%= f.label :displayname, t("addressbooks.form.name"), class: "field__label" %>
+        <%= f.text_field :displayname, class: "input", required: true, maxlength: 200, autocomplete: "off",
+              aria: { invalid: (true if @addressbook.errors.include?(:displayname)) } %>
       </div>
-      <small class="text-muted form-hint" id="book-calls-hint"><%= t(".calls_hint") %></small>
-    </fieldset>
-    <div class="form-group">
-      <label class="checkbox-label" style="display: flex; padding-left: 0;">
-        <%= f.check_box :family_sharing, @addressbook.encryption_enabled? ? { checked: false, disabled: true } : {} %>
-        <%= t(".family_sharing") %>
-      </label>
-      <small class="text-muted form-hint">
-        <%= t(".family_sharing_hint") %>
-        <% if @addressbook.encryption_enabled? %>
-          <strong><%= t(".never_shared") %></strong>
-        <% end %>
-      </small>
-    </div>
-    <div class="actions">
-      <%= f.submit t(".submit"), class: "btn btn-primary" %>
-      <%= link_to t("addressbooks.form.cancel"), addressbook_path(@addressbook.uri), class: "btn" %>
-    </div>
-  <% end %>
-</div>
+      <div class="field">
+        <%= f.label :description, t("addressbooks.form.description"), class: "field__label" %>
+        <%= f.text_field :description, class: "input", maxlength: 1000, autocomplete: "off" %>
+      </div>
+      <div>
+        <label class="switch">
+          <span><strong><%= t("addressbooks.edit.family_sharing") %></strong></span>
+          <%= f.check_box :family_sharing, { role: "switch", aria: { describedby: "family-sharing-hint" } }.merge(@addressbook.encryption_enabled? ? { checked: false, disabled: true } : {}) %>
+        </label>
+        <p class="muted small" id="family-sharing-hint"><%= @addressbook.encryption_enabled? ? t("addressbooks.edit.never_shared") : t("addressbooks.edit.family_sharing_hint") %></p>
+      </div>
+      <div><button type="submit" class="btn btn--primary"><%= t("addressbooks.edit.submit") %></button></div>
+    <% end %>
+  </section>
 
-<div class="card" style="margin-top: 1rem;">
-  <h2><%= t(".delete") %></h2>
-  <p><%= t(".delete_hint") %></p>
-  <%= button_to t(".delete"), addressbook_path(@addressbook.uri), method: :delete,
-      class: "btn btn-danger",
-      form: { data: { turbo_confirm: t(".delete_confirm", name: @addressbook.displayname) } } %>
-</div>
-</div>
+  <section class="panel" aria-labelledby="delete-book">
+    <h3 class="book-part__title" id="delete-book"><%= t("addressbooks.edit.delete") %></h3>
+    <p><%= t("addressbooks.edit.delete_hint", people: people_count(@people_count)) %></p>
+    <%= button_to addressbook_path(@addressbook.uri_was), method: :delete, class: "btn btn--danger", form_class: "book-delete",
+          form: { data: { turbo_confirm: t("addressbooks.edit.delete_confirm", name: @addressbook.displayname_was, people: people_count(@people_count)) } } do %><%= icon "trash" %><%= t("addressbooks.edit.delete") %><% end %>
+  </section>
+<% end %>

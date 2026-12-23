@@ -1,8 +1,8 @@
-<% content_for :title, @display&.full_name.presence || t(".title") %>
-<div class="container">
-<h1 class="visually-hidden"><%= t(".heading") %></h1>
-<p class="back-link"><%= link_to t("contacts.back"), all_contacts_path %></p>
-<turbo-frame id="contact-detail">
-  <%= render "contacts/detail", contact: @contact, display: @display, addressbook: @addressbook, calls: @calls, group_names: @group_names %>
-</turbo-frame>
+<% content_for :title, contact_title(@display).first %>
+<div class="page">
+  <%# Alone on its page its links are ordinary ones; the list loads it into its own frame. %>
+  <turbo-frame id="contact-detail" data-turbo="false">
+    <%= render "contacts/detail", contact: @contact, display: @display, addressbook: @addressbook, calls: @calls,
+               group_names: @group_names, groups: @groups, books: @books %>
+  </turbo-frame>
 </div>

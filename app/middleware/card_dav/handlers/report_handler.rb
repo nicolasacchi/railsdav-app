@@ -48,7 +48,7 @@ module CardDav
         ms = Xml::MultiStatus.new
 
         uri_by_href = parsed[:hrefs].to_h { |href| [href, decode_uri_segment(href.split("/").last)] }
-        contacts = contacts_by_uri(addressbook, uri_by_href.values, parsed[:props])
+        contacts = contacts_by_uri(context, addressbook, uri_by_href.values, parsed[:props])
 
         parsed[:hrefs].each do |href|
           contact = contacts[uri_by_href[href]]
@@ -70,10 +70,10 @@ module CardDav
 
         if parsed[:sync_token].nil? || parsed[:sync_token].strip.empty?
           # Initial sync: return all contacts
-          contacts_for_props(addressbook.contacts, parsed[:props]).each do |contact|
+          contacts_for_props(visible_contacts(context, addressbook), parsed[:props]).each do |contact|
             href = contact_href(context, addressbook, contact.uri)
             ms.add_response(href: href) do |resp|
-              resolve_props(resp, parsed[:props], :contact, contact, context)
+              resolve_props(resp, parsed[:props], :contact, visible_contact(context, contact), context)
             end
           end
         else
@@ -90,7 +90,7 @@ module CardDav
           changes.each { |c| latest_changes[c.uri] = c }
 
           live_uris = latest_changes.reject { |_uri, change| change.change_type == "deleted" }.keys
-          contacts = contacts_by_uri(addressbook, live_uris, parsed[:props])
+          contacts = contacts_by_uri(context, addressbook, live_uris, parsed[:props])
 
           latest_changes.each do |uri, change|
             href = contact_href(context, addressbook, uri)
@@ -122,14 +122,15 @@ module CardDav
         # narrowed in SQL: folding, quoted-printable, escapes and non-ASCII case
         # can each hide a match from LIKE.
         contacts = if prop_filters
-          addressbook.contacts.unencrypted
+          visible_contacts(context, addressbook).unencrypted
         else
-          contacts_for_props(addressbook.contacts, parsed[:props]).limit(parsed[:limit])
+          contacts_for_props(visible_contacts(context, addressbook), parsed[:props]).limit(parsed[:limit])
         end
 
         ms = Xml::MultiStatus.new
         found = 0
-        contacts.find_each(batch_size: QUERY_BATCH_SIZE) do |contact|
+        contacts.find_each(batch_size: QUERY_BATCH_SIZE) do |stored|
+          contact = visible_contact(context, stored)
           next if prop_filters && !filter_matches?(contact, parsed[:filter])
 
           ms.add_response(href: contact_href(context, addressbook, contact.uri)) do |resp|

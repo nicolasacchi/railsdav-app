@@ -1,0 +1,75 @@
+@layer pages {
+  /* The tabs stay where they are from page to page; the title below them changes. */
+  .admin-tabs { margin-bottom: var(--s-5); }
+
+  /* Forms and facts do not need the width of the lists. */
+  .admin-narrow { max-width: 40rem; }
+  .admin-narrow > form:not(.panel) { align-self: flex-start; }
+
+  .admin-columns { display: grid; gap: var(--s-4); }
+  @media (min-width: 1024px) {
+    .admin-columns { grid-template-columns: 3fr 2fr; align-items: start; gap: var(--s-5); }
+  }
+
+  /* ---------- State of the server ---------- */
+
+  .admin-columns .row > .icon { flex: none; color: var(--muted); }
+  .admin-state { align-items: flex-start; padding-block: var(--s-3); }
+  .admin-state > .icon { margin-top: 2px; }
+  .admin-columns .row > .admin-state__bad { color: var(--block); }
+  .admin-state .disclosure > .row__sub:not(:first-of-type) { margin-top: var(--s-3); }
+
+  .admin-command {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    margin-top: var(--s-2);
+    padding-left: var(--s-3);
+    border-radius: var(--r-1);
+    background: var(--surface-2);
+  }
+  .admin-command > code { flex: 1; min-width: 0; padding: var(--s-2) 0; background: none; overflow-wrap: anywhere; }
+
+  .admin-failures { display: grid; gap: var(--s-2); margin-top: var(--s-2); }
+
+  .admin-token { display: flex; align-items: center; gap: var(--s-2); }
+  .admin-token > .icon { flex: none; color: var(--accent); }
+
+  /* ---------- Lists: a table where there is room for all its columns; where
+     there is not, the first one says it all in a few lines ---------- */
+
+  .admin-search { display: flex; gap: var(--s-2); max-width: 40rem; }
+  .admin-search > .search { flex: 1; min-width: 0; }
+
+  .admin-sources .chip { max-width: 100%; }
+  @media (max-width: 767.98px) {
+    .admin-sources { flex-wrap: nowrap; margin-inline: calc(-1 * var(--s-4)); padding-inline: var(--s-4); overflow-x: auto; scrollbar-width: none; }
+    .admin-sources .chip { max-width: none; }
+    .admin-sources .chip:focus-visible { outline-offset: -3px; }
+  }
+
+  .panel:has(> .admin-list) { padding-block: 0; container-type: inline-size; }
+  .admin-list tbody th { position: relative; padding-right: 0; color: inherit; font: inherit; }
+  .admin-list__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s-3); }
+  .admin-list__head > a { color: var(--text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+  .admin-list__head > a::after { content: ""; position: absolute; inset: 0 calc(-1 * var(--s-3)); }
+  .admin-list__head > a:focus-visible { outline: none; }
+  .admin-list__head > a:focus-visible::after { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: var(--r-1); }
+  .admin-list thead, .admin-list .admin-list__cell { display: none; }
+
+  @container (min-width: 820px) {
+    .admin-list thead { display: table-header-group; }
+    .admin-list .admin-list__cell { display: table-cell; }
+    .admin-list .admin-list__line { display: none; }
+    .admin-list tbody th { padding-right: var(--s-3); }
+    .admin-list__head > a::after { inset-inline-end: 0; }
+    .admin-list .admin-list__number { padding-right: var(--s-5); text-align: right; }
+    .admin-list__cell { overflow-wrap: anywhere; }
+    .admin-list__source { min-width: 11rem; }
+    .admin-list thead th { white-space: nowrap; }
+    .admin-list__number, .admin-list__day, .admin-list__fixed, .admin-list__fixed a { white-space: nowrap; }
+  }
+  @media (hover: hover) {
+    .admin-list tbody tr:hover a { text-decoration: underline; }
+  }
+}

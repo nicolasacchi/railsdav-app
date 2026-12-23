@@ -1,31 +1,22 @@
 en:
   pages:
+    contents: "On this page"
     home:
-      hero_title_html: "Your Contacts.<br>Your Server."
-      hero_subtitle: "A private, self-hosted CardDAV server that syncs with your phone. No big tech, no data mining, no compromise."
-      get_started: "Get Started"
+      title: "The family address book"
+      what: "A family keeps its contacts here, the same on the phone and on the computer, and knows who is calling."
+      who: "You need an invitation to come in."
+      who_open: "You need an account to come in."
       log_in: "Log in"
-      why: "Why %{site}?"
-      privacy_title: "Privacy First"
-      privacy_text: "Your contacts live on your server. Not Google's, not Apple's — yours. End-to-end under your control."
-      unlimited_title: "Unlimited Contacts"
-      unlimited_text: "Store as many contacts as you need. No artificial limits, no per-contact pricing, no upsells."
-      sync_title: "Seamless Sync"
-      sync_text: "Works with iPhone, Mac, Android, and GrapheneOS. No extra app needed on Apple devices. Changes sync automatically in the background."
-      web_title: "Web Interface"
-      web_text: "Manage your contacts from any browser. Create, edit, and search — no app installation required."
-      open_source_title: "Open Source"
-      open_source_text_html: "The entire server is %{link} and free to self-host. You can run your own instance on your own hardware — no strings attached."
-      open_source_link: "open source"
-      view_on_github: "View on GitHub"
+      sign_up: "Create an account"
+      project_html: "This site runs on %{link}, free software that you can host yourself."
 
     cookies:
       title: "Cookie Policy"
-      last_updated: "Last updated: 8 September 2026"
+      last_updated: "Last updated: 23 December 2026"
       intro: "This policy explains how %{site} (%{url}) uses cookies."
       used:
         heading: "1. What Cookies We Use"
-        intro: "We use a single cookie:"
+        intro: "We use two cookies, and only for your login:"
         columns:
           name: "Name"
           purpose: "Purpose"
@@ -35,6 +26,10 @@ en:
           purpose: "Keeps you logged in to the web interface"
           type: "Strictly necessary"
           duration: "Browser session"
+        stay:
+          purpose: "Keeps you logged in on this device after the browser has been closed"
+          type: "Optional: it is there only if you log in with “Stay logged in on this device” ticked (on a phone it already is, but you can untick it) or create your account on a phone with a family's invitation"
+          duration: "%{days} days from your last visit; it is deleted when you log out"
       not_used:
         heading: "2. What We Do NOT Use"
         items:
@@ -45,10 +40,10 @@ en:
           - "No fingerprinting or local storage for tracking."
       consent:
         heading: "3. Cookie Consent"
-        text: "Because we use only a strictly necessary session cookie, no cookie consent banner is required under the GDPR (Recital 30) or the ePrivacy Directive (Article 5(3)). Strictly necessary cookies are exempt from consent requirements."
+        text: "Because we use only cookies that log you in and keep you logged in, no cookie consent banner is required under the GDPR (Recital 30) or the ePrivacy Directive (Article 5(3)). Strictly necessary cookies are exempt from consent requirements."
       control:
         heading: "4. How to Control Cookies"
-        text: "You can delete or block cookies through your browser settings. Note that disabling the session cookie will prevent you from staying logged in to the web interface. CardDAV sync (via DAVx5 or other clients) uses HTTP Basic Auth and does not rely on cookies."
+        text: "You can delete or block cookies through your browser settings. Note that you cannot log in to the web interface without the session cookie. To delete the other one, just log out; if you change your password, it stops working on every device. CardDAV sync (via DAVx5 or other clients) uses HTTP Basic Auth and does not rely on cookies."
       contact:
         heading: "5. Contact"
         text_html: "Questions about this policy? Contact us at <strong>%{email}</strong>."
@@ -158,8 +153,8 @@ en:
         intro: "If a call screening service is connected to your account, a caller whose number is not in your contacts may be added to them automatically, in the “%{group}” group. Calls classified as spam are never added. Nothing is added automatically if you have an encrypted address book, because the server cannot see who is already in it, or if every address book you have is shared or public."
         items:
           - "The new contact holds the caller's number and whatever name or organization they stated. Until you review it, we also keep the number of calls, the details of the last one, what the caller stated, and the result of the online lookup. Each call goes into the contact's call history (see section 9)."
-          - "If the online lookup described in section 4 finds a public listing for the number, the contact is filled in with the name, organization, website, and address found, with links to the sources. An uncertain result is only shown to you on the Callers page. A contact you have edited yourself is never overwritten."
-          - "These contacts are unverified until you review them on the Callers page, where you can keep or delete each one."
+          - "If the online lookup described in section 4 finds a public listing for the number, the contact is filled in with the name, organization, website, and address found, with links to the sources. An uncertain result is only shown to you on the Calls page. A contact you have edited yourself is never overwritten."
+          - "These contacts are unverified until you review them on the Calls page, where you can keep or delete each one."
         opt_out: "You can switch off automatic adding of callers, and separately the online lookup, in your Profile. Both are on by default. With the online lookup switched off, callers' numbers are not sent to OpenRouter or Exa. These switches do not affect the call history of contacts you already have."
       family:
         heading: "6. Family Sharing"
@@ -176,7 +171,7 @@ en:
         opt_out: "To opt out, switch family sharing off for an address book on its edit page (it is on by default), or leave the family from the Family page. A copy a family member has already received stays in their contacts."
       cookies:
         heading: "7. Cookies"
-        text_html: "We use a single session cookie to keep you logged in. No tracking or analytics cookies are used. See our %{link} for details."
+        text_html: "We use a session cookie to keep you logged in and, if you choose to stay logged in or create your account on a phone with a family's invitation, a second cookie that recognises you on that device for %{days} days from your last visit. It is deleted when you log out, and stops working when you change your password. No tracking or analytics cookies are used. See our %{link} for details."
         link: "Cookie Policy"
       security:
         heading: "8. Data Security"
@@ -184,13 +179,17 @@ en:
           - "Passwords are hashed with bcrypt (never stored in plain text)."
           - "All connections are encrypted via HTTPS/TLS."
           - "CardDAV authentication uses HTTP Basic Auth over TLS."
+          - "A contact's photo is shown only if it is part of the card. If the card merely gives a web address, the photo is not loaded: no other site learns whom you are looking at."
+          - "The site does not save a copy of your contacts in the browser for use without a connection. As with any site, the browser may keep pictures it has already shown for a while."
       retention:
         heading: "9. Data Retention"
         items:
           - "Your data is retained as long as your account is active."
           - "You can delete individual contacts or entire address books, or export all your contacts, at any time."
           - "Automatically added contacts stay until you delete them. The number of calls and the lookup result kept for your review are removed when you keep or delete the contact; what was already written on its card stays with it."
-          - "For each contact we keep the %{kept} most recent calls, including those marked as spam, and show the last %{shown} on its page, to the owner of the address book only. For each call that is the time, the outcome, the short summary, and the link. They are deleted together with the contact, or when it becomes encrypted. Keeping a contact does not delete them."
+          - "For each contact we keep the %{kept} most recent calls, including those marked as spam, and show them on its page, to the owner of the address book only. For each call that is the time, the outcome, the short summary, and the link. When you delete the contact they stay with its card in the trash and go away with it; when the contact becomes encrypted they are deleted at once. Keeping a contact does not delete them."
+          - "When a contact is changed or deleted, the earlier card stays in the history or in the trash for %{days} days, so that you can get it back; then it is removed. We keep the last %{versions} versions of a contact at most, and only the owner of the address book sees them. If you empty the trash, deleted contacts are gone at once."
+          - "Of an encrypted contact, the history and the trash hold only the encrypted text, which the server cannot read. When a contact becomes encrypted, its readable versions are deleted at once."
           - "You can delete your account and all associated data yourself, at any time, from your profile page. Reports on the shared spam list stay."
           - "The server makes regular backups and keeps a limited number of them. What you delete is gone from them once newer ones have replaced them."
       rights:
@@ -199,7 +198,7 @@ en:
         items_html:
           - "<strong>Access</strong> your data — all contacts are visible in the web UI and via CardDAV sync."
           - "<strong>Export</strong> your contacts — in vCard (.vcf), CSV, or JSON format. The call history is not part of these files."
-          - "<strong>Delete</strong> your data — remove contacts and address books through the web UI."
+          - "<strong>Delete</strong> your data — remove contacts and address books through the web UI, then empty the trash if you do not want to wait."
           - "<strong>Rectify</strong> your data — edit any contact directly."
       changes:
         heading: "11. Changes to This Policy"

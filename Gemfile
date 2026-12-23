@@ -13,6 +13,7 @@ gem "csv"
 gem "pagy", ">= 9.0"
 gem "rack-attack"
 gem "phonelib"
+gem "rqrcode_core"
 gem "solid_cache"
 gem "solid_queue"
 

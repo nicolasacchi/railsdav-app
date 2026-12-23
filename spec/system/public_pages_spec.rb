@@ -3,7 +3,7 @@ require "rails_helper"
 RSpec.describe "Public pages", type: :system do
   it "shows the homepage" do
     visit root_path
-    expect(page).to have_content("Your Contacts")
+    expect(page).to have_content("The family address book")
     expect(page).to have_link("Log in")
     expect(page).to have_no_css("[data-nav-toggle]")
   end

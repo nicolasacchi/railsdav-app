@@ -1,17 +1,12 @@
-<%# locals: reason, from Contacts::CallerCapture.unavailable_reason. %>
-<div class="auto-banner auto-unavailable">
-  <% if reason == "encrypted_addressbook" %>
-    <span>
-      <strong><%= t(".encrypted_title") %></strong>
-      <%= t(".encrypted_text") %>
-      <% if Contacts::CallerCapture.private_addressbooks(current_user).exists? %>
-        <%= link_to t(".encrypted_link"), edit_profile_path(anchor: "auto-contacts-book") %>
-      <% end %>
-    </span>
-  <% else %>
-    <span>
-      <strong><%= t(".shared_title") %></strong>
-      <%= t(".shared_text_html", link: link_to(t(".shared_link"), new_addressbook_path)) %>
-    </span>
-  <% end %>
+<%# locals: (reason:) -%>
+<%# From Contacts::CallerCapture.unavailable_reason: why nobody can be added. %>
+<%
+  problem = reason == "encrypted_addressbook" ? "encrypted" : "shared"
+  can_choose = problem == "encrypted" && Contacts::CallerCapture.private_addressbooks(current_user).exists?
+%>
+<div class="notice notice--warn" id="capture-unavailable">
+  <%= icon "alert-triangle" %>
+  <p class="notice__text"><strong><%= t(".#{problem}_title") %></strong> <%= t(".#{problem}_text") %></p>
+  <%= can_choose ? link_to(t(".encrypted_link"), edit_profile_path(anchor: "auto-contacts-book"), class: "btn btn--sm")
+                 : link_to(t(".shared_link"), new_addressbook_path, class: "btn btn--sm") %>
 </div>

@@ -49,9 +49,16 @@ module CardDav
         return not_found unless addressbook
 
         existing = find_contact(addressbook, context)
+        # A guest's phone would block or let through whom it puts on such a list.
+        if context.share && ((existing && addressbook.card_of_deciding_group?(existing)) ||
+                             (!is_encrypted && addressbook.deciding_group_named_by?(vcard_data)))
+          return forbidden
+        end
 
         if existing
-          update_contact(context, addressbook, existing, vcard_data, encrypted: is_encrypted)
+          ContactHistory.track(source: "dav", user: context.user) do
+            update_contact(context, addressbook, existing, vcard_data, encrypted: is_encrypted)
+          end
         else
           create_contact(context, addressbook, vcard_data, uid: uid, encrypted: is_encrypted,
                          bootstrap: kind == :bootstrap_vcard)
@@ -80,20 +87,23 @@ module CardDav
           return precondition_failed
         end
 
-        # "If-Match: *" means "only if it exists" — and it does.
-        if context.if_match && context.if_match != ["*"] && !context.if_match.include?(contact.etag)
-          return precondition_failed
-        end
+        written = ActiveRecord::Base.transaction do
+          # Read again: while this waited for its turn to write, a merge may have
+          # changed or deleted the contact.
+          contact.lock!
+          next false unless etag_matches?(context, contact)
 
-        ActiveRecord::Base.transaction do
           contact.encrypted = encrypted
           contact.vcard_data = vcard_data
           contact.save!
           addressbook.record_sync_change!(uri: contact.uri, change_type: "modified")
           addressbook.update_encryption_status! if encrypted || contact.bootstrap_vcard?
+          true
         end
 
-        empty_response(204, etag_header(context, contact))
+        written ? empty_response(204, etag_header(context, contact)) : precondition_failed
+      rescue ActiveRecord::RecordNotFound
+        precondition_failed
       rescue ActiveRecord::RecordNotUnique
         # The new vCard body carries a UID already used by a different contact in
         # this book — a no-uid-conflict precondition failure (RFC 6352 §6.3.2),

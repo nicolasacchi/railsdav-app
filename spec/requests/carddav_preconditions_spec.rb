@@ -71,6 +71,29 @@ RSpec.describe "CardDAV Preconditions", type: :request do
       expect(response).to have_http_status(204)
     end
 
+    # What a request has read can be outdated once it gets its turn to write.
+    it "does not write over a contact that is changed or merged away while it waits" do
+      card = ->(uid, name) { "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:#{uid}\r\nFN:#{name}\r\nEND:VCARD\r\n" }
+      %w[changed gone].each { |uid| dav_put "#{base}/#{uid}.vcf", body: card.(uid, "Old"), user: user }
+      etags = ab.contacts.pluck(:uri, :etag).to_h
+      meanwhile = nil
+      allow(ContactHistory).to receive(:track).and_wrap_original do |original, **arguments, &block|
+        meanwhile&.call
+        original.call(**arguments, &block)
+      end
+
+      meanwhile = -> { ab.contacts.find_by!(uri: "changed.vcf").update!(vcard_data: card.("changed", "Merged #{SecureRandom.hex(2)}")) }
+      dav_put "#{base}/changed.vcf", body: card.("changed", "Phone"), user: user, if_match: etags["changed.vcf"]
+      expect(response).to have_http_status(412)
+      dav_delete "#{base}/changed.vcf", user: user, if_match: ab.contacts.find_by!(uri: "changed.vcf").etag
+      expect(response).to have_http_status(412)
+      expect(ab.contacts.find_by!(uri: "changed.vcf").cached_display_name).to start_with("Merged")
+
+      meanwhile = -> { ab.contacts.find_by!(uri: "gone.vcf").destroy! }
+      dav_put "#{base}/gone.vcf", body: card.("gone", "Phone"), user: user, if_match: etags["gone.vcf"]
+      expect(response).to have_http_status(412)
+    end
+
     it "DELETE with If-Match: * succeeds" do
       vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:star-del\r\nFN:Star\r\nEND:VCARD\r\n"
       dav_put "#{base}/star.vcf", body: vcard, user: user

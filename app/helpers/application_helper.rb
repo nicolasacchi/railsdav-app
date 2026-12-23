@@ -53,20 +53,4 @@ module ApplicationHelper
 
     "mailto:#{ERB::Util.url_encode(address).sub("%40", "@")}"
   end
-
-  # Run the probabilistic classifier over a contact's stored payload so the UI
-  # can show WHAT the server thinks it holds (it never decrypts) and HOW sure it
-  # is. Surfaces the classifier's rich output that was previously computed but
-  # only ever consumed as a boolean.
-  def contact_encryption_detail(contact)
-    E2ee::Detection.classify(contact.vcard_data)
-  end
-
-  def encryption_classification_label(classification)
-    t("encryption_classification.#{classification}")
-  end
-
-  def encryption_confidence_percent(probability)
-    number_to_percentage(probability.to_f * 100, precision: 1)
-  end
 end

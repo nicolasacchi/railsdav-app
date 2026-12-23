@@ -1,0 +1,144 @@
+it:
+  contact_lists:
+    new_contact: "Nuovo"
+    new_in_book: "In quale rubrica?"
+    shared_book: "%{book} (di %{user})"
+    encrypted_not_searched: "I contatti cifrati non si possono cercare da qui."
+    clear_filters: "Togli i filtri"
+    search_everywhere: "Cerca in tutti i contatti"
+    create_named: "Crea «%{name}»"
+    show_all: "Mostra tutti i contatti"
+    show_results:
+      zero: "Nessun contatto"
+      one: "Mostra 1 contatto"
+      other: "Mostra %{number} contatti"
+    to_decide:
+      one: "1 chiamata da decidere"
+      other: "%{count} chiamate da decidere"
+    remove_filter: "Togli il filtro: %{filter}"
+    count:
+      zero: "nessun contatto"
+      one: "1 contatto"
+      other: "%{number} contatti"
+    show:
+      title: "Contatti"
+      select: "Seleziona"
+      search_label: "Cerca nei contatti"
+      search_placeholder: "Nome, numero, email"
+      filter: "Filtri"
+    pages:
+      label: "Pagine"
+      previous: "Indietro"
+      next: "Avanti"
+      current: "Pagina %{page} di %{pages}"
+    row:
+      select: "Seleziona %{name}"
+      call: "Chiama %{name}"
+      starred: "Preferito"
+      nameless: "Senza nome"
+      encrypted: "Contatto cifrato"
+    letters:
+      label: "Vai alla lettera"
+      one:
+        one: "%{letter}, un contatto"
+        other: "%{letter}, %{count} contatti"
+      other:
+        one: "Altri segni e senza nome, un contatto"
+        other: "Altri segni e senza nome, %{count} contatti"
+      none: "%{letter}, nessun contatto"
+    calls:
+      filter:
+        allow: "Passano"
+        screen: "Filtrati"
+        voicemail: "In segreteria"
+        block: "Bloccati"
+      mark:
+        allow: "Chiamate: passano"
+        screen: "Chiamate: filtrate"
+        voicemail: "Chiamate: segreteria"
+        block: "Chiamate: bloccate"
+    with:
+      star: "Preferiti"
+      phone: "Con numero"
+      photo: "Con foto"
+    sort:
+      name: "Per nome"
+      recent: "Modificati di recente"
+    filters:
+      books: "Rubriche"
+      all_books: "Tutte le rubriche"
+      every_book: "Tutte"
+      groups: "Gruppi"
+      more_groups:
+        one: "Un altro gruppo"
+        other: "Altri %{count} gruppi"
+      unknown_group: "Un gruppo che non c'è più"
+      calls: "Quando chiamano"
+      with: "Mostra solo"
+      sort: "Ordine"
+    empty:
+      no_match: "Nessun contatto per «%{query}»."
+      no_match_filtered: "Nessun contatto per «%{query}» con i filtri scelti."
+      group: "Il gruppo «%{group}» è vuoto. Per riempirlo, seleziona dei contatti e premi «Gruppo»."
+      no_star: "Ancora nessun preferito. Apri un contatto e tocca la stella: lo ritrovi in cima alla lista."
+      none_for_calls: "Nessun contatto con questa scelta per le chiamate."
+      none_for_filters: "Nessun contatto con questi filtri."
+    start:
+      heading: "Ancora nessun contatto"
+      phone:
+        title: "Collega il telefono"
+        text: "Chi salvi in questa rubrica sul telefono arriva anche qui."
+      import:
+        title: "Importa un file"
+        text: "Da un altro servizio: vCard, CSV o JSON."
+      add:
+        title: "Aggiungi un contatto"
+        text: "Basta un nome o un numero."
+    keys:
+      title: "Tasti rapidi"
+      enter: "Invio"
+      search: "Cerca"
+      move: "Contatto seguente o precedente"
+      open: "Apri"
+      edit: "Modifica"
+      new: "Nuovo contatto"
+      select: "Seleziona"
+      clear: "Torna alla lista, o annulla la selezione"
+      help: "Mostra questi tasti"
+      letters: "Tasti rapidi attivi"
+    selection_bar:
+      label: "Contatti scelti"
+      clear: "Annulla la selezione"
+      chosen:
+        one: "1 scelto"
+        other: "{n} scelti"
+      select_all: "Tutti i {n}"
+      group: "Gruppo"
+      move: "Sposta"
+      move_title: "Sposta in quale rubrica?"
+      copy: "Copia in un'altra rubrica"
+      copy_title: "Copia in quale rubrica?"
+      add_group_title: "Aggiungi a quale gruppo?"
+      new_group: "Un gruppo nuovo"
+      create_group: "Aggiungi"
+      remove_group: "Togli da un gruppo"
+      remove_group_title: "Togli da quale gruppo?"
+      calls: "Chiamate"
+      calls_title: "Quando chiamano"
+      star: "Aggiungi ai preferiti"
+      unstar: "Togli dai preferiti"
+      export: "Esporta"
+      export_title: "In quale formato?"
+      export_formats:
+        vcf: "Per un telefono o un'altra rubrica (vCard)"
+        csv: "Per un foglio di calcolo (CSV)"
+        json: "Per un programma (JSON)"
+      merge: "Unisci"
+      merge_hint: "Da 2 a 10 schede della stessa persona"
+      merge_confirm: "Unire {n} schede in una sola? Fallo solo se sono della stessa persona."
+      more: "Altro"
+      delete: "Elimina"
+      delete_confirm:
+        one: "Eliminare 1 contatto? Finisce nel Cestino."
+        other: "Eliminare {n} contatti? Finiscono nel Cestino."
+        unknown: "Eliminare i contatti scelti? Finiscono nel Cestino."

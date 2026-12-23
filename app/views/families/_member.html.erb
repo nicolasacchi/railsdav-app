@@ -1,0 +1,28 @@
+<%# locals: (membership:, family:, shared_books:, removable:) -%>
+<% user = membership.user %>
+<% day = l(membership.updated_at.in_time_zone, format: t("families.show.day")) %>
+<li class="row">
+  <span class="avatar avatar--tint-<%= user.id % UiHelper::AVATAR_TINTS %>" aria-hidden="true"><%= initials(user.username) || icon("user") %></span>
+  <div class="row__main">
+    <p class="row__title"><%= user.username %><% if user == current_user %> <span class="muted"><%= t("families.show.you") %></span><% end %></p>
+    <p class="row__sub">
+      <% if membership.pending? %>
+        <%= t("families.show.invited_on", date: l(membership.created_at.in_time_zone, format: t("families.show.day"))) %>
+      <% else %>
+        <%= family.owned_by?(user) ? t("families.show.created_on", date: day) : t("families.show.in_family_since", date: day) %>,
+        <%= t("families.show.shares", count: shared_books) %>
+      <% end %>
+    </p>
+  </div>
+  <% if removable %>
+    <div class="row__end">
+      <button type="button" class="btn btn--icon btn--quiet" popovertarget="member-<%= membership.id %>" aria-label="<%= t("families.show.options_for", user: user.username) %>"><%= icon "more-horizontal" %></button>
+      <div class="menu" id="member-<%= membership.id %>" popover>
+        <p class="menu__title only-phone"><%= user.username %></p>
+        <% action, question = membership.pending? ? %w[cancel_invitation confirm_cancel] : %w[remove confirm_remove] %>
+        <%= button_to family_membership_path(membership), method: :delete, class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: t("families.show.#{question}", user: user.username) } } do %><%= icon "x" %><%= t("families.show.#{action}") %><% end %>
+      </div>
+    </div>
+  <% end %>
+</li>

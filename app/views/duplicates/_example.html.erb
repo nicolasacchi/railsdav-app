@@ -1,0 +1,25 @@
+<%# The cards of one person at the left, what becomes of them at the right. %>
+<%# locals: (contacts:, keeper:) %>
+<% shown = 3 %>
+<div class="example">
+  <div class="example__side">
+    <h3 class="example__label"><%= t(".before") %></h3>
+    <ul class="example__cards">
+      <% [keeper, *(contacts - [keeper])].first(shown).each do |contact| %>
+        <li class="small-card">
+          <%= avatar contact, size: :sm %>
+          <div class="row__main">
+            <p class="row__title"><%= duplicate_name(contact) %></p>
+            <p class="row__sub"><%= short_card_text(contact) %></p>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+    <% if contacts.size > shown %><p class="small muted"><%= t(".more", count: contacts.size - shown) %></p><% end %>
+  </div>
+  <span class="example__arrow"><%= icon "chevron-right", size: 24 %></span>
+  <div class="example__side">
+    <h3 class="example__label"><%= t(".after") %></h3>
+    <%= render "duplicates/merged", outcome: merged_outcome(contacts, keeper) %>
+  </div>
+</div>

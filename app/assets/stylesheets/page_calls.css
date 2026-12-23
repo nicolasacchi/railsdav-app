@@ -1,0 +1,101 @@
+@layer pages {
+  .said { overflow-wrap: anywhere; }
+  .said--long > summary { display: flex; align-items: flex-end; gap: var(--s-2); list-style: none; cursor: pointer; }
+  .said--long > summary::-webkit-details-marker { display: none; }
+  .said--long > summary > span { display: -webkit-box; flex: 1; min-width: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .said--long > summary > .icon { margin-bottom: 3px; color: var(--accent); }
+  .said--long[open] > summary > span { display: block; }
+  .said--long[open] > summary > .icon { rotate: 180deg; }
+
+  /* ---------- Callers to decide about ---------- */
+
+  .caller-queue { display: flex; flex-direction: column; gap: var(--s-3); }
+  .caller-queue > * { min-width: 0; }
+  .caller-queue > .muted { font: var(--small); }
+  /* While a decision is on its way; a quick answer does not make it flicker. */
+  .caller-queue[busy] { opacity: 0.6; pointer-events: none; transition: opacity var(--quick) 200ms; }
+
+  /* The margin keeps the next caller, who gets the focus, from standing below the message about the last one. */
+  .caller { --panel-pad: var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); scroll-margin-block: var(--s-4) 96px; }
+  .caller__head { display: flex; align-items: flex-start; gap: var(--s-3); }
+  .caller__who { flex: 1; min-width: 0; }
+  .caller__name { font-size: 1.25rem; line-height: 1.75rem; overflow-wrap: anywhere; }
+  .caller__name a { color: inherit; text-decoration: none; }
+  .caller__name a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+  .caller__note, .caller__number, .caller__when { color: var(--muted); font: var(--small); overflow-wrap: anywhere; }
+  .caller__who .nowrap { white-space: nowrap; }
+  .caller__reach { display: flex; flex: none; gap: var(--s-2); }
+  .caller__reach .btn { color: var(--accent); }
+
+  .caller__so-far { display: flex; align-items: flex-start; gap: var(--s-2); font: var(--small); }
+  .caller__so-far > .icon { margin-top: 1px; }
+
+  /* The word stands below its icon on phones. */
+  .caller__decide { --segment-w: 5.5rem; margin-top: var(--s-1); }
+  .caller__decide .segmented__item { flex-direction: column; justify-content: flex-start; gap: 6px; min-height: 64px; padding: 10px var(--s-1); color: var(--text); font-weight: 600; }
+  .caller__decide .segmented__item--allow:hover { background: var(--allow-soft); }
+  .caller__decide .segmented__item--screen:hover { background: var(--screen-soft); }
+  .caller__decide .segmented__item--block:hover { background: var(--block-soft); }
+  .caller__apart { display: flex; flex-wrap: wrap; justify-content: space-between; margin: var(--s-1) calc(-1 * var(--s-3)) calc(-1 * var(--s-2)); }
+  .caller__apart > :only-child { margin-left: auto; }
+  .caller__remove.btn--quiet { color: var(--muted); }
+  .caller__remove.btn--quiet:hover { background: var(--block-soft); color: var(--block); }
+
+  .lookup:empty { display: none; }
+  .lookup { display: block; margin-block: -6px; font: var(--small); }
+  .lookup__result > summary { font: inherit; color: var(--text-2); }
+  .lookup__result > summary > span { min-width: 0; overflow-wrap: anywhere; }
+  .lookup__result > summary > .icon { color: var(--muted); }
+  .lookup__details { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-1) 0 var(--s-2) 26px; }
+  .lookup__details > .facts { gap: var(--s-1) var(--s-4); }
+  .lookup__details dd + dd { grid-column: 2; }
+  .lookup__details form { margin-left: calc(-1 * var(--s-3)); }
+  .lookup__state { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-2); min-height: 32px; color: var(--muted); }
+  .lookup__state > form:only-child { margin-left: calc(-1 * var(--s-3)); }
+
+  .family-copies { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-5); }
+  .family-copies > h2 { font-size: 1rem; line-height: 1.5rem; }
+  .family-copies > .muted { font: var(--small); }
+  .family-copies .nowrap { white-space: nowrap; }
+
+  /* ---------- Log ---------- */
+
+  .call-search { flex: 1; min-width: 0; }
+  .call-found { margin-block: calc(-1 * var(--s-1)); }
+  .call-day { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-2); }
+  .call-day > h2 { font-size: 1rem; line-height: 1.5rem; }
+
+  /* The name beside the buttons, what happened below them in the full width. */
+  .call { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s-2); row-gap: 0; padding-block: 2px var(--s-3); }
+  .call > .avatar { display: none; }
+  .call > .row__main { padding-top: 10px; }
+  /* The icons on the line of the name, although their targets are taller. */
+  .call > .row__end { align-self: start; gap: 0; margin: 0 calc(-1 * var(--s-3)) -10px 0; }
+  .call > .row__end .btn { color: var(--accent); }
+  .call__unverified { color: var(--muted); font: var(--small); white-space: nowrap; }
+  .call__what { grid-column: 1 / -1; min-width: 0; }
+  .call__outcome { display: flex; align-items: center; gap: 6px; color: var(--muted); font: var(--small); }
+  .call__what .said { margin-top: 2px; }
+  .call__what .said--long { position: relative; }
+  /* Above the link that covers the row. */
+  .call__earlier { position: relative; width: fit-content; max-width: 100%; margin-bottom: calc(-1 * var(--s-2)); }
+  .call__earlier[open] { width: auto; margin-bottom: 0; }
+  .call__earlier > summary { width: fit-content; font: 600 0.875rem/1.25rem var(--font); cursor: pointer; }
+  .call__earlier li { display: flex; align-items: center; gap: var(--s-2); padding-block: var(--s-2); border-top: 1px solid var(--border); }
+  .call__earlier li > div { flex: 1; min-width: 0; }
+  .call__earlier li > .btn { margin-right: calc(-1 * var(--s-3)); }
+
+  @media (min-width: 768px) {
+    .caller { --panel-pad: 20px; }
+    .caller__decide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+    .caller__decide .segmented { grid-auto-columns: auto; }
+    .caller__decide .segmented__item { flex-direction: row; justify-content: center; gap: var(--s-2); min-height: 46px; padding: var(--s-2) var(--s-3); }
+    .caller__apart { flex-wrap: nowrap; margin-block: 0; margin-left: auto; }
+    .caller__apart .btn { white-space: nowrap; }
+
+    .call { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--s-3); }
+    .call > .avatar { display: inline-flex; grid-row: 1 / 3; align-self: start; margin-top: 10px; }
+    .call > .row__end { grid-row: 1 / 3; grid-column: 3; padding-top: 10px; }
+    .call__what { grid-column: 2; }
+  }
+}

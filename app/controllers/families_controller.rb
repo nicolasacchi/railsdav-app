@@ -6,8 +6,7 @@ class FamiliesController < ApplicationController
   def show
     @family = current_user.family
     @invitations = current_user.pending_family_invitations.load
-    @memberships = @family.memberships.includes(:user).order(:created_at, :id).load if @family
-    @addressbooks = current_user.addressbooks.order(:id)
+    load_family if @family
     return unless flash[:join_token] && @family&.owned_by?(current_user)
 
     @join_url = family_join_url(flash[:join_token])
@@ -45,5 +44,15 @@ class FamiliesController < ApplicationController
       membership.destroy!
       redirect_to family_path, notice: t(".notice")
     end
+  end
+
+  private
+
+  def load_family
+    @memberships = @family.memberships.includes(:user).order(:created_at, :id).load
+    @addressbooks = current_user.addressbooks.order(:id)
+    # How many books each member shares; not which, that is nobody's business.
+    @shared_books = Addressbook.where(user_id: @memberships.select(&:accepted?).map(&:user_id))
+                               .where(family_sharing: true, encryption_enabled: false).group(:user_id).count
   end
 end

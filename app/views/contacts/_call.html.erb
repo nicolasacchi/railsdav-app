@@ -1,0 +1,11 @@
+<%# locals: (call:) %>
+<% time = moment_text(call.occurred_at) %>
+<li class="row contact-call">
+  <div class="row__main">
+    <p class="contact-call__head"><strong><%= call_status_label(call.status) %></strong> <time datetime="<%= call.occurred_at.iso8601 %>"><%= time %></time></p>
+    <% if call.summary.present? %><p class="contact-call__summary"><%= call.summary %></p><% end %>
+  </div>
+  <% if call.url.present? %>
+    <div class="row__end"><%= link_to call.url, class: "btn btn--icon btn--quiet btn--sm", target: "_blank", rel: "noopener noreferrer", title: t("contacts.detail.open_call_at", time: time) do %><%= icon "external-link", size: 18, label: t("contacts.detail.open_call_at", time: time) %><% end %></div>
+  <% end %>
+</li>

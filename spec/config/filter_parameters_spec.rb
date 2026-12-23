@@ -14,10 +14,14 @@ RSpec.describe "Request parameter logging" do
       "addresses" => [ { "street" => "Via Roma 1" } ],
       "caller_name" => "Mario",
       "caller_organization" => "Idraulica Rossi",
-      "summary" => "Chiede un preventivo"
+      "summary" => "Chiede un preventivo",
+      "name" => "Mario Rossi",
+      "check" => [ "+393331234567" ],
+      "new_group" => "Amici di Mario",
+      "return_to" => "/contacts?q=mario"
     )
 
-    expect(logged.to_s).not_to match(/393331234567|Mario|gate code|Via Roma|Idraulica|preventivo/)
+    expect(logged.to_s).not_to match(/393331234567|Mario|gate code|Via Roma|Idraulica|preventivo/i)
   end
 
   it "keeps the token of a mailed invitation out of the log" do
@@ -25,9 +29,9 @@ RSpec.describe "Request parameter logging" do
   end
 
   it "still shows what is needed to follow a request" do
-    logged = filter.filter("username" => "anna", "addressbook_id" => "default", "id" => "42", "status" => "legit")
+    request = { "username" => "anna", "displayname" => "Lavoro", "addressbook_id" => "default", "id" => "42", "status" => "legit" }
 
-    expect(logged).to eq("username" => "anna", "addressbook_id" => "default", "id" => "42", "status" => "legit")
+    expect(filter.filter(request)).to eq(request)
   end
 
   it "masks the secret of a link in the path, and nothing else" do

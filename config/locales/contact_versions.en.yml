@@ -1,0 +1,112 @@
+en:
+  contact_versions:
+    encrypted: "Encrypted contact"
+    unnamed: "No name"
+    by_user: "%{source} (%{username})"
+    sources:
+      web: "on this site"
+      dav: "by a phone"
+      import: "by an imported file"
+      merge: "by merging duplicates"
+      server: "automatically"
+      restore: "by a restore"
+
+    errors:
+      uid_taken: "%{name} is in this address book already and was not restored."
+      book_encrypted: "%{name} was not restored: the address book is encrypted now, and the old contact would be readable."
+      invalid: "%{name} was not restored: the old contact can no longer be saved."
+
+    changes:
+      name:
+        added: "Name added"
+        removed: "Name removed"
+        changed: "Name changed"
+      structured_name:
+        added: "First and last name added"
+        removed: "First and last name removed"
+        changed: "First and last name changed"
+      nickname:
+        added: "Nickname added"
+        removed: "Nickname removed"
+        changed: "Nickname changed"
+      phones:
+        added: "Number added"
+        removed: "Number removed"
+        changed: "Number changed"
+      emails:
+        added: "Email added"
+        removed: "Email removed"
+        changed: "Email changed"
+      addresses:
+        added: "Address added"
+        removed: "Address removed"
+        changed: "Address changed"
+      organization:
+        added: "Company added"
+        removed: "Company removed"
+        changed: "Company changed"
+      title:
+        added: "Job title added"
+        removed: "Job title removed"
+        changed: "Job title changed"
+      role:
+        added: "Role added"
+        removed: "Role removed"
+        changed: "Role changed"
+      urls:
+        added: "Website added"
+        removed: "Website removed"
+        changed: "Website changed"
+      birthday:
+        added: "Birthday added"
+        removed: "Birthday removed"
+        changed: "Birthday changed"
+      anniversary:
+        added: "Anniversary added"
+        removed: "Anniversary removed"
+        changed: "Anniversary changed"
+      note:
+        added: "Notes added"
+        removed: "Notes removed"
+        changed: "Notes changed"
+      impp:
+        added: "Messaging account added"
+        removed: "Messaging account removed"
+        changed: "Messaging account changed"
+      social_profiles:
+        added: "Social profile added"
+        removed: "Social profile removed"
+        changed: "Social profile changed"
+      gender:
+        added: "Gender added"
+        removed: "Gender removed"
+        changed: "Gender changed"
+      pronouns:
+        added: "Pronouns added"
+        removed: "Pronouns removed"
+        changed: "Pronouns changed"
+      photo:
+        added: "Photo added"
+        removed: "Photo removed"
+        changed: "Photo changed"
+      groups:
+        added: "Added to the group"
+        removed: "Removed from the group"
+      other:
+        changed: "A detail changed that is not shown here, such as the type of a number."
+
+    index:
+      window_title: "History of %{name}"
+      title: "History"
+      back: "Back to the contact"
+      intro: "The changes of the last %{days} days. “Restore” takes the contact back to what it was before."
+      empty: "No recent changes."
+      deleted: "Contact deleted"
+      unreadable: "The contact is encrypted: what changed cannot be shown here."
+      call_choice: "When they called, back then: %{choice}."
+      restore: "Restore"
+      restore_from: "Restore the contact as it was before this change: %{time}"
+      restore_confirm: "Take the contact back to what it was before this change? Its groups, its favourite mark and what happens when it calls go back too. If you change your mind, you can return from here."
+
+    restore:
+      restored: "Contact restored."

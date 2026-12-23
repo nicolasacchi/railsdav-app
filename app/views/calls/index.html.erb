@@ -1,0 +1,48 @@
+<% query = @q.presence %>
+<div class="page">
+  <div class="page-head"><%= page_title(t(".title")) %></div>
+
+  <div class="stack">
+    <%= render "calls/tabs" %>
+
+    <% if @days.any? || @outcome || query %>
+      <%= form_with url: calls_path, method: :get, class: "input-group", role: "search" do |form| %>
+        <%= form.hidden_field :outcome, value: @outcome if @outcome %>
+        <div class="search call-search"><%= icon "search" %><%= form.search_field :q, value: @q, class: "input", placeholder: t(".search_hint"), "aria-label": t(".search"), autocomplete: "off" %></div>
+        <button class="btn"><%= t(".search_button") %></button>
+      <% end %>
+
+      <nav class="segmented call-filter" aria-label="<%= t(".outcomes_label") %>">
+        <% [nil, *Contacts::CallLog::OUTCOMES.keys].each do |outcome| %>
+          <%= link_to t(".outcomes.#{outcome || "all"}"), calls_path(outcome: outcome, q: query), class: "segmented__item", "aria-current": ("true" if outcome == @outcome) %>
+        <% end %>
+      </nav>
+    <% end %>
+
+    <% if query && @days.any? %>
+      <div class="cluster call-found">
+        <p class="muted"><%= t(".count", count: @pagy.count) %></p>
+        <%= link_to t(".clear_search"), calls_path(outcome: @outcome), class: "btn btn--quiet btn--sm" %>
+      </div>
+    <% end %>
+
+    <% @days.each do |date, entries| %>
+      <section class="call-day" aria-labelledby="calls-<%= date.iso8601 %>">
+        <h2 id="calls-<%= date.iso8601 %>"><%= call_day_heading(date) %></h2>
+        <div class="panel">
+          <ul class="rows">
+            <%= render partial: "calls/entry", collection: entries, as: :calls %>
+          </ul>
+        </div>
+      </section>
+    <% end %>
+
+    <% if @days.any? %>
+      <%= render "shared/pagination", pagy: @pagy, path: ->(page) { calls_path(outcome: @outcome, q: query, page: page) } %>
+    <% elsif @outcome || query %>
+      <%= render "shared/empty", icon: "search", text: t(".no_match"), action: link_to(t(".show_all"), calls_path, class: "btn") %>
+    <% else %>
+      <%= render "shared/empty", icon: "phone-incoming", text: t(".empty") %>
+    <% end %>
+  </div>
+</div>

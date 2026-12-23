@@ -1,0 +1,156 @@
+en:
+  duplicates:
+    # Lines added to the notes of a card when another one said something else.
+    card:
+      fn: "Other name"
+      nickname: "Other nickname"
+      org: "Other organization"
+      title: "Other job title"
+      role: "Other role"
+      gender: "Other gender"
+      pronouns: "Other pronouns"
+      bday: "Other birthday"
+      anniversary: "Other anniversary"
+      birthplace: "Other place of birth"
+      deathdate: "Other date of death"
+      deathplace: "Other place of death"
+      geo: "Other position"
+      tz: "Other time zone"
+      x_phonetic_first_name: "Other pronunciation of the first name"
+      x_phonetic_middle_name: "Other pronunciation of the middle name"
+      x_phonetic_last_name: "Other pronunciation of the last name"
+      x_phonetic_org: "Other pronunciation of the organization"
+
+    errors:
+      unavailable: "Nothing was changed: one of these cards is gone, is encrypted or is in somebody else's address book. Check them and try again."
+      other_books: "These cards are in different address books. To merge them go to Tidy up, Duplicates, and choose “Across address books”."
+      too_large: "Together these cards are too large. Remove a photo or shorten the notes, then try again."
+      unreadable: "One of these cards is encrypted or is a group, so it cannot be merged."
+      not_movable: "The card cannot be moved to the chosen address book. Choose another one and try again."
+      no_book: "The chosen address book is gone, or is encrypted now. Choose another one and try again."
+      failed: "One of these cards has a mistake, so nothing was changed. Open and correct them, then try again."
+
+    nameless: "No name"
+
+    index:
+      title: "Duplicates"
+      back: "Tidy up"
+      none: "No duplicates: everybody is in here just once."
+      seen_all:
+        one: "You have seen them all. 1 is still undecided: come back whenever you like."
+        other: "You have seen them all. %{count} are still undecided: come back whenever you like."
+      from_the_start: "Start again from the first"
+      encrypted: "Encrypted address books cannot be checked: %{names}."
+
+    decision:
+      title: "Duplicates"
+      back: "Tidy up"
+      heading:
+        one: "1 person is saved more than once"
+        other: "%{number} people are saved more than once"
+      text: "Same name, and same number or e-mail. Merging them turns %{cards} cards into %{people}: the numbers, addresses and notes of all go to the one that stays."
+      merge_all: "Merge all"
+      undo: "You can undo everything for %{days} days."
+      confirm:
+        one: "Merge the cards of 1 person? Of %{cards} cards 1 remains. You can undo everything for %{days} days."
+        other: "Merge the cards of %{number} people? Of %{cards} cards %{number} remain. You can undo everything for %{days} days."
+      confirm_across:
+        one: "Merge the cards of 1 person? Of %{cards} cards 1 remains, in the address book “%{book}” only. You can undo everything for %{days} days."
+        other: "Merge the cards of %{number} people? Of %{cards} cards %{number} remain, in the address book “%{book}” only. You can undo everything for %{days} days."
+      examples: "For example"
+      other_examples: "Other examples"
+      doubtful:
+        one: "1 person to check"
+        other: "%{number} people to check"
+      doubtful_text: "They may be duplicates or not: you decide, one at a time."
+
+    example:
+      before: "Before"
+      after: "After"
+      more:
+        one: "and 1 more card, the same or similar"
+        other: "and %{count} more cards, the same or similar"
+      only_name: "Only the name"
+
+    merged:
+      added: "added from the other cards"
+      picture_added: "Photo added"
+      nothing_added: "The others have nothing more."
+      impossible: "Together these cards are too large to merge. Remove a photo or shorten the notes, then try again."
+
+    review:
+      title: "Are they the same person?"
+      back: "Duplicates"
+      back_to_tidy: "Tidy up"
+      place: "%{place} of %{count}"
+      previous: "Previous"
+      next: "Next"
+      choose: "Which card do you want to keep?"
+      suggested: "Suggested"
+      goes: "Goes into the one you keep"
+      open: "Open the card"
+      open_of: "Open the card of %{name}, %{book}"
+      missing: "None"
+      same: "The same in all"
+      outcome: "If you merge them, this one stays"
+      outcome_across: "If you merge them, this one stays, in the address book “%{book}” only"
+      merge: "Merge"
+      merge_cards: "%{count} cards"
+      they_are: "They are different people"
+      different: "Different people"
+      skip: "Skip"
+      keys: "Keys: ← → which one to keep, Enter merges, ↓ skips"
+
+    reason: "%{same}, but %{but}."
+    reasons:
+      phone: "Same number"
+      email: "Same e-mail"
+      email_phone: "Same number and same e-mail"
+      name: "Same name"
+      name_phone: "Same name and same number"
+      email_name: "Same name and same e-mail"
+      email_name_phone: "Same name, same number and same e-mail"
+    doubts:
+      names: "different names"
+      only_name: "nothing else in common"
+      some_only_name: "one shares only the name"
+      calls: "you chose different things for when they call (the choice of the card you keep counts)"
+      waiting: "one is of somebody who called and is waiting for your decision"
+      details: "a different birthday or organization"
+      size: "together they are too large"
+    fields:
+      name: "Name"
+      phones: "Phone"
+      emails: "E-mail"
+      nickname: "Nickname"
+      organization: "Organization"
+      title: "Job title"
+      role: "Role"
+      birthday: "Birthday"
+      anniversary: "Anniversary"
+      addresses: "Address"
+      urls: "Website"
+      messaging: "Messaging"
+      note: "Notes"
+      groups: "Groups"
+      calls: "When they call"
+
+    scope:
+      label: "Where to merge"
+      within: "In each address book"
+      across: "Across address books"
+      within_text: "Somebody who is in two address books stays in both: connected phones go on showing them."
+      within_book: "Only in the address book “%{book}”."
+      all_books: "Look in all"
+      across_text: "Each person stays only in the address book chosen here. A phone connected to another one no longer shows them."
+      keep_in: "Keep people in"
+
+    merge:
+      merged:
+        one: "%{name}: 1 card merged."
+        other: "%{name}: %{count} cards merged."
+    merge_all:
+      none: "There are no clear duplicates left to merge."
+    dismiss:
+      dismissed: "All right, they are different people. They are no longer suggested together."
+      taken_back: "Undone: they are among the duplicates to check again."

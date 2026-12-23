@@ -1,0 +1,6 @@
+<%# locals: (call:, name:) -%>
+<%# The call in the app that answered it, with its recording. %>
+<% if call.url.present? %>
+  <% time = l(call.occurred_at, format: t("calls.formats.time")) %>
+  <%= link_to call.url, class: "btn btn--icon btn--quiet", target: "_blank", rel: "noopener noreferrer", title: t("calls.open_call") do %><%= icon "external-link", label: t("calls.open_call_of", name: name, time: time) %><% end %>
+<% end %>

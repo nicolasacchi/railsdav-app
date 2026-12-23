@@ -1,20 +1,23 @@
-<%# locals: url, own ("inherit": no choice of its own; nil: nobody has decided yet),
-    effective, source (a key of calling.sources), source_name %>
-<details class="call-policy">
-  <summary class="call-policy-summary">
-    <h3><%= t("calling.heading") %></h3>
-    <strong class="call-policy-current"><%= t("calling.policies.#{effective}") %></strong>
-    <small class="call-policy-source"><%= t("calling.sources.#{source}", name: source_name) %></small>
-    <span class="call-policy-change"><%= t("contacts.call_policy.change") %></span>
-    <svg class="call-policy-chevron" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-  </summary>
-  <%= form_with url: url, method: :patch, class: "call-policy-choices" do %>
-    <% CallingHelper::CHOICES.each do |choice| %>
-      <button type="submit" name="policy" value="<%= choice %>" aria-pressed="<%= choice == own %>"
-              class="call-policy-choice call-policy-<%= choice %><%= " is-effective" if choice == effective %>">
-        <span class="call-policy-label"><%= t("calling.policies.#{choice}") %></span>
-        <span class="call-policy-hint"><%= t("calling.hints.#{choice}") %></span>
-      </button>
-    <% end %>
+<%# locals: (url:, own:, effective:, source:, source_name:, level: 3) %>
+<%# own: "inherit" for no choice of its own, nil when nobody has decided yet.
+    source: a key of calling.sources. level: of the heading. %>
+<section class="call-policy" aria-labelledby="call-policy-title">
+  <%= content_tag "h#{level}", t("calling.heading"), class: "call-policy__title", id: "call-policy-title" %>
+  <%= form_with url: url, method: :patch do %>
+    <div class="segmented" role="group" aria-labelledby="call-policy-title" aria-describedby="call-policy-hint call-policy-source">
+      <% (CallingHelper::CHOICES - ["inherit"]).each do |choice| %>
+        <button type="submit" name="policy" value="<%= choice %>" class="segmented__item segmented__item--<%= choice %>"
+                aria-pressed="<%= choice == effective %>" title="<%= t("calling.hints.#{choice}") %>">
+          <%= icon UiHelper::POLICY_ICONS.fetch(choice) %><span><%= t("calling.policies.#{choice}") %></span>
+        </button>
+      <% end %>
+    </div>
+    <p class="call-policy__hint" id="call-policy-hint"><%= t("calling.hints.#{effective}") %></p>
+    <div class="call-policy__foot">
+      <p class="call-policy__source" id="call-policy-source"><%= t("calling.sources.#{source}", name: source_name) %></p>
+      <% if own && own != "inherit" %>
+        <button type="submit" name="policy" value="inherit" class="btn btn--quiet btn--sm"><%= t("ui.call_policy.inherit") %></button>
+      <% end %>
+    </div>
   <% end %>
-</details>
+</section>

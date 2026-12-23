@@ -5,20 +5,24 @@ module Admin
     before_action :set_user, only: [ :show, :edit, :update, :destroy, :regenerate_api_token, :revoke_api_token ]
 
     def index
-      @users = User.recent
-      if params[:q].present?
-        q = "%#{params[:q]}%"
-        @users = @users.where("username LIKE ? OR email LIKE ?", q, q)
+      @q = params[:q].to_s.strip
+      users = User.order(Arel.sql("LOWER(username)"))
+      if @q.present?
+        text = "%#{User.sanitize_sql_like(@q)}%"
+        users = users.where("username LIKE :text ESCAPE '\\' OR email LIKE :text ESCAPE '\\'", text: text)
       end
-      @total = @users.count
-      max_page = [(@total.to_f / PER_PAGE).ceil, 1].max
-      @page = [[params[:page].to_i, 1].max, max_page].min
-      @users = @users.offset((@page - 1) * PER_PAGE).limit(PER_PAGE)
+      # A family is seen at a glance and needs no search.
+      @searchable = @q.present? || User.count > PER_PAGE
+      @pagy, page = pagy(users, limit: PER_PAGE)
+      @users = page.to_a
+      load_totals(@users)
     end
 
     def show
-      @addressbook_count = @user.addressbooks.count
-      @contact_count = Contact.joins(:addressbook).where(addressbooks: { user_id: @user.id }).count
+      load_totals([ @user ])
+      @guest_count = AddressbookShare.accepted.where(addressbook: @user.addressbooks).where.not(user_id: nil).distinct.count(:user_id)
+      # The token stands on the page once and must not stay in the browser's cache.
+      no_store if flash[:api_token]
     end
 
     def new
@@ -28,7 +32,7 @@ module Admin
     def create
       @user = User.new(create_user_params)
       if @user.save
-        redirect_to admin_user_path(@user), notice: t(".created")
+        redirect_to admin_user_path(@user), notice: t(".created", username: @user.username)
       else
         render :new, status: :unprocessable_content
       end
@@ -54,7 +58,7 @@ module Admin
 
       Rails.logger.info("[ADMIN] #{current_user.username} deleted user #{@user.username} (id=#{@user.id})")
       @user.destroy
-      redirect_to admin_users_path, notice: t(".deleted")
+      redirect_to admin_users_path, notice: t(".deleted", username: @user.username)
     end
 
     # Issues (or rotates) a per-tenant callscreen API token. The plaintext is
@@ -78,6 +82,15 @@ module Admin
 
     def set_user
       @user = User.find(params[:id])
+    end
+
+    # Per user id: address books, people in them (as the users count them), and
+    # when a contact was last added, changed or deleted.
+    def load_totals(users)
+      books = Addressbook.where(user_id: users.map(&:id))
+      @book_counts = books.group(:user_id).count
+      @contact_counts = Contact.individuals.non_bootstrap.joins(:addressbook).merge(books).group("addressbooks.user_id").count
+      @changed_at = SyncChange.joins(:addressbook).merge(books).group("addressbooks.user_id").maximum(:created_at)
     end
 
     def create_user_params

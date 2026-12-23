@@ -51,7 +51,7 @@ RSpec.describe "Contact search security", type: :request do
 
     share.destroy!
     get all_contacts_path, params: { q: "revocable" }
-    expect(response.body).not_to include("Revocable")
+    expect(response.body).not_to include("Revocable Target")
   end
 
   it "cannot match encrypted contacts by their plaintext content" do

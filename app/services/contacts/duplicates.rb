@@ -91,13 +91,14 @@ module Contacts
       summary[:people]
     end
 
-    # How many people are there more than once, and on how many cards: counted
+    # How many people are there more than once (+safe+ of them without a doubt), and
+    # on how many cards: counted
     # again only when a card changed or the user told two people apart. The hour
     # is for what is filled in without a change of the card (contacts:after_upgrade).
     def summary
       books = Addressbook.where(id: @addressbook_ids).order(:id).pluck(:id, :ctag)
-      key = [ "duplicates/summary", @across_books, books, DuplicateExclusion.maximum(:id), DuplicateExclusion.count ]
-      Rails.cache.fetch(key, expires_in: 1.hour) { { people: clusters.size, cards: clusters.sum(&:size) } }
+      key = [ "duplicates/sum", @across_books, books, DuplicateExclusion.maximum(:id), DuplicateExclusion.count ]
+      Rails.cache.fetch(key, expires_in: 1.hour) { { people: clusters.size, safe: clusters.count(&:safe?), cards: clusters.sum(&:size) } }
     end
 
     private

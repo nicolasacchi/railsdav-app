@@ -1,0 +1,13 @@
+en:
+  account_mailer:
+    email_changed:
+      subject: "Your email address on %{site} has changed"
+      greeting: "Hi,"
+      changed: "the email address of the account “%{username}” on %{site} has been changed."
+      changed_by: "%{by} changed the email address of your account “%{username}” on %{site}."
+      new_address: "New address:"
+      time: "When:"
+      time_format: "%-d %B %Y, %H:%M"
+      from_now_on: "From now on you log in with the new one. The link for a forgotten password goes there too, and no longer here."
+      mistyped: "Is there a typing mistake in it? Correct it in your profile right away."
+      not_you: "You did not want this? Tell whoever runs %{site} right away: they can put the old address back."

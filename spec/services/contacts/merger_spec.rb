@@ -197,6 +197,40 @@ RSpec.describe Contacts::Merger do
     expect(allowed.reload.call_screening_policy).to eq("allow")
   end
 
+  describe "when one of them is blocked, but not by a choice of its own" do
+    let(:other_book) { create(:addressbook, user: user) }
+    let(:keeper) { card_contact(book, "Mario Rossi", "TEL:+393331110001") }
+
+    before { book.update!(call_screening_policy: "allow") }
+
+    it "stays blocked where a group of that name blocks nobody" do
+      other = card_contact(other_book, "Mario Rossi", "TEL:+393331110002", "CATEGORIES:Pests")
+      other.contact_groups.sole.update!(call_screening_policy: "block")
+      book.contact_groups.create!(name: "Pests")
+      merge(keeper, other)
+
+      expect(Contact.find(keeper.id).effective_screening_policy).to eq("block")
+      expect(book.contact_groups.sole.call_screening_policy).to be_nil
+    end
+
+    it "stays blocked where the address book lets everybody through" do
+      other_book.update!(call_screening_policy: "block")
+      merge(keeper, card_contact(other_book, "Mario Rossi"))
+
+      expect(Contact.find(keeper.id).effective_screening_policy).to eq("block")
+    end
+
+    it "is let through when that was chosen for the card that is kept, or for a group" do
+      other_book.update!(call_screening_policy: "block")
+      friend = card_contact(book, "Mario Rossi", "CATEGORIES:Friends")
+      friend.contact_groups.sole.update!(call_screening_policy: "allow")
+      keeper.update!(call_screening_policy: "allow", call_screening_policy_set_at: 1.day.ago)
+      [keeper, friend].each { |kept| merge(kept, card_contact(other_book, "Mario Rossi")) }
+
+      expect(Contact.find([keeper.id, friend.id]).map(&:effective_screening_policy)).to eq(%w[allow allow])
+    end
+  end
+
   it "makes a caller nobody had decided about part of the contact the user saved" do
     keeper = card_contact(book, "Mario Rossi", "TEL:+393331110001")
     card = AutoContact.caller_vcard(phone: "+393331110002", name: "Mario Rossi", uid: "caller", note: AutoContact.capture_note(Date.new(2026, 5, 1)))

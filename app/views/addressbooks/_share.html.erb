@@ -15,26 +15,27 @@
         <%= t(".pending", right: t("addressbooks.may.#{share.permission}")) %>
       <% end %>
     </p>
+    <% if share.pending? %>
+      <%= button_to addressbook_shares_path(@addressbook.uri), params: { email: email, permission: share.permission }, class: "btn btn--sm", form_class: "share-again" do %><%= icon "mail" %><%= t(".send_again") %><% end %>
+    <% end %>
   </div>
   <div class="row__end">
     <button type="button" class="btn btn--icon btn--quiet" popovertarget="share-<%= share.id %>" aria-label="<%= t(".change", name: name) %>"><%= icon "more-horizontal" %></button>
   </div>
   <div class="menu" id="share-<%= share.id %>" popover>
     <p class="menu__title"><%= email || name %></p>
-    <%# The form that invites also changes the right of somebody who is in already. %>
-    <%= form_with url: addressbook_shares_path(@addressbook.uri) do %>
-      <input type="hidden" name="email" value="<%= email %>">
-      <% if share.accepted? %>
+    <% if share.accepted? %>
+      <%# The form that invites also changes the right of somebody who is in already. %>
+      <%= form_with url: addressbook_shares_path(@addressbook.uri) do %>
+        <input type="hidden" name="email" value="<%= email %>">
         <% %w[read write].each do |permission| %>
           <button type="submit" name="permission" value="<%= permission %>" class="menu__item" aria-pressed="<%= permission == share.permission %>">
             <%= icon permission == "write" ? "pencil" : "eye" %><%= t("addressbooks.may.#{permission}") %>
           </button>
         <% end %>
-      <% else %>
-        <button type="submit" name="permission" value="<%= share.permission %>" class="menu__item"><%= icon "mail" %><%= t(".send_again") %></button>
       <% end %>
+      <hr class="menu__sep">
     <% end %>
-    <hr class="menu__sep">
     <%= button_to addressbook_share_path(@addressbook.uri, share), method: :delete, class: "menu__item menu__item--danger",
           form: { data: { turbo_confirm: share.accepted? ? t(".remove_confirm", name: name) : t(".withdraw_confirm", name: name) } } do %>
       <%= icon "x" %><%= share.accepted? ? t(".remove") : t(".withdraw") %>

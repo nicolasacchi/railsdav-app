@@ -33,7 +33,7 @@ RSpec.describe SpamNumber, type: :model do
       create(:spam_number, phone: "+393331234567")
       dup = SpamNumber.new(phone: "+393331234567", source: "manual")
       expect(dup).not_to be_valid
-      expect(dup.errors[:phone]).to include("has already been taken")
+      expect(dup.errors[:phone]).to include("is already among the spam numbers")
     end
   end
 

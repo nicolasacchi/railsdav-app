@@ -7,7 +7,7 @@
   <header class="page-head">
     <div>
       <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
-      <%= page_title t("operations.kinds.#{@operation.kind}") %>
+      <%= page_title operation_title(@operation) %>
     </div>
     <p class="page-head__sub"><%= call_moment(@operation.created_at) %></p>
   </header>

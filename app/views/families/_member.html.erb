@@ -19,7 +19,7 @@
       <button type="button" class="btn btn--icon btn--quiet" popovertarget="member-<%= membership.id %>" aria-label="<%= t("families.show.options_for", user: user.username) %>"><%= icon "more-horizontal" %></button>
       <div class="menu" id="member-<%= membership.id %>" popover>
         <p class="menu__title only-phone"><%= user.username %></p>
-        <% action, question = membership.pending? ? %w[cancel_invitation confirm_cancel] : %w[remove confirm_remove] %>
+        <% action, question = membership.pending? ? %w[cancel_invitation confirm_cancel] : ["remove", family.join_link? ? "confirm_remove_and_link_off" : "confirm_remove"] %>
         <%= button_to family_membership_path(membership), method: :delete, class: "menu__item menu__item--danger",
               form: { data: { turbo_confirm: t("families.show.#{question}", user: user.username) } } do %><%= icon "x" %><%= t("families.show.#{action}") %><% end %>
       </div>

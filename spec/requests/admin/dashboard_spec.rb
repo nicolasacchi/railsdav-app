@@ -78,10 +78,12 @@ RSpec.describe "Admin::Dashboard", type: :request do
         marta = create(:user, username: "marta")
         ContactOperation.create!(user: marta, kind: "merge", status: "failed", error: "Something broke")
         ContactOperation.create!(user: marta, kind: "merge", status: "done")
+        ContactOperation.create!(user: marta, kind: "bulk", status: "running", total: 2, params: { change: "add_group", group: "Pests", ids: [1, 2] })
 
         expect(text).to include("Something broke")
         operations = response.parsed_body.css(%(main .row__title a[href="#{admin_user_path(marta)}"]))
-        expect(operations.size).to eq(1)
+        expect(operations.size).to eq(2)
+        expect(text).not_to include("Pests")
       end
 
       it "tells which background jobs failed and why, and that nobody works on them" do

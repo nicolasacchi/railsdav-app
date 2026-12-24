@@ -12,17 +12,16 @@
       <ul class="favourites">
         <% favourites.each do |contact| %>
           <%
-            name = contact.cached_display_name.present? && !contact.encrypted? ? readable_number(contact.cached_display_name) : t("contact_lists.row.nameless")
+            name = contact_name(contact)
             page = contact_page_path(contact.addressbook, contact)
             number = phone_href(contact.contact_phone_numbers.first&.e164)
           %>
-          <%# A tap calls on a phone, a click opens the contact everywhere else. %>
-          <% if number %>
-            <li class="only-phone"><%= link_to number, class: "favourite", "aria-label": t("contact_lists.row.call", name: name) do %><span class="favourite__face"><%= avatar contact %><%= icon "phone", size: 12 %></span><span class="favourite__name"><%= name %></span><% end %></li>
-          <% end %>
-          <% if page %>
-            <li<% if number %> class="only-wide"<% end %>><%= link_to page, class: "favourite", data: { opens: true } do %><span class="favourite__face"><%= avatar contact %></span><span class="favourite__name"><%= name %></span><% end %></li>
-          <% end %>
+          <%# As in the list below: the person opens the contact, the phone calls. %>
+          <li>
+            <% person = tag.span(avatar(contact), class: "favourite__face") + tag.span(name, class: "favourite__name") %>
+            <%= page ? link_to(person, page, class: "favourite", data: { opens: true }) : tag.span(person, class: "favourite") %>
+            <% if number %><%= link_to number, class: "favourite__call", "aria-label": t("contact_lists.row.call", name: name) do %><span><%= icon "phone", size: 14 %></span><% end %><% end %>
+          </li>
         <% end %>
       </ul>
     </section>

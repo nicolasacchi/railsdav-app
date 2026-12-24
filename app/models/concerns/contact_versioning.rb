@@ -6,8 +6,10 @@ module ContactVersioning
     # What destroying this contact left behind to restore it from; nil when
     # nothing was kept.
     attr_reader :deletion_version
+    # What a decision about an unknown caller left behind to take it back with.
+    attr_accessor :decision_version
 
-    before_update :keep_changed_card, if: :will_save_change_to_vcard_data?
+    before_update :keep_changed_card, if: -> { @undecided || will_save_change_to_vcard_data? }
     after_update :forget_readable_versions, if: -> { saved_change_to_encrypted? && encrypted? }
     # Included ahead of the associations, whose rows are still there when this runs.
     before_destroy :keep_deleted_card
@@ -16,7 +18,7 @@ module ContactVersioning
   # The callbacks of a group card settle its group before anything else, and a
   # group without members of its own goes away with its choice for calls.
   def destroy
-    if kind == "group" && !destroyed_by_association
+    if kind == "group"
       @lost_group_choice = owned_groups.with_call_choice.pick(:call_screening_policy)
     end
     super
@@ -29,6 +31,16 @@ module ContactVersioning
     write_version("updated", details.merge("etag" => etag)) if version_wanted?
   end
 
+  # Saves the contact for a decision that ends the wait of +auto_contact+. The
+  # version it leaves holds that row too: restoring it puts the caller back among
+  # those to decide about.
+  def save_decision!(auto_contact)
+    @undecided = { "auto_contact" => auto_contact.attributes.except("contact_id") }
+    save!
+  ensure
+    @undecided = nil
+  end
+
   private
 
   def keep_changed_card
@@ -38,16 +50,20 @@ module ContactVersioning
 
     # The etag is that of the new card already: it tells later whether the card
     # has been changed again.
-    keep_version!
+    version = keep_version!(@undecided.to_h)
+    self.decision_version = version if @undecided
   end
 
   def keep_deleted_card
-    # The whole address book goes, and its versions with it.
-    return if destroyed_by_association || !version_wanted?
+    return unless version_wanted?
 
+    # ContactVersion::BookHandover writes the same for a whole address book.
     @deletion_version = write_version("deleted", {
+      "search_text" => "#{search_name_text_in_database} #{search_content_text_in_database}",
+      "search_digits" => search_phone_digits_in_database,
+      "group_card" => (1 if kind_in_database == "group"),
       "calls" => ContactCall.where(contact_id: id).map { |call| call.attributes.except("id", "contact_id") }.presence,
-      "auto_contact" => auto_contact&.attributes&.except("id", "contact_id"),
+      "auto_contact" => auto_contact&.attributes&.except("contact_id"),
       "group_choice" => @lost_group_choice,
       "told_apart" => DuplicateExclusion.partners_of(id).presence
     }.compact)

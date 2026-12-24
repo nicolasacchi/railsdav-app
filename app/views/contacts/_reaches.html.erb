@@ -15,7 +15,7 @@
         <div class="menu menu--start" id="card-<%= reach.kind %>" popover>
           <p class="menu__title"><%= label %></p>
           <% reach.links.each do |link| %>
-            <%= link_to link.href, class: "menu__item reach__choice", **outside.to_h do %><span class="reach__value"><%= link.text %></span><span class="count"><%= link.note %></span><% end %>
+            <%= link_to link.href, class: "menu__item reach__choice", **outside.to_h do %><span class="reach__value"><%= breakable(link.text) %></span><span class="count"><%= link.note %></span><% end %>
           <% end %>
         </div>
       <% end %>

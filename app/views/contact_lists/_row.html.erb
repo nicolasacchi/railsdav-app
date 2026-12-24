@@ -1,17 +1,19 @@
-<%# locals: (row:, show_book:) %>
-<% name = contact_row_name(row) %>
+<%# locals: (row:, show_book:, selectable:) %>
+<% name = contact_name(row.contact) %>
 <% path = contact_page_path(row.book, row.contact) %>
 <% number = phone_text(row.phone) if row.phone %>
 <%= tag.li class: "contact-row", id: (letter_anchor(row.letter) if row.letter) do %>
   <% if row.letter %><span class="contact-row__letter" aria-hidden="true"><%= row.letter %></span><% end %>
-  <label class="contact-row__check"><input type="checkbox" name="ids[]" value="<%= row.contact.id %>" form="selection-form" autocomplete="off" aria-label="<%= t("contact_lists.row.select", name: name) %>"></label>
+  <% if selectable %><label class="contact-row__check"><input type="checkbox" name="ids[]" value="<%= row.contact.id %>" data-books="<%= row.book.id %>" data-groups="<%= row.group_ids.join(" ") %>" form="selection-form" autocomplete="off" aria-label="<%= t("contact_lists.row.select", name: name) %>"></label><% end %>
   <%= avatar(row.contact, size: :sm) %>
   <div class="contact-row__main">
     <%= link_to_if path, name, path, class: ["contact-row__name", ("muted" unless row.name)] %>
-    <% if row.line %><p class="contact-row__line"><%= row.line == row.phone ? number : readable_number(row.line) %></p><% end %>
+    <% if (line = contact_row_line(row)) %><p class="contact-row__line"><%= line %></p><% end %>
   </div>
   <% if show_book %><span class="contact-row__book"><%= book_label(row.book) %></span><% end %>
+  <% if row.starred || row.call_choice %><span class="contact-row__marks">
   <% if row.starred %><%= icon "star-filled", size: 16, label: t("contact_lists.row.starred"), class: "contact-row__star" %><% end %>
   <% if row.call_choice %><span class="contact-row__calls" title="<%= t("contact_lists.calls.mark.#{row.call_choice}") %>"><span class="visually-hidden"><%= t("contact_lists.calls.mark.#{row.call_choice}") %></span><%= icon UiHelper::POLICY_ICONS.fetch(row.call_choice), size: 16, class: "policy-icon--#{row.call_choice}" %></span><% end %>
-  <% if (href = phone_href(row.phone)) %><a href="<%= href %>" class="btn btn--icon btn--quiet contact-row__call" title="<%= number %>" aria-label="<%= t("contact_lists.row.call", name: name) %>"><%= icon "phone" %></a><% end %>
+  </span><% end %>
+  <% if (href = call_href(row.phone)) %><a href="<%= href %>" class="btn btn--icon btn--quiet contact-row__call" title="<%= number %>" aria-label="<%= t("contact_lists.row.call", name: name) %>"><%= icon "phone" %></a><% end %>
 <% end %>

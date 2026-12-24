@@ -20,5 +20,14 @@ module Contacts
       ContactCall.where(id: calls.group(:call_ref).select("MIN(contact_calls.id)")).recent
         .preload(contact: [:addressbook, :contact_phone_numbers])
     end
+
+    # How many calls the log loses when these contacts are deleted: those that no
+    # other contact of the user has. Contacts in other people's books do not count.
+    def self.count_only_of(contact_ids, user:)
+      calls = ContactCall.joins(contact: :addressbook).where(addressbooks: { user_id: user.id })
+      theirs = calls.where(contact_id: contact_ids)
+      theirs.where.not(call_ref: calls.where(call_ref: theirs.select(:call_ref)).where.not(contact_id: contact_ids).select(:call_ref))
+        .distinct.count(:call_ref)
+    end
   end
 end

@@ -4,9 +4,16 @@ en:
     jobs:
       duplicates:
         title: "Merge duplicates"
-        text:
-          one: "1 person is saved more than once: merging leaves %{after} cards instead of %{before}."
-          other: "%{number} people are saved more than once: merging leaves %{after} cards instead of %{before}."
+        sure:
+          one: "1 person is certainly saved more than once."
+          other: "%{number} people are certainly saved more than once."
+        maybe_more:
+          one: "Perhaps 1 more: you take a look."
+          other: "Perhaps %{number} more: you look at them one at a time."
+        maybe:
+          one: "1 person is perhaps saved more than once: you take a look."
+          other: "%{number} people are perhaps saved more than once: you look at them one at a time."
+        gain: "Merging them all leaves %{after} cards instead of %{before} in your address books."
         start: "See the duplicates"
       empty:
         title: "Delete empty cards"
@@ -35,13 +42,14 @@ en:
         one: "1 card can still be brought back."
         other: "%{number} cards can still be brought back."
       operations: "Done recently"
-      undo: "Undo"
+      all_operations: "All"
     cards:
       back: "Tidy up"
-      unnamed_card: "No name"
       save: "Save"
       saved: "Saved"
-      more: "Go on with the others"
+      next: "Go on with the others"
+      previous: "Go back"
+      place: "%{first}–%{last} of %{count}"
       finished: "Back to Tidy up"
       clear: "Clear"
       edit_card_of: "Open and edit the card of %{name}"
@@ -71,3 +79,8 @@ en:
         number: "Number"
         written: "It was written %{number}"
         unchanged: "Type the right number, then save."
+        refused: "“{typed}” cannot be called, so it was not saved. The card still says {written}."
+        anyway: "Leave it so"
+        before: "Before it said %{number}."
+        history: "See what it was before"
+        history_of: "See what the card of %{name} was before"

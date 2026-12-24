@@ -209,6 +209,7 @@ it:
           attributes:
             phone:
               invalid: "non è un numero di telefono valido"
+              taken: "è già tra i numeri spam"
             source:
               unknown: "deve essere uno tra %{sources} oppure 'feed:<id>'"
 

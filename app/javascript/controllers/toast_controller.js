@@ -7,6 +7,8 @@ const SHOWN_WITH_BUTTON = 16000
 // The message of the last action. A notice goes away by itself, but not while
 // the pointer or the focus is on it; a problem stays until it is closed.
 export default class extends Controller {
+  static values = { shown: Number }
+
   connect() {
     // Screen readers skip a live region that is already filled when the page
     // loads, so the text is said through one that is not.
@@ -30,7 +32,7 @@ export default class extends Controller {
     if (!this.passing) return
 
     const hasButton = this.element.querySelector("form, a") !== null
-    this.timer = setTimeout(() => this.close(), hasButton ? SHOWN_WITH_BUTTON : SHOWN)
+    this.timer = setTimeout(() => this.close(), this.shownValue || (hasButton ? SHOWN_WITH_BUTTON : SHOWN))
   }
 
   close() {

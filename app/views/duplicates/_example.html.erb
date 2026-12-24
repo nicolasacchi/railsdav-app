@@ -1,5 +1,5 @@
 <%# The cards of one person at the left, what becomes of them at the right. %>
-<%# locals: (contacts:, keeper:) %>
+<%# locals: (contacts:, keeper:, show_book:) %>
 <% shown = 3 %>
 <div class="example">
   <div class="example__side">
@@ -9,8 +9,9 @@
         <li class="small-card">
           <%= avatar contact, size: :sm %>
           <div class="row__main">
-            <p class="row__title"><%= duplicate_name(contact) %></p>
-            <p class="row__sub"><%= short_card_text(contact) %></p>
+            <p class="row__title"><%= breakable(contact_name(contact)) %></p>
+            <p class="row__sub"><%= breakable(short_card_text(contact)) %></p>
+            <% if show_book %><p class="row__sub small-card__book"><%= icon "library", size: 16, label: t(".book") %><%= contact.addressbook.displayname %></p><% end %>
           </div>
         </li>
       <% end %>

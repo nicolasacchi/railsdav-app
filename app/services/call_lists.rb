@@ -5,8 +5,8 @@ module CallLists
   POLICIES = %w[allow voicemail block].freeze
 
   class << self
-    # Returns the groups it set up. A list the book already has is left alone,
-    # whatever the user has made of it since.
+    # Returns the groups it set up. One that was renamed since is left alone; one
+    # that still has its name does what the name says.
     def create!(addressbook)
       # The server can read neither the numbers nor the members there.
       return [] if addressbook.encryption_enabled?
@@ -21,6 +21,15 @@ module CallLists
       POLICIES.map { |policy| list_name(policy) }
     end
 
+    # The choice a group has by its name, in whatever language it was made: whoever
+    # reads "☎ Block" on a phone relies on it. nil for every other group.
+    def policy_named(name)
+      @policies_by_name ||= I18n.available_locales.product(POLICIES).to_h do |locale, policy|
+        [I18n.with_locale(locale) { list_name(policy) }.downcase, policy]
+      end
+      @policies_by_name[name.to_s.strip.downcase]
+    end
+
     private
 
     def list_name(policy)
@@ -29,14 +38,11 @@ module CallLists
 
     def create_list!(addressbook, policy)
       uid = card_uid(addressbook, policy)
-      return if addressbook.contacts.exists?(uid: uid)
-
       group = addressbook.contact_groups.find_or_initialize_by(name: list_name(policy))
       has_card = group.cards.any?
-      return if has_card && group.call_screening_policy
+      return if has_card ? group.call_screening_policy == policy : addressbook.contacts.exists?(uid: uid)
 
-      group.call_screening_policy ||= policy
-      group.save!
+      group.update!(call_screening_policy: policy)
       add_card!(addressbook, group, uid) unless has_card
       group
     end

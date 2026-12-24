@@ -1,6 +1,9 @@
 <% query = @q.presence %>
 <div class="page">
-  <div class="page-head"><%= page_title(t(".title")) %></div>
+  <div class="page-head">
+    <%= page_title(t(".title")) %>
+    <% if current_user.shared_addressbooks.exists? %><p class="page-head__sub"><%= t(".not_from_shared_books") %></p><% end %>
+  </div>
 
   <div class="stack">
     <%= render "calls/tabs" %>

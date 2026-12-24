@@ -104,6 +104,8 @@ en:
         submit: "Create user"
       edit:
         title: "Edit %{username}"
+        username_warning: "The phones of %{username} sign in with this name: if you change it, they have to be connected again."
+        username_confirm: "Change the user name of %{username}? Their phones stop updating until they are connected again with the new name. If callscreen uses this name, change it there too."
         change_password: "Change password"
         new_password: "New password"
         password_hint: "At least 8 characters. %{username} will have to log in again."

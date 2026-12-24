@@ -177,6 +177,23 @@ RSpec.describe "Who may change what", type: :request do
     expect(requests.keys - not_for_owner - changing(owner)).to be_empty
   end
 
+  # operations#index names the owner's contacts, groups and books.
+  it "shows the list of what was done to its user only" do
+    data
+    get operations_path
+    expect(response).to redirect_to(login_path)
+
+    guest = create(:user)
+    create(:addressbook_share, :write, addressbook: book, user: guest)
+    { owner => 1, guest => 0 }.each do |user, listed|
+      post login_path, params: { email: user.email, password: "password123" }
+      get operations_path
+      expect(response.parsed_body.css(".rows .row").size).to eq(listed)
+      expect(response.body.include?(operation_path(data[:operation]))).to be(listed.positive?)
+      delete logout_path
+    end
+  end
+
   it "asks a visitor to sign in" do
     changed = changing(nil) do |name|
       next if name == "family_links#join"

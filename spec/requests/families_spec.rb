@@ -427,6 +427,16 @@ RSpec.describe "Families", type: :request do
       expect(family.members).to contain_exactly(owner)
     end
 
+    it "is told beforehand that the open invitation stops working too" do
+      question = -> { doc.at_css(%(form[action="#{family_membership_path(membership)}"]))["data-turbo-confirm"] }
+      get family_path
+      expect(question.call).not_to include("invitation")
+
+      family.create_join_link!
+      get family_path
+      expect(question.call).to include("The last invitation stops working too")
+    end
+
     it "cannot remove their own membership" do
       delete family_membership_path(owner.accepted_family_membership)
 
@@ -521,7 +531,7 @@ RSpec.describe "Families", type: :request do
       expect(row_for("Work book").at_css(%(a[href="#{edit_addressbook_path("work")}"]))).to be_present
       expect(row_for("Vault book").at_css(%(a[href="#{edit_addressbook_path("vault")}"]))).to be_present
       expect(response.body).not_to include("Someone else")
-      expect(doc.at_css(%(main a[href="#{auto_contacts_path(kind: "family")}"])).text).to eq("Contacts shared with me")
+      expect(doc.at_css(%(main a[href="#{auto_contacts_path(kind: "family")}"])).text).to eq("Contacts that came from the family")
     end
   end
 end

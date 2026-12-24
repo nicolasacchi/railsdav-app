@@ -4,6 +4,7 @@ en:
       shared_by_html: "Shared by <strong>%{username}</strong> · %{people}"
       list: "People"
       search: "Search for a name or number"
+      search_button: "Search"
       nobody_found: "Nobody found for \"%{query}\"."
       show_all: "Show everybody"
       download_all: "Download all (vCard)"

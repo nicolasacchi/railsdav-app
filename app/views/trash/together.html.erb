@@ -1,0 +1,12 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <%= link_to trash_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t("trash.show.title") %><% end %>
+      <%= page_title t("trash.show.together") %>
+    </div>
+  </header>
+  <div class="stack">
+    <%= render "trash/together_rows", operations: @together %>
+    <%= render "shared/pagination", pagy: @pagy, path: ->(page) { trash_path(together: 1, page: page) } %>
+  </div>
+</div>

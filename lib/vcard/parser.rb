@@ -87,7 +87,8 @@ module Vcard
       birthday = extract_value(lines, "BDAY")
       anniversary = extract_value(lines, "ANNIVERSARY")
       dates = extract_typed_values(lines, "X-ABDATE", group_labels)
-      related = extract_typed_values(lines, "RELATED", group_labels)
+      # Apple devices have a property of their own for "mother" or "spouse".
+      related = %w[RELATED X-ABRELATEDNAMES].flat_map { |name| extract_typed_values(lines, name, group_labels) }
       categories = extract_categories(lines)
       kind = extract_kind(lines)
       member_uids = extract_member_uids(lines)
@@ -147,6 +148,11 @@ module Vcard
     # has none or an empty one.
     def self.uid(vcard)
       extract_uid(logical_lines(vcard))
+    end
+
+    # Whether it is the card of a group, without a full #parse.
+    def self.group?(vcard)
+      extract_kind(logical_lines(vcard)) == "group"
     end
 
     # The names in CATEGORIES, without a full #parse.
@@ -384,6 +390,13 @@ module Vcard
       apple = properties.any? { |property| property_name(property) == "X-ADDRESSBOOKSERVER-KIND" }
       name = apple ? "X-ADDRESSBOOKSERVER-MEMBER" : "MEMBER"
       append_properties(properties, uids.map { |uid| "#{name}:urn:uuid:#{escape_text(uid)}" }).join
+    end
+
+    # The same card as one of its own.
+    def self.with_new_uid(vcard_data)
+      properties = physical_properties(vcard_data.to_s.scrub(""))
+      properties.reject! { |property| property_name(property) == "UID" }
+      append_properties(properties, ["UID:#{SecureRandom.uuid}"]).join
     end
 
     # Takes one member off a group card's list; every other line stays as it is.
@@ -711,6 +724,8 @@ module Vcard
     # preselected.
     def self.address_type_option(type)
       return "HOME" if type.blank?
+
+      type = type[APPLE_LABEL, 1] || type
       %w[HOME WORK].include?(type.upcase) ? type.upcase : "OTHER"
     end
 
@@ -953,7 +968,8 @@ module Vcard
       if (tm = line.match(/TYPE=([^;:,]+)/i))
         type = tm[1]
         type = type.sub(/\AX-/i, "") if type.match?(/\AX-.+/i)
-        return type
+        # Which one is preferred is no name for it.
+        return type unless type.casecmp?("pref") && group && group_labels[group]
       end
       return group_labels[group] if group && group_labels[group]
       nil

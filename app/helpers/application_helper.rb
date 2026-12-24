@@ -4,10 +4,6 @@ module ApplicationHelper
   # iOS writes a birthday without a year as 1604 (X-APPLE-OMIT-YEAR).
   VCARD_NO_YEAR = 1604
 
-  # Separators people type in phone numbers, but not "*", "#" or letters: the
-  # number may come from someone else's card, and a tap must not dial a USSD code.
-  PHONE_TEXT = %r{\A\(?\+?[\d\p{Space}\p{Pd}()./]+\z}
-
   def admin_time(time)
     time ? l(time.in_time_zone, format: "%-d %b %Y %H:%M %Z") : "—"
   end
@@ -34,8 +30,9 @@ module ApplicationHelper
 
   # nil unless the value really is a phone number.
   def phone_href(value)
-    text = value.to_s.gsub(/\p{Cf}/, "").strip.sub(/\Atel:/i, "")
-    return unless text.match?(PHONE_TEXT)
+    return unless WrittenNumber.plain?(value)
+
+    text = WrittenNumber.clean(value)
 
     # "+44 (0)20 …": the bracketed trunk zero is not dialled, except in Italy.
     text = text.sub(/\A(\+(?!39)\d{1,3})\p{Space}*\(0\)/, '\1')

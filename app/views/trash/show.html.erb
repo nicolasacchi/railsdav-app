@@ -8,7 +8,8 @@
       <% if @operation %>
         <%= link_to trash_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".title") %><% end %>
       <% else %>
-        <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
+        <% path, section = way_back %>
+        <%= link_to path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t("layouts.nav.#{section}") %><% end %>
       <% end %>
       <%= page_title(@operation ? operation_label(@operation) : t(".title")) %>
     </div>
@@ -17,16 +18,16 @@
             data: { turbo_confirm: t(".empty_confirm", count: @deleted_count, number: number_with_delimiter(@deleted_count)) } %>
     <% end %>
     <% if @operation %>
-      <p class="page-head__sub"><%= t(".together_text", count: @pagy.count, number: number_with_delimiter(@pagy.count), left: trash_time_left(@operation.created_at)) %></p>
+      <p class="page-head__sub"><%= deleted_count_of(@operation, @pagy.count) %>, <%= trash_time_left(@operation.created_at) %></p>
     <% elsif @deleted_count.positive? %>
       <p class="page-head__sub"><%= t(".intro", days: days) %></p>
     <% end %>
   </header>
 
   <div class="stack">
-    <% if @operation&.undoable? %>
+    <% if @operation&.anything_to_undo? %>
       <div><%= button_to t(".restore_all"), restore_trash_path, params: { operation_id: @operation.id }, class: "btn btn--primary",
-                 form: { data: { turbo_confirm: t("operations.show.undo_confirm") } } %></div>
+                 form: { data: { turbo_confirm: restore_all_question(@operation, @pagy.count) } } %></div>
     <% elsif @deleted_count.positive? && @operation.nil? %>
       <%= form_with url: trash_path, method: :get, class: "input-group", role: "search" do %>
         <div class="search trash__search"><%= icon "search" %><%= search_field_tag :q, @q, id: nil, class: "input", placeholder: t(".search"), "aria-label": t(".search"), autocomplete: "off" %></div>
@@ -34,43 +35,32 @@
       <% end %>
     <% end %>
 
-    <% if @deleted_count.zero? %>
+    <% if @deleted_count.zero? && @together.blank? && @operation.nil? %>
       <%= render "shared/empty", icon: "trash", text: t(".empty", days: days) %>
     <% elsif @q.present? && @versions.empty? %>
       <%= render "shared/empty", icon: "search", text: t(".no_match", query: @q), action: link_to(t(".show_all"), trash_path, class: "btn") %>
     <% end %>
 
-    <% if @together.any? && @q.empty? && @operation.nil? && @pagy.page == 1 %>
+    <% if @together.present? %>
       <section class="stack" aria-labelledby="trash-together">
-        <h2 id="trash-together"><%= t(".together") %></h2>
-        <div class="panel">
-          <ul class="rows">
-            <% @together.each do |operation, count| %>
-              <li class="row">
-                <div class="row__main">
-                  <p class="row__title"><%= link_to operation_label(operation), trash_path(operation: operation.id) %></p>
-                  <p class="row__sub"><%= t(".cards", count: count, number: number_with_delimiter(count)) %>, <%= call_moment(operation.created_at) %> · <%= trash_time_left(operation.created_at) %></p>
-                </div>
-                <% if operation.undoable? %>
-                  <div class="row__end">
-                    <%= button_to restore_trash_path, params: { operation_id: operation.id }, class: "btn btn--sm", form: { data: { turbo_confirm: t("operations.show.undo_confirm") } } do %><%= t(".restore_all") %><span class="visually-hidden">: <%= operation_label(operation) %></span><% end %>
-                  </div>
-                <% end %>
-              </li>
-            <% end %>
-          </ul>
+        <div class="later__head">
+          <h2 id="trash-together"><%= t(".together") %></h2>
+          <% if @counts.size > @together.size %>
+            <%= link_to trash_path(together: 1), class: "btn btn--quiet btn--sm" do %><%= t(".all_together", count: @counts.size) %><%= icon "chevron-right", size: 18 %><% end %>
+          <% end %>
         </div>
+        <%= render "trash/together_rows", operations: @together %>
       </section>
     <% end %>
 
     <% if @versions.any? %>
-      <section class="stack" data-controller="choice" data-action="change->choice#change"<% if @together.any? && @q.empty? && @operation.nil? %> aria-labelledby="trash-single"<% end %>>
-        <% if @together.any? && @q.empty? && @operation.nil? %><h2 id="trash-single"><%= t(".single") %></h2><% end %>
+      <section class="stack" data-controller="choice" data-action="change->choice#change"<% if @together.present? %> aria-labelledby="trash-single"<% end %>>
+        <% if @together.present? %><h2 id="trash-single"><%= t(".single") %></h2><% end %>
         <div class="panel">
           <label class="check choice__all" data-choice-target="all" hidden><input type="checkbox"><span><%= t(@pagy.pages > 1 ? ".all_of_page" : ".all") %></span></label>
           <ul class="rows">
             <% @versions.each do |version| %>
-              <% name = version_name(version) %>
+              <% name = contact_name(version) %>
               <li class="row deleted">
                 <%# The boxes belong to the form of the bar: each row has a form of
                     its own, and forms cannot stand inside one another. %>
@@ -79,7 +69,7 @@
                   <span class="row__main">
                     <span class="row__title"><%= name %></span>
                     <% if (hint = trash_hint(version)) %><span class="row__sub"><%= hint %></span><% end %>
-                    <span class="row__sub"><%= t(".deleted_html", moment: call_moment(version.created_at), origin: version_origin(version)) %> · <%= trash_time_left(version.created_at) %><% if @several_books %> · <%= version.addressbook.displayname %><% end %></span>
+                    <span class="row__sub"><%= t(".deleted_html", moment: call_moment(version.created_at), origin: version_origin(version)) %> · <%= trash_time_left(version.created_at) %><% if (book = trash_book(version)) %> · <%= book %><% end %></span>
                   </span>
                 </label>
                 <div class="row__end">

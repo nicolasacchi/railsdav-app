@@ -1,8 +1,9 @@
 module Contacts
   # Takes one call, known by callscreen's reference, out of everything the user
-  # has: the timelines of their contacts, the review entry of a caller, and the
-  # deleted or merged contacts, which would bring it back when restored. Harmless when
-  # repeated. Returns the ids of the contacts that had it.
+  # has: the timelines of their contacts, the review entry of a caller, and what is
+  # kept of deleted or merged contacts and of decisions about callers, which would
+  # bring it back when restored. Harmless when repeated. Returns the ids of the
+  # contacts that had it.
   class CallEraser
     def self.call(user:, ref:) = new(user, ref).call
 
@@ -17,12 +18,14 @@ module Contacts
                            .where(call_ref: @ref, addressbooks: { user_id: @user.id }).to_a
         captures = captures_with_summary(calls)
         versions = deletions_with_call.to_a + merges_with_call.to_a
+        decisions = decisions_with_summary(calls)
 
         AutoContact.where(id: captures).update_all(call_summary: nil, updated_at: Time.current)
         versions.each { |version| version.update_columns(details: without_call(version.details)) }
+        decisions.each { |version| version.update_columns(details: version.details.deep_merge("auto_contact" => { "call_summary" => nil })) }
         ContactCall.where(id: calls).delete_all
 
-        [ *calls, *captures, *versions ].map(&:contact_id).uniq
+        [ *calls, *captures, *versions, *decisions ].map(&:contact_id).uniq
       end
     end
 
@@ -54,6 +57,18 @@ module Contacts
       ContactVersion.where(addressbook_id: @user.addressbooks.select(:id), event: "updated", source: "merge")
                     .where("json_extract(contact_versions.details, '$.before_merge.auto_contact.last_call_ref') = ?", @ref)
                     .where("json_extract(contact_versions.details, '$.before_merge.auto_contact.call_summary') IS NOT NULL")
+    end
+
+    # What a decision about a caller left behind to take it back with. The summary
+    # can be there under a later call's reference, as in #captures_with_summary.
+    def decisions_with_summary(calls)
+      summary = "json_extract(contact_versions.details, '$.auto_contact.call_summary')"
+      decisions = ContactVersion.where(addressbook_id: @user.addressbooks.select(:id), event: "updated").where("#{summary} IS NOT NULL")
+      latest = decisions.where("json_extract(contact_versions.details, '$.auto_contact.last_call_ref') = ?", @ref).to_a
+      earlier = calls.select { |call| call.summary.present? }.flat_map do |call|
+        decisions.where(contact_id: call.contact_id).where("#{summary} = ?", call.summary).to_a
+      end
+      (latest + earlier).uniq
     end
 
     def without_call(details)

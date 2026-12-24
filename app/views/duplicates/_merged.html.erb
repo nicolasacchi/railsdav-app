@@ -7,7 +7,7 @@
     <div class="merged__head">
       <%= avatar outcome.pictured %>
       <div>
-        <p class="row__title"><%= outcome.name.presence || t("duplicates.nameless") %></p>
+        <p class="row__title"><%= breakable(outcome.name || t("contacts.detail.nameless")) %></p>
         <% if outcome.picture_added %><p class="small"><ins class="added"><%= icon "plus", size: 16 %><%= t(".picture_added") %></ins></p><% end %>
         <% unless outcome.adds? %><p class="small muted"><%= t(".nothing_added") %></p><% end %>
       </div>
@@ -18,9 +18,9 @@
         <dd>
           <% values.each do |value| %>
             <% if value.marked %>
-              <p><ins class="added"><%= icon "plus", size: 16, label: t(".added") %><span><%= breakable(name, value.text) %></span></ins></p>
+              <p><ins class="added"><%= icon "plus", size: 16, label: t(".added") %><span><%= breakable(value.text) %></span></ins></p>
             <% else %>
-              <p><%= breakable(name, value.text) %></p>
+              <p><%= breakable(value.text) %></p>
             <% end %>
           <% end %>
         </dd>

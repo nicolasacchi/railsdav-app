@@ -75,7 +75,7 @@ RSpec.describe Contacts::CallerEnrichment do
       expect(card.phones.map { |tel| tel[:value] }).to eq([phone])
       expect(card.categories).to eq([Railsdav.caller_group_name])
       expect(card.note).to eq(
-        "Filled in automatically from an online lookup on #{Date.current.iso8601}. Unverified.\n" \
+        "Filled in automatically from an online lookup on #{Date.current.strftime("%-d %B %Y")}. Unverified.\n" \
         "Stated by the caller: Mario\n" \
         "Via Roma 1, 00100 Roma\n" \
         "Sources:\n" \
@@ -109,7 +109,7 @@ RSpec.describe Contacts::CallerEnrichment do
       described_class.call(auto)
 
       expect(Vcard::Parser.parse(auto.contact.reload.vcard_data).note).to eq(
-        "Completato automaticamente con una ricerca online il #{Date.current.iso8601}. Non verificato.\n" \
+        "Completato automaticamente con una ricerca online (#{I18n.l(Date.current, format: "%-d %B %Y", locale: :it)}). Non verificato.\n" \
         "Dichiarato da chi ha chiamato: Mario\n" \
         "Fonti:\n" \
         "https://example.com/a"
@@ -137,7 +137,7 @@ RSpec.describe Contacts::CallerEnrichment do
       card = Vcard::Parser.parse(auto.contact.reload.vcard_data)
       expect(card.full_name).to eq("? Studio Legale Rossi")
       expect(card.urls).to be_empty
-      expect(card.note).to eq("Filled in automatically from an online lookup on #{Date.current.iso8601}. Unverified.")
+      expect(card.note).to eq("Filled in automatically from an online lookup on #{Date.current.strftime("%-d %B %Y")}. Unverified.")
     end
 
     it "cannot inject vCard properties through lookup text" do

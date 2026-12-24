@@ -1,0 +1,12 @@
+<%= t(".greeting") %>
+
+<%= @by ? t(".changed_by", username: @user.username, site: Railsdav.site_name, by: @by.username) : t(".changed", username: @user.username, site: Railsdav.site_name) %>
+
+<%= t(".new_address") %> <%= @user.email %>
+<%= t(".time") %> <%= l(@user.updated_at, format: t(".time_format")) %>
+
+<%= t(".from_now_on") %>
+
+<%= t(".mistyped") %>
+
+<%= t(".not_you", site: Railsdav.site_name) %>

@@ -30,11 +30,6 @@ module CallsHelper
     icon(OUTCOME_ICONS.fetch(status, "phone"), size: 16)
   end
 
-  # Without the mark that tells phones that nobody has verified the name.
-  def caller_name(contact)
-    readable_name(contact.cached_display_name) || t("calls.unnamed")
-  end
-
   def unverified_name?(contact)
     contact.cached_display_name.to_s.start_with?(AutoContact::UNVERIFIED_PREFIX)
   end
@@ -43,7 +38,7 @@ module CallsHelper
   # said, else the one of the card, else the number.
   def caller_title(auto_contact)
     said = auto_contact.declared_name if auto_contact.caller? && !auto_contact.edited_by_user?
-    readable_name(said) || readable_name(auto_contact.contact.cached_display_name) || phone_text(auto_contact.phone)
+    shown_name(said) || shown_name(auto_contact.contact.cached_display_name) || phone_text(auto_contact.phone)
   end
 
   # The address of the last call in the app that answered it.
@@ -80,13 +75,6 @@ module CallsHelper
   end
 
   private
-
-  def readable_name(name)
-    name = AutoContact.verified_name(name).strip
-    return if name.empty?
-
-    name.match?(/\A\+?[\d\s]+\z/) ? phone_text(name) : name
-  end
 
   def lookup_state(auto_contact, data)
     case auto_contact.enrichment_status

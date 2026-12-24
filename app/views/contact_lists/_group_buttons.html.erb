@@ -1,0 +1,7 @@
+<%# locals: (listing:, change:) %>
+<%# The groups of the books shown, those of one name together. +change+: "add_group"
+    or "remove_group"; the script leaves only those that have somebody to remove. %>
+<% listing.groups.group_by(&:name).each do |name, groups| %>
+  <%= button_tag name, type: "submit", name: nil, class: "menu__item", formaction: bulk_change_path(change: change, group: name),
+        data: ({ selection_target: "groupChoice", groups: groups.map(&:id).join(" ") } if change == "remove_group") %>
+<% end %>

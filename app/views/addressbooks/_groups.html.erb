@@ -25,7 +25,7 @@
   </section>
 <% end %>
 
-<div class="sheet" id="new-group" popover role="dialog" aria-labelledby="new-group-title">
+<div class="sheet" id="new-group" popover role="dialog" data-controller="fresh-form" data-action="toggle->fresh-form#reset" aria-labelledby="new-group-title">
   <%= form_with url: addressbook_groups_path(@addressbook.uri) do %>
     <div class="sheet__head">
       <h2 id="new-group-title"><%= t(".new") %></h2>

@@ -4,7 +4,9 @@ class ContactGroupsController < ApplicationController
   before_action :refuse_managed_group, only: [:update, :destroy], unless: :call_choice?
 
   def create
-    group = @addressbook.contact_groups.create!(name: params[:name])
+    return if refuse_similar_name(params[:name])
+
+    group = @addressbook.contact_groups.create!(name: params[:name], call_screening_policy: CallLists.policy_named(params[:name]))
     redirect_to groups_page(group), notice: t(".created", name: group.name)
   rescue ActiveRecord::RecordInvalid => e
     redirect_to groups_page, alert: refusal(e.record)
@@ -20,12 +22,14 @@ class ContactGroupsController < ApplicationController
     if new_name.blank?
       return redirect_to(groups_page(@group), alert: t("contact_groups.blank_name"))
     end
+    return if refuse_similar_name(new_name, except: @group)
 
     ActiveRecord::Base.transaction do
       cards = @group.cards
       # A card left out of these belongs to another group and must not pull
       # this one along on its next save.
-      @group.update!(name: new_name, group_contact: cards.find { |card| card.id == @group.group_contact_id } || cards.first)
+      @group.update!(name: new_name, group_contact: cards.find { |card| card.id == @group.group_contact_id } || cards.first,
+                     call_screening_policy: CallLists.policy_named(new_name) || @group.call_screening_policy)
 
       @group.update_member_vcards do |categories|
         categories.map { |c| c == old_name ? @group.name : c }.uniq
@@ -70,6 +74,16 @@ class ContactGroupsController < ApplicationController
     @group = @addressbook.contact_groups.find(params[:id])
   end
 
+  # Not a validation: the cards of a phone may name both "Tennis" and "tennis",
+  # and each of them is then a group.
+  def refuse_similar_name(name, except: nil)
+    name = ContactGroup.label(name)
+    others = @addressbook.contact_groups.where.not(id: except&.id).pluck(:name)
+    similar = others.find { |other| other.casecmp?(name) } or return false
+
+    redirect_to groups_page(except), alert: t("contact_groups.taken", name: similar)
+  end
+
   def refuse_managed_group
     return unless @group.holds_auto_contacts?
 
@@ -83,6 +97,11 @@ class ContactGroupsController < ApplicationController
   def save_call_choice
     if @group.server_managed?
       return redirect_to(groups_page(@group), alert: t(".no_choice_allowed", name: @group.name))
+    end
+
+    fixed = CallLists.policy_named(@group.name)
+    if fixed && params[:call_screening_policy] != fixed
+      return redirect_to(groups_page(@group), alert: t(".fixed_by_name", name: @group.name))
     end
 
     @group.update!(call_screening_policy: params[:call_screening_policy].presence)

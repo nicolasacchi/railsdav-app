@@ -1,6 +1,7 @@
-<%# locals: (url:, own:, effective:, source:, source_name:, level: 3) %>
+<%# locals: (url:, own:, effective:, source:, source_name:, inherited:, level: 3) %>
 <%# own: "inherit" for no choice of its own, nil when nobody has decided yet.
-    source: a key of calling.sources. level: of the heading. %>
+    inherited: what applies without that choice. source: a key of calling.sources.
+    level: of the heading. %>
 <section class="call-policy" aria-labelledby="call-policy-title">
   <%= content_tag "h#{level}", t("calling.heading"), class: "call-policy__title", id: "call-policy-title" %>
   <%= form_with url: url, method: :patch do %>
@@ -16,7 +17,7 @@
     <div class="call-policy__foot">
       <p class="call-policy__source" id="call-policy-source"><%= t("calling.sources.#{source}", name: source_name) %></p>
       <% if own && own != "inherit" %>
-        <button type="submit" name="policy" value="inherit" class="btn btn--quiet btn--sm"><%= t("ui.call_policy.inherit") %></button>
+        <button type="submit" name="policy" value="inherit" class="btn btn--quiet btn--sm"><%= t("ui.call_policy.inherit", choice: t("calling.policies.#{inherited}")) %></button>
       <% end %>
     </div>
   <% end %>

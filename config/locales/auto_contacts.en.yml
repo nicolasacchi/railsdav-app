@@ -18,7 +18,6 @@ en:
       screen: "Calls from %{name} are screened."
       block: "Calls from %{name} are blocked."
       keep: "%{name} stays in your contacts."
-    change: "Change"
     destroy:
       removed: "%{name} removed."
     retry_enrichment:
@@ -48,6 +47,8 @@ en:
         family_link: "Open Family"
       family:
         heading: "From your family"
+        all_heading: "Contacts that came from the family"
+        back: "Everybody to decide about"
         intro: "They called you, and a family member knows them."
         all: "Show all %{count}"
 

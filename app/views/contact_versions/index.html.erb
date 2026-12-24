@@ -1,4 +1,4 @@
-<% name = @contact.encrypted? ? t("contact_versions.encrypted") : @contact.cached_display_name.presence || t("contact_versions.unnamed") %>
+<% name = contact_name(@contact) %>
 <% content_for :title, t(".window_title", name: name) %>
 <div class="page">
   <%# The list beside it loads this page into its own frame. %>
@@ -27,9 +27,6 @@
                   <p class="timeline__change"><%= line.text %><% if line.new %>: <% if line.old %><del><%= line.old %></del> <span aria-hidden="true">→</span> <% end %><ins><%= line.new %></ins><% end %></p>
                 <% end %>
                 <% if version.encrypted? %><p><%= t(".unreadable") %></p><% end %>
-                <% if version.call_choice != @contact.call_screening_policy %>
-                  <p class="muted"><%= t(".call_choice", choice: t("calling.policies.#{version.call_choice || "inherit"}")) %></p>
-                <% end %>
               </div>
               <%= button_to restore_version_addressbook_contact_path(@addressbook.uri, @contact.uri, version_id: version.id),
                     class: "btn btn--sm", aria: { label: t(".restore_from", time: changed_at) }, form: { class: "timeline__restore", data: { turbo_confirm: t(".restore_confirm") } } do %><%= t(".restore") %><% end %>

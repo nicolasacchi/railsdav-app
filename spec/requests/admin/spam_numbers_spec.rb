@@ -74,6 +74,13 @@ RSpec.describe "Admin::SpamNumbers", type: :request do
       expect(response).to redirect_to(admin_spam_number_path(sn))
     end
 
+    it "says that a number is on the list already" do
+      create(:spam_number, phone: "+393331234567")
+      post admin_spam_numbers_path, params: { spam_number: { phone: "333 123 4567" } }
+
+      expect(response.parsed_body.at_css("#phone-error").text).to include("already among the spam numbers")
+    end
+
     it "rejects an invalid phone with 422" do
       post admin_spam_numbers_path, params: { spam_number: { phone: "garbage" } }
       expect(response).to have_http_status(:unprocessable_content)

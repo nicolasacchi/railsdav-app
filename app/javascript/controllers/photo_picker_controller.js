@@ -30,6 +30,14 @@ export default class extends Controller {
     this.fileTarget.removeAttribute("name")
     this.removeTarget.checked = false
     this.show(picture)
+    // The form keeps a draft of what was changed, and this comes a moment later.
+    this.element.dispatchEvent(new Event("change", { bubbles: true }))
+  }
+
+  // The form has put back what was chosen on an earlier visit.
+  restored() {
+    if (this.dataTarget.value) this.fileTarget.removeAttribute("name")
+    this.show(this.dataTarget.value || (this.removeTarget.checked ? "" : this.stored))
   }
 
   // Also puts the stored picture back.

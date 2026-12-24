@@ -1,0 +1,18 @@
+<div class="page">
+  <header class="page-head">
+    <div>
+      <%= link_to tidy_path, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t("operations.show.back") %><% end %>
+      <%= page_title t(".title") %>
+    </div>
+    <% if @operations.any? %><p class="page-head__sub"><%= t(".intro", days: ContactVersion::KEPT_FOR.in_days.to_i) %></p><% end %>
+  </header>
+
+  <% if @operations.empty? %>
+    <%= render "shared/empty", icon: "history", text: t(".empty", days: ContactVersion::KEPT_FOR.in_days.to_i) %>
+  <% else %>
+    <div class="stack">
+      <%= render "operations/rows", operations: @operations, return_to: request.fullpath %>
+      <%= render "shared/pagination", pagy: @pagy, path: ->(page) { operations_path(page: page) } %>
+    </div>
+  <% end %>
+</div>

@@ -1,6 +1,7 @@
 <%# locals: (result:) -%>
+<% found = result.values_at(:imported, :updated, :unchanged).sum(&:to_i) %>
 <section class="panel import-result" aria-labelledby="import-result-title" role="status">
-  <h3 class="book-part__title" id="import-result-title"><%= t(".heading") %></h3>
+  <h3 class="book-part__title" id="import-result-title"><%= t(found.zero? ? ".heading_nobody" : ".heading") %></h3>
   <dl class="import-result__numbers">
     <% %i[imported updated unchanged failed].each do |outcome| %>
       <% number = result[outcome].to_i %>
@@ -21,10 +22,48 @@
       </div>
     </div>
   <% end %>
-  <div class="cluster">
-    <% if result[:imported].to_i.positive? %>
-      <%= link_to duplicates_path, class: "btn" do %><%= icon "tidy" %><%= t(".find_duplicates") %><% end %>
-    <% end %>
-    <%= link_to t(".see_people"), all_contacts_path(addressbook_id: @addressbook.id, sort: "recent"), class: "btn" %>
-  </div>
+  <% if result[:hints].present? %>
+    <div class="notice">
+      <%= icon "info" %>
+      <div class="notice__text">
+        <p><strong><%= t(".missing") %></strong></p>
+        <ul class="import-result__errors"><% result[:hints].each do |hint| %><li><%= hint %></li><% end %></ul>
+      </div>
+    </div>
+  <% end %>
+  <% if result[:added].present? %>
+    <% contacts = @addressbook.contacts.where(id: result[:added].map(&:first)).index_by(&:id) %>
+    <% more = result[:updated].to_i - result[:added].size %>
+    <div class="notice">
+      <%= icon "info" %>
+      <div class="notice__text">
+        <p><strong><%= t(".added") %></strong></p>
+        <ul class="import-result__errors">
+          <% result[:added].each do |id, text| %>
+            <% contact = contacts[id] or next %>
+            <li><%= link_to_if (page = contact_page_or_nil(contact)), contact_name(contact), page %>: <%= text %></li>
+          <% end %>
+        </ul>
+        <% if more.positive? %><p><%= t(".more_added", count: more) %></p><% end %>
+      </div>
+    </div>
+  <% end %>
+  <% if result[:kept].present? %>
+    <div class="notice">
+      <%= icon "info" %>
+      <div class="notice__text">
+        <p><strong><%= t(".kept") %></strong></p>
+        <ul class="import-result__errors"><% result[:kept].each do |kept| %><li><%= kept %></li><% end %></ul>
+        <% if result[:more_kept] %><p><%= t(".more_kept") %></p><% end %>
+      </div>
+    </div>
+  <% end %>
+  <% if found.positive? %>
+    <div class="cluster">
+      <% if result[:imported].to_i.positive? %>
+        <%= link_to duplicates_path, class: "btn" do %><%= icon "tidy" %><%= t(".find_duplicates") %><% end %>
+      <% end %>
+      <%= link_to t(".see_people"), all_contacts_path(addressbook_id: @addressbook.id, sort: "recent"), class: "btn" %>
+    </div>
+  <% end %>
 </section>

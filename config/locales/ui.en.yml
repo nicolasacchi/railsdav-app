@@ -1,6 +1,7 @@
 en:
   ui:
-    cancel: "Cancel"
+    # The "no" of the confirmation: "Cancel" would be a word of the page behind it.
+    back: "Go back"
     close: "Close"
     copied: "Copied"
     confirm: "Confirm"
@@ -9,7 +10,7 @@ en:
       text: "The server does not answer. Check your connection and try again."
       again: "Try again"
     call_policy:
-      inherit: "Follow the group or address book"
+      inherit: "Follow the group or address book: “%{choice}”"
     pagination:
       label: "Pages"
       previous: "Back"

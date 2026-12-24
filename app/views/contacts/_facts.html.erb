@@ -10,7 +10,7 @@
           <span class="contact-fact__icon"><%= icon fact.icon unless fact.icon == previous %></span>
           <div class="row__main">
             <p class="contact-fact__label"><%= fact.label %></p>
-            <p class="row__title contact-fact__value"><%= link_to_if fact.href, fact.text, fact.href, (fact.href&.start_with?("http") ? { target: "_blank", rel: "noopener noreferrer" } : {}) %></p>
+            <p class="row__title contact-fact__value"><%= link_to_if fact.href, breakable(fact.text), fact.href, (fact.href&.start_with?("http") ? { target: "_blank", rel: "noopener noreferrer" } : {}) %></p>
             <% if fact.note %><p class="contact-fact__note"><%= fact.note %></p><% end %>
           </div>
           <% if fact.copy %><div class="row__end"><%= render "shared/copy_button", text: fact.copy, label: t("contacts.detail.copy", what: fact.label) %></div><% end %>

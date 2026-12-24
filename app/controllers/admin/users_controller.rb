@@ -45,6 +45,8 @@ module Admin
       if @user.update(user_params)
         # A new password ends that user's sessions; keep the admin's own alive.
         session[:auth] = session_stamp(@user) if @user.id == current_user.id
+        old_address = @user.email_before_last_save if @user.saved_change_to_email?
+        AccountMailer.email_changed(@user, old_address: old_address, by: current_user).deliver_later if old_address.present?
         redirect_to admin_user_path(@user), notice: t(".updated")
       else
         render :edit, status: :unprocessable_content

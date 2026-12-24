@@ -1,24 +1,11 @@
 import { Controller } from "@hotwired/stimulus"
+import { DESKTOP, contactPath, placeInHistory } from "lib/beside_list"
 import { sayNoAnswer, forgetNoAnswer } from "lib/flash"
 
 const KEPT = "contact-list"
-const DESKTOP = "(min-width: 1024px)"
 // Rows that only fly past are not worth a request.
 const SETTLE = 80
 const RETRY = 3000
-
-// The path of a contact's page, or null. Part of the address can come from a
-// crafted link, so nothing else may be loaded into the panel or navigated to.
-function contactPath(href) {
-  if (!href) return null
-  try {
-    const url = new URL(href, location.origin)
-    const contact = url.origin === location.origin && /^\/addressbooks\/[^/]+\/contacts\/[^/]+/.test(url.pathname)
-    return contact ? url.pathname + url.search : null
-  } catch {
-    return null
-  }
-}
 
 // The same for the contact's page and for the ones below it, such as its form.
 // Two books can have contacts of the same address; ?ab= tells them apart.
@@ -62,10 +49,10 @@ export default class extends Controller {
     })
     this.headSize.observe(this.headTarget)
     this.desktop = matchMedia(DESKTOP)
-    this.desktop.addEventListener("change", this.arrange)
+    this.desktop.addEventListener("change", this.resized)
     // Turbo answers a step back to an entry it has marked by replacing the whole
     // page, and it hears of the step first: so no entry of the list keeps its mark.
-    this.place = history.state?.place ?? 0
+    this.place = placeInHistory()
     this.mark(this.state)
     addEventListener("popstate", this.stepped)
     addEventListener("pagehide", this.keepPlace)
@@ -80,7 +67,7 @@ export default class extends Controller {
   disconnect() {
     this.observer?.disconnect()
     this.headSize.disconnect()
-    this.desktop.removeEventListener("change", this.arrange)
+    this.desktop.removeEventListener("change", this.resized)
     removeEventListener("popstate", this.stepped)
     removeEventListener("pagehide", this.keepPlace)
     removeEventListener("scroll", this.scrolled, { capture: true })
@@ -89,6 +76,15 @@ export default class extends Controller {
   }
 
   // ---------- Filling the blocks ----------
+
+  // Without room for both, what is open in the panel goes on as a page of its own,
+  // whose address the browser shows already. A form with changes stays, in the place
+  // of the list (page_contact_list.css).
+  resized = () => {
+    if (!this.desktop.matches && this.openPath && !this.unsavedForm) return location.reload()
+
+    this.arrange()
+  }
 
   arrange = () => {
     this.observer?.disconnect()
@@ -256,7 +252,8 @@ export default class extends Controller {
   }
 
   tellPosition() {
-    this.dispatch("position", { detail: { index: this.position } })
+    const { scrollTop, clientHeight, scrollHeight } = this.scroller
+    this.dispatch("position", { detail: { index: this.position, atEnd: scrollTop + clientHeight >= scrollHeight - 1 } })
   }
 
   jump({ detail: { index } }) {
@@ -313,15 +310,18 @@ export default class extends Controller {
 
   // ---------- The contact beside the list ----------
 
-  // Addresses from before contacts had their own in the list: "/contacts#/addressbooks/…".
+  // "/contacts#/addressbooks/…": from the page of that contact itself (lib/beside_list),
+  // whose place in the history this takes, or an address from before contacts had
+  // their own in the list.
   openAddress() {
     const path = contactPath(location.hash.slice(1))
     if (!path) return
     if (!this.desktop.matches) return location.replace(path)
 
-    this.mark(this.state, this.listUrl)
+    const returning = contactPath(document.referrer) === path
+    this.mark(this.state, returning ? path : this.listUrl)
     this.show(path)
-    this.push(path)
+    if (!returning) this.push(path)
   }
 
   open(event) {
@@ -425,6 +425,13 @@ export default class extends Controller {
     if (!again && !field) heading?.setAttribute("tabindex", "-1")
     const next = again || field || heading
     next?.focus()
+  }
+
+  // Closes the form in the panel, as "Annulla" does. False when there is none.
+  leaveForm() {
+    const cancel = this.detailTarget.querySelector(".contact-form__bar a")
+    cancel?.click()
+    return Boolean(cancel)
   }
 
   // Back to the row of the contact that is open.

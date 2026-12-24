@@ -68,10 +68,11 @@
     .contact-head__title { font-size: 1.75rem; line-height: 2.125rem; }
   }
 
-  .contact-photo-view { position: fixed; inset: 0; width: fit-content; height: fit-content; margin: auto; border-radius: var(--r-2); background: transparent; overflow: hidden; }
-  .contact-photo-view::backdrop { background: var(--shade); }
-  .contact-photo-view button { display: block; cursor: zoom-out; }
-  .contact-photo-view img { display: block; width: min(92vw, 80dvh, 640px); height: auto; max-height: 86dvh; object-fit: contain; }
+  .contact-photo-view { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; border: 0; background: var(--shade); overflow: hidden; }
+  .contact-photo-view:popover-open { display: grid; place-items: center; }
+  .contact-photo-view__around { position: absolute; inset: 0; cursor: zoom-out; }
+  .contact-photo-view > img { position: relative; width: min(92vw, 80dvh, 640px); height: auto; max-height: calc(100dvh - 136px); border-radius: var(--r-2); object-fit: contain; pointer-events: none; }
+  .contact-photo-view__close { position: absolute; top: calc(var(--s-3) + var(--safe-t)); right: calc(var(--s-4) + var(--safe-r)); }
 
   .contact-menu__export { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); min-height: 48px; padding: 0 var(--s-3); }
   .contact-menu__export > span { display: flex; flex: 1; gap: var(--s-3); }

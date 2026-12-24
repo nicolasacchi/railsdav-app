@@ -75,10 +75,10 @@ module UiHelper
   NAV_SECTIONS = {
     contacts: %w[contact_lists contacts contact_photos contact_qrs contact_versions bulk_changes],
     calls: %w[calls auto_contacts],
-    tidy: %w[tidy duplicates trash operations],
+    tidy: %w[tidy duplicates operations],
     addressbooks: %w[addressbooks addressbook_shares contact_groups],
     family: %w[families family_links family_memberships],
-    account: %w[profiles phone_setups]
+    account: %w[profiles phone_setups trash]
   }.flat_map { |section, controllers| controllers.map { |name| [name, section] } }.to_h.freeze
 
   # An icon says nothing to a screen reader unless it has a label.
@@ -105,9 +105,14 @@ module UiHelper
              class: [classes, "avatar--tint-#{contact.id.to_i % AVATAR_TINTS}"], "aria-hidden": true)
   end
 
-  # First letters of the first and the last word; nil for a name without letters.
+  # What follows a name and is none.
+  NAME_SUFFIXES = /(?:[\s,]+(?:(?i:jr|sr|ph\.?\s?d|esq)\.?|II|III|IV))+\s*\z/
+
+  # First letters of the first and the last word, without a title ("Dott.") or what
+  # follows the name ("Jr."); nil for a name without letters.
   def initials(name)
-    words = name.to_s.gsub(/\([^)]*\)/, " ").split.filter_map { |word| word[/\p{L}\p{M}*/] }
+    name = ContactSorting.without_title(name.to_s.gsub(/\([^)]*\)/, " ").sub(/\A[^\p{L}]+/, "")).sub(NAME_SUFFIXES, "")
+    words = name.split.filter_map { |word| word[/\p{L}\p{M}*/] }
     words.values_at(0, words.size > 1 ? -1 : 1).join.upcase.presence
   end
 

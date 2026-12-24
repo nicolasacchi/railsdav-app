@@ -1,0 +1,13 @@
+it:
+  account_mailer:
+    email_changed:
+      subject: "Il tuo indirizzo email su %{site} è cambiato"
+      greeting: "Ciao,"
+      changed: "l'indirizzo email dell'account «%{username}» su %{site} è stato cambiato."
+      changed_by: "%{by} ha cambiato l'indirizzo email del tuo account «%{username}» su %{site}."
+      new_address: "Nuovo indirizzo:"
+      time: "Quando:"
+      time_format: "%-d %B %Y, %H:%M"
+      from_now_on: "Da ora si accede con quello nuovo. Anche il link per una password dimenticata arriva lì e non più qui."
+      mistyped: "C'è un errore di battitura? Correggilo subito nel tuo profilo."
+      not_you: "Non lo volevi? Avvisa subito chi gestisce %{site}: può rimettere l'indirizzo di prima."

@@ -1,6 +1,6 @@
 <%# locals: (numbers:, except: nil) %>
 <% saved = contacts_with_numbers(numbers, except: except) %>
 <% if saved.any? %>
-  <% links = saved.map { |contact| link_to(t("contacts.already_saved.in_book", name: contact.cached_display_name.presence || t("contacts.detail.nameless"), book: contact.addressbook.displayname), addressbook_contact_path(contact.addressbook.uri, contact.uri)) } %>
-  <p class="notice notice--warn"><%= icon "info" %><span class="notice__text"><%= t("contacts.already_saved.html", count: numbers.compact_blank.size, links: safe_join(links, ", ")) %></span></p>
+  <% links = saved.map { |contact| link_to(t("contacts.already_saved.in_book", name: contact_name(contact), book: contact.addressbook.displayname), addressbook_contact_path(contact.addressbook.uri, contact.uri)) } %>
+  <p class="notice notice--warn"><%= icon "info" %><span class="notice__text"><%= t("contacts.already_saved.html", count: saved.size, links: safe_join(links, ", ")) %></span></p>
 <% end %>

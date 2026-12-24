@@ -19,6 +19,10 @@ class AddressbookShare < ApplicationRecord
   scope :public_links, -> { where(user_id: nil, invited_email: nil).where.not(token: nil) }
   scope :accepted, -> { where(status: "accepted") }
   scope :pending, -> { where(status: "pending") }
+  # The invitations +user+ is told of and can decline. Accepting one takes the link
+  # from the mail: anybody can type somebody else's address into a profile, before
+  # that person is invited, and nobody has checked it.
+  scope :awaiting, ->(user) { pending.where(user: user).where("invitation_expires_at IS NULL OR invitation_expires_at >= ?", Time.current) }
   scope :pending_for_email, ->(email) { pending.where(invited_email: email&.strip&.downcase) }
 
   def public_link?

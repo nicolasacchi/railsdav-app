@@ -32,6 +32,8 @@
   .phone-setup__scan { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-5); }
   .phone-setup__scan .qr-code { width: 176px; height: auto; border-radius: var(--r-1); }
   .phone-setup__scan > div { flex: 1 1 16rem; }
+  /* Nobody points a phone at itself: also where the browser does not say what it runs on. */
+  @media (max-width: 767.98px) { .phone-setup__scan { display: none; } }
   .phone-setup__choice > h2 { margin-bottom: var(--s-2); }
   .phone-setup__choice .segmented__item { min-height: 54px; font-size: 1.0625rem; }
 

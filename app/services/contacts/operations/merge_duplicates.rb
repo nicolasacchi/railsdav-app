@@ -62,7 +62,7 @@ module Contacts
       def merge_chosen(ids)
         contacts = own_contacts(ids)
         keeper = contacts.find { |contact| contact.id == @params["keeper_id"] }
-        raise ContactOperation::Error, I18n.t("duplicates.errors.unavailable") if keeper.nil? || contacts.size != ids.size
+        raise ContactOperation::Error, I18n.t("duplicates.errors.gone") if keeper.nil? || contacts.size != ids.size
 
         merge(contacts, keeper)
       rescue Merger::Refused => e

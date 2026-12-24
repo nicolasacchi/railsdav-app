@@ -1,0 +1,22 @@
+<%# What went away together. @counts: how many of each are in the trash. %>
+<%# locals: (operations:) %>
+<div class="panel">
+  <ul class="rows">
+    <% operations.each do |operation| %>
+      <% count, label = @counts.fetch(operation.id), operation_label(operation) %>
+      <li class="row">
+        <div class="row__main">
+          <p class="row__title"><%= link_to label, trash_path(operation: operation.id) %></p>
+          <% if count.positive? %><p class="together__see"><%= link_to see_deleted_words(operation, count), trash_path(operation: operation.id), "aria-label": "#{see_deleted_words(operation, count)}: #{label}" %></p><% end %>
+          <p class="row__sub"><%= call_moment(operation.created_at) %> · <%= trash_time_left(operation.created_at) %></p>
+        </div>
+        <%# Not asked of each one whether that will work: what is here is still deleted. %>
+        <% if operation.status.in?(%w[done failed]) %>
+          <div class="row__end">
+            <%= button_to restore_trash_path, params: { operation_id: operation.id }, class: "btn btn--sm", form: { data: { turbo_confirm: restore_all_question(operation, count) } } do %><%= t("trash.show.restore_all") %><span class="visually-hidden">: <%= label %></span><% end %>
+          </div>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</div>

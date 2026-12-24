@@ -2,6 +2,7 @@
 <%
   limits = listing.filters.except(:sort).keys
   others = limits - [:q]
+  group = listing.chosen_groups.first if (limits - %i[addressbook_id group_id group_name]).empty?
 %>
 <% if nobody_in_list?(listing) %>
   <%= render "contact_lists/start", listing: listing %>
@@ -21,8 +22,8 @@
       </div>
     <% else %>
       <%
-        text = if limits.one? && listing.group_name then t("contact_lists.empty.group", group: listing.group_name)
-               elsif limits == [:group_id] && listing.chosen_groups.any? then t("contact_lists.empty.group", group: listing.chosen_groups.first.name)
+        fillable = group && selectable_list?(listing)
+        text = if group then safe_join([t("contact_lists.empty.group", group: group.name), (t("contact_lists.empty.fill_group") if fillable)].compact, " ")
                elsif limits == [:calls] then t("contact_lists.empty.none_for_calls")
                elsif limits == [:with] && listing.with == "star" then t("contact_lists.empty.no_star")
                else t("contact_lists.empty.none_for_filters")
@@ -30,7 +31,12 @@
       %>
       <%= icon limits == [:with] && listing.with == "star" ? "star" : "users", size: 32 %>
       <p class="empty__text"><%= text %></p>
-      <%= link_to t("contact_lists.show_all"), all_contacts_path, class: "btn", data: { list_link: "clear" } %>
+      <% if fillable %>
+        <%# To the people of the group's book; the anchor starts the selection there. %>
+        <%= link_to t("contact_lists.empty.choose_people"), all_contacts_path(addressbook_id: group.addressbook_id, anchor: "select"), class: "btn btn--primary" %>
+      <% else %>
+        <%= link_to t("contact_lists.show_all"), all_contacts_path, class: "btn", data: { list_link: "clear" } %>
+      <% end %>
     <% end %>
   </div>
 <% end %>

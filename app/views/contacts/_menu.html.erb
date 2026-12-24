@@ -1,4 +1,4 @@
-<%# locals: (contact:, display:, title:, addressbook:, owned:, writable:, groups:, group_names:, books:) %>
+<%# locals: (contact:, display:, title:, addressbook:, owned:, writable:, groups:, group_names:, books:, calls:) %>
 <%# Everything that is not done every day. The entries that open a sheet lead to a
     page, or work as a plain button, where there is no script. %>
 <%
@@ -43,7 +43,7 @@
   <% if writable %>
     <hr class="menu__sep">
     <%= button_to addressbook_contact_path(addressbook.uri, contact.uri, **route), method: :delete, class: "menu__item menu__item--danger",
-          form: { data: { turbo_confirm: owned ? t(".delete_confirm", name: name) : t(".delete_confirm_shared", name: name, username: addressbook.user.username) } } do %><%= icon "trash" %><%= t(".delete") %><% end %>
+          form: { data: { turbo_confirm: owned ? delete_question(t(".delete_confirm", name: name), contact, calls) : t(".delete_confirm_shared", name: name, username: addressbook.user.username) } } do %><%= icon "trash" %><%= t(".delete") %><% end %>
   <% end %>
 </div>
 

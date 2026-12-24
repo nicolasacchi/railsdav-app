@@ -4,6 +4,23 @@ en:
     kinds:
       merge: "Merging duplicates"
       bulk: "Changing several cards"
+      delete_book: "Deleting an address book"
+    changes:
+      move: "Moving to “%{book}”"
+      copy: "Copying to “%{book}”"
+      add_group: "Adding to the group “%{group}”"
+      remove_group: "Removing from the group “%{group}”"
+      call_choice: "Choice for calls: %{choice}"
+      star: "Adding to favourites"
+      unstar: "Removing from favourites"
+      delete: "Deleting contacts"
+      delete_book: "Deleting the address book “%{book}”"
+    deleted_book: "deleted address book"
+
+    index:
+      title: "Done recently"
+      intro: "What you did in the last %{days} days, with “Undo” where there still is a way back."
+      empty: "You have not merged, moved or deleted anything in the last %{days} days."
 
     label:
       running: "%{what}: at work"
@@ -14,8 +31,20 @@ en:
       merged_one:
         one: "%{name}: 1 card merged"
         other: "%{name}: %{count} cards merged"
+      deleted_book:
+        zero: "Address book “%{book}” deleted"
+        one: "Address book “%{book}” deleted with 1 person"
+        other: "Address book “%{book}” deleted with %{number} people"
+      restored_book:
+        zero: "Address book “%{book}” deleted and then restored"
+        one: "Address book “%{book}” deleted with 1 person and then restored"
+        other: "Address book “%{book}” deleted with %{number} people and then restored"
       failed: "%{what}: stopped by an error"
-      undone: "%{what}: undone"
+      undone: "Undone: %{what}"
+      restored_one: "%{name}: contact deleted and then restored"
+      restored:
+        one: "1 contact deleted and then restored"
+        other: "%{number} contacts deleted and then restored"
 
     errors:
       unexpected: "Something went wrong and the work stopped. You can undo what has been done, or try again."
@@ -25,7 +54,9 @@ en:
       waiting: "About to start."
       running_merge: "%{done} of %{total} people"
       running_bulk: "%{done} of %{total} cards"
+      running_delete_book: "%{done} of %{total} people"
       undoing: "%{done} of %{total} cards put back"
+      undoing_book: "The address book is coming back: %{percent}"
       progress: "Progress"
       time_left: "Time left: %{time}."
       may_leave: "You can close this page: the work goes on by itself."
@@ -59,12 +90,39 @@ en:
       undone:
         one: "Undone: 1 card is back as it was."
         other: "Undone: %{number} cards are back as they were."
-      undone_plain: "Undone."
+      restored:
+        zero: "No contact was restored."
+        one: "1 contact restored."
+        other: "%{number} contacts restored."
+      restored_cards:
+        zero: "No card was restored."
+        one: "1 card is back as it was."
+        other: "%{number} cards are back as they were."
       undo_skipped:
         one: "1 card stays as it is now, because it was changed later or can no longer be restored."
         other: "%{number} cards stay as they are now, because they were changed later or can no longer be restored."
+      book_restored:
+        zero: "The address book “%{book}” is back."
+        one: "The address book “%{book}” is back, with 1 person."
+        other: "The address book “%{book}” is back, with %{number} people."
+      emptied:
+        one: "1 card can no longer be brought back, because the Trash was emptied."
+        other: "%{number} cards can no longer be brought back, because the Trash was emptied."
+      emptied_people:
+        one: "1 person can no longer be brought back, because the Trash was emptied."
+        other: "%{number} people can no longer be brought back, because the Trash was emptied."
+      restore_book: "Restore the address book"
+      restore_book_confirm:
+        zero: "Restore the address book “%{book}”?"
+        one: "Restore the address book “%{book}” with 1 person?"
+        other: "Restore the address book “%{book}” with %{number} people?"
+      book_not_shared: "It will not be shared any more: you will have to invite those who saw it again."
       undo: "Undo everything"
       undo_confirm: "Undo everything? The cards go back to what they were, those in the Trash too. Cards changed later stay as they are."
+      restore: "Restore all"
+      restore_confirm:
+        one: "Restore 1 deleted contact?"
+        other: "Restore %{number} deleted contacts?"
       to_contacts: "Go to contacts"
       to_duplicates: "Go on with the duplicates"
 

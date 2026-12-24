@@ -239,6 +239,40 @@ RSpec.describe "Account security", type: :request do
       delete logout_path
       expect(response.headers["Clear-Site-Data"]).to eq('"cache"')
     end
+
+    # lib/session.js compares the two when "back" shows an old page.
+    it "names the session on every page and in a cookie scripts can read, until it is over" do
+      mark_of_page = -> { response.parsed_body.at_css("meta[name=session-mark]")&.[]("content") }
+      get login_path
+      expect([mark_of_page.call, cookies["_railsdav_app_mark"].presence]).to eq([nil, nil])
+
+      login_as(user)
+      expect(Array(response.headers["Set-Cookie"]).join("\n")[/^_railsdav_app_mark=.*/]).not_to match(/httponly/i)
+      get tidy_path
+      first = mark_of_page.call
+      expect(first).to be_present.and eq(cookies["_railsdav_app_mark"])
+
+      delete logout_path
+      # Not merely gone, as after the browser was closed: whoever stays signed in still is then.
+      expect(cookies["_railsdav_app_mark"]).to eq("out")
+      get login_path
+      expect([mark_of_page.call, cookies["_railsdav_app_mark"]]).to eq([nil, "out"])
+      login_as(create(:user))
+      get tidy_path
+      expect(mark_of_page.call).to eq(cookies["_railsdav_app_mark"])
+      expect(mark_of_page.call).not_to eq(first)
+
+      # A page without its cookie would leave for the login again and again.
+      cookies.delete("_railsdav_app_mark")
+      get tidy_path
+      expect(cookies["_railsdav_app_mark"]).to eq(mark_of_page.call)
+    end
+
+    it "shows no login form to somebody who is signed in" do
+      login_as(user)
+      get login_path
+      expect(response).to redirect_to(all_contacts_path)
+    end
   end
 
   describe "changing the email address" do
@@ -260,11 +294,13 @@ RSpec.describe "Account security", type: :request do
       expect(user.reload.email).not_to eq("attacker@example.com")
     end
 
-    it "works with the current password" do
+    it "works with the current password, and tells the old address" do
+      old_address = user.email
       patch profile_path, params: { user: { email: "moved@example.com" }, current_password: "password123" }
 
       expect(response).to redirect_to(edit_profile_path)
       expect(user.reload.email).to eq("moved@example.com")
+      expect(ActionMailer::Base.deliveries.last).to have_attributes(to: [old_address], subject: /has changed/)
     end
 
     it "does not ask for the password when the email is left as it is" do

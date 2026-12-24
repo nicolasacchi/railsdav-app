@@ -4,6 +4,23 @@ it:
     kinds:
       merge: "Unione dei doppioni"
       bulk: "Modifica di più schede"
+      delete_book: "Eliminazione di una rubrica"
+    changes:
+      move: "Spostamento in «%{book}»"
+      copy: "Copia in «%{book}»"
+      add_group: "Aggiunta al gruppo «%{group}»"
+      remove_group: "Uscita dal gruppo «%{group}»"
+      call_choice: "Scelta per le chiamate: %{choice}"
+      star: "Aggiunta ai preferiti"
+      unstar: "Uscita dai preferiti"
+      delete: "Eliminazione di contatti"
+      delete_book: "Eliminazione della rubrica «%{book}»"
+    deleted_book: "rubrica eliminata"
+
+    index:
+      title: "Fatto di recente"
+      intro: "Quello che hai fatto negli ultimi %{days} giorni. C'è «Annulla» dove si può ancora tornare indietro."
+      empty: "Negli ultimi %{days} giorni non hai unito, spostato o eliminato nulla."
 
     label:
       running: "%{what} in corso"
@@ -14,8 +31,20 @@ it:
       merged_one:
         one: "%{name}: 1 scheda unita"
         other: "%{name}: %{count} schede unite"
+      deleted_book:
+        zero: "Rubrica «%{book}» eliminata"
+        one: "Rubrica «%{book}» eliminata con 1 persona"
+        other: "Rubrica «%{book}» eliminata con %{number} persone"
+      restored_book:
+        zero: "Rubrica «%{book}» eliminata e poi ripristinata"
+        one: "Rubrica «%{book}» eliminata con 1 persona e poi ripristinata"
+        other: "Rubrica «%{book}» eliminata con %{number} persone e poi ripristinata"
       failed: "%{what}: interrotta da un errore"
-      undone: "%{what}: annullata"
+      undone: "Annullato: %{what}"
+      restored_one: "%{name}: contatto eliminato e poi ripristinato"
+      restored:
+        one: "1 contatto eliminato e poi ripristinato"
+        other: "%{number} contatti eliminati e poi ripristinati"
 
     errors:
       unexpected: "Qualcosa è andato storto e il lavoro si è fermato. Puoi annullare quello che è stato fatto, oppure riprovare."
@@ -25,7 +54,9 @@ it:
       waiting: "Sto per cominciare."
       running_merge: "%{done} persone su %{total}"
       running_bulk: "%{done} schede su %{total}"
+      running_delete_book: "%{done} persone su %{total}"
       undoing: "Rimesse a posto %{done} schede su %{total}"
+      undoing_book: "La rubrica sta tornando: %{percent}"
       progress: "Avanzamento"
       time_left: "Manca ancora: %{time}."
       may_leave: "Puoi chiudere questa pagina: il lavoro continua da solo."
@@ -59,12 +90,39 @@ it:
       undone:
         one: "Annullato: 1 scheda è tornata com'era."
         other: "Annullato: %{number} schede sono tornate com'erano."
-      undone_plain: "Annullato."
+      restored:
+        zero: "Non è stato ripristinato nessun contatto."
+        one: "1 contatto ripristinato."
+        other: "%{number} contatti ripristinati."
+      restored_cards:
+        zero: "Non è stata ripristinata nessuna scheda."
+        one: "1 scheda è tornata com'era."
+        other: "%{number} schede sono tornate com'erano."
       undo_skipped:
         one: "1 scheda è rimasta com'è ora, perché è stata modificata dopo o non si può più ripristinare."
         other: "%{number} schede sono rimaste come sono ora, perché sono state modificate dopo o non si possono più ripristinare."
+      book_restored:
+        zero: "La rubrica «%{book}» è tornata."
+        one: "La rubrica «%{book}» è tornata, con 1 persona."
+        other: "La rubrica «%{book}» è tornata, con %{number} persone."
+      emptied:
+        one: "1 scheda non si può più recuperare, perché il Cestino è stato svuotato."
+        other: "%{number} schede non si possono più recuperare, perché il Cestino è stato svuotato."
+      emptied_people:
+        one: "1 persona non si può più recuperare, perché il Cestino è stato svuotato."
+        other: "%{number} persone non si possono più recuperare, perché il Cestino è stato svuotato."
+      restore_book: "Ripristina la rubrica"
+      restore_book_confirm:
+        zero: "Ripristinare la rubrica «%{book}»?"
+        one: "Ripristinare la rubrica «%{book}» con 1 persona?"
+        other: "Ripristinare la rubrica «%{book}» con %{number} persone?"
+      book_not_shared: "Non sarà più condivisa: dovrai invitare di nuovo chi la vedeva."
       undo: "Annulla tutto"
       undo_confirm: "Annullare tutto? Le schede tornano com'erano prima, anche quelle nel Cestino. Quelle modificate dopo restano come sono."
+      restore: "Ripristina tutti"
+      restore_confirm:
+        one: "Ripristinare 1 contatto eliminato?"
+        other: "Ripristinare %{number} contatti eliminati?"
       to_contacts: "Vai ai contatti"
       to_duplicates: "Continua con i doppioni"
 

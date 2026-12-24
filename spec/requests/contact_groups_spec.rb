@@ -32,6 +32,19 @@ RSpec.describe "Contact Groups", type: :request do
       }.not_to change(ContactGroup, :count)
     end
 
+    it "refuses a name that differs in capitals only, also for a rename, but lets a group change its own" do
+      tennis = create(:contact_group, addressbook: addressbook, name: "Tennis")
+      other = create(:contact_group, addressbook: addressbook, name: "Città")
+
+      post addressbook_groups_path(addressbook.uri), params: { name: " tennis" }
+      expect(flash[:alert]).to eq('There is already a group "Tennis".')
+      patch addressbook_group_path(addressbook.uri, tennis), params: { name: "CITTÀ" }
+      expect(flash[:alert]).to eq('There is already a group "Città".')
+      patch addressbook_group_path(addressbook.uri, other), params: { name: "CITTÀ" }
+
+      expect(addressbook.contact_groups.pluck(:name)).to contain_exactly("Tennis", "CITTÀ")
+    end
+
     it "returns to the groups, at the new one" do
       post addressbook_groups_path(addressbook.uri), params: { name: "Work" }
       group = addressbook.contact_groups.find_by!(name: "Work")
@@ -132,6 +145,45 @@ RSpec.describe "Contact Groups", type: :request do
       buttons = row.css("button[name=call_screening_policy]")
       expect(buttons.map { |button| button["value"] }).to eq(["allow", "screen", "voicemail", "block", ""])
       expect(buttons.select { |button| button["aria-pressed"] == "true" }.map { |button| button["value"] }).to eq(["block"])
+    end
+
+    describe "of a list for the phone" do
+      let(:list) { addressbook.contact_groups.find_by!(name: "☎ Block") }
+
+      before { CallLists.create!(addressbook) }
+
+      def sheet
+        get addressbook_path(addressbook.uri, section: "groups")
+        Nokogiri::HTML(response.body).at_css("#edit-group-#{list.id}")
+      end
+
+      it "is what its name says and cannot be changed" do
+        expect(sheet.text).to include("always does what its name says")
+        expect(sheet.css("[name=call_screening_policy]")).to be_empty
+
+        ["allow", ""].each { |value| choose(value, of: list) }
+        expect(flash[:alert]).to include("cannot be changed")
+        expect(list.reload.call_screening_policy).to eq("block")
+      end
+
+      it "is put right with a button where it had been changed" do
+        list.update!(call_screening_policy: "allow")
+        form = sheet.at_css("form:has([name=call_screening_policy])")
+
+        choose(form.at_css("[name=call_screening_policy]")["value"], of: list)
+        expect(list.reload.call_screening_policy).to eq("block")
+      end
+
+      it "is free once the list has a name of its own, and follows a name of that kind" do
+        patch addressbook_group_path(addressbook.uri, list), params: { name: "Call centres" }
+        group = addressbook.contact_groups.find_by!(name: "Call centres")
+        expect(group.call_screening_policy).to eq("block")
+        choose("voicemail", of: group)
+        expect(group.reload.call_screening_policy).to eq("voicemail")
+
+        patch addressbook_group_path(addressbook.uri, group), params: { name: "☎ Blocca" }
+        expect(group.reload.call_screening_policy).to eq("block")
+      end
     end
 
     it "is neither offered nor accepted for the groups the server manages, even empty ones" do

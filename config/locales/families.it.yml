@@ -27,7 +27,7 @@ it:
       owner: "Questa famiglia l'hai creata tu: non puoi lasciarla, puoi solo eliminarla."
     sharing:
       calls: "Se un tuo contatto chiama un familiare che non ha il suo numero, il familiare riceve una copia della scheda e sa chi è. Vale anche al contrario."
-      private: "Nessuno può sfogliare le rubriche degli altri. Le tue note e i contatti che blocchi non vengono mai copiati."
+      private: "La famiglia non può sfogliare le tue rubriche; chi inviti in una rubrica sì. Le tue note e i contatti che blocchi non vengono mai copiati."
       leave: "Puoi uscire quando vuoi. Le copie restano a chi le ha già ricevute."
       details: "Tutti i dettagli"
     invite:
@@ -42,7 +42,10 @@ it:
       whatsapp: "Invia con WhatsApp"
       message: "Entra nella mia famiglia su %{site}, così sappiamo sempre chi ci chiama:"
       copy: "Copia"
-      validity: "Vale fino a %{date}, per tutti quelli per cui c'è posto."
+      validity: "Vale fino a %{date}."
+      places:
+        one: "Può usarlo ancora una persona, poi la famiglia è al completo."
+        other: "Possono usarlo più persone: c'è posto per altre %{count}."
       shown_once: "Lo vedi solo adesso: se poi ti serve ancora, ne crei un altro."
       active: "L'ultimo invito vale fino a %{date}. Non si può rivedere: se non ce l'hai più, creane un altro."
       replace: "Crea un nuovo invito"
@@ -74,6 +77,7 @@ it:
       options_for: "Opzioni per %{user}"
       remove: "Rimuovi dalla famiglia"
       confirm_remove: "Rimuovere %{user} dalla famiglia? I contatti già copiati restano dove sono."
+      confirm_remove_and_link_off: "Rimuovere %{user} dalla famiglia? I contatti già copiati restano dove sono. Smette di funzionare anche l'ultimo invito, così non può usarlo per rientrare."
       cancel_invitation: "Annulla l'invito"
       confirm_cancel: "Annullare l'invito per %{user}?"
       pending_invitations:
@@ -89,7 +93,8 @@ it:
       book_encrypted: "Cifrata, mai condivisa"
       book_shared: "Condivisa"
       book_not_shared: "Non condivisa"
-      shared_with_me: "Contatti condivisi con me"
+      from_family: "Contatti arrivati dalla famiglia"
+      from_family_hint: "Chi ti ha chiamato e un familiare conosce. Li trovi in «Chiamate»."
       connect_phone: "Collega il telefono"
       connect_phone_hint: "Per avere i tuoi contatti nella rubrica del telefono."
       delete_button: "Elimina la famiglia"
@@ -108,7 +113,7 @@ it:
     show:
       title: "%{owner} ti invita in famiglia"
       family: "Entri in «%{family}» su %{site}."
-      meaning: "Quando un contatto di uno di voi chiama un altro, chi riceve la chiamata ottiene la scheda e sa chi è. Nessuno può sfogliare la rubrica degli altri, e puoi uscire quando vuoi."
+      meaning: "Quando un contatto di uno di voi chiama un altro, chi riceve la chiamata ottiene la scheda e sa chi è. La famiglia non può sfogliare le tue rubriche, e puoi uscire quando vuoi."
       what_is_shared: "Cosa si condivide"
       already_member: "Fai già parte di questa famiglia."
       to_family: "Vai alla pagina Famiglia"

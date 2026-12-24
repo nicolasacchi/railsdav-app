@@ -16,6 +16,28 @@ module AddressbooksHelper
     t("addressbooks.people", count: count, number: number_with_delimiter(count))
   end
 
+  # What deleting the book means, in sentences: for its people and for the cards of
+  # it that are in the trash.
+  def book_deletion_report(book, people)
+    heir = book.heir
+    deleted = ContactVersion.deletions.not_restored
+    # Without another book to keep it, also what this one keeps of deleted books is lost.
+    deleted = heir ? deleted.of_book(book) : deleted.where(addressbook_id: book.id)
+    in_trash, encrypted = deleted.where.not(id: deleted.group_cards.select(:id)).group(:encrypted).count.values_at(false, true).map(&:to_i)
+    count = ->(key, number, **texts) { t("addressbooks.deletion.#{key}", count: number, number: number_with_delimiter(number), **texts) if number.positive? }
+    days = ContactVersion::KEPT_FOR.in_days.to_i
+
+    sentences =
+      if heir
+        [count.("people_kept", people, days: days), count.("trash_kept", in_trash), count.("trash_lost", encrypted),
+         (t("addressbooks.deletion.restored_to", book: heir.displayname) if people + in_trash > 0)]
+      else
+        [count.("people_lost", people), count.("trash_lost", in_trash + encrypted),
+         (t("addressbooks.deletion.#{book.encryption_enabled? ? "encrypted" : "only_book"}") if people + in_trash > 0)]
+      end
+    sentences.compact.presence || [t("addressbooks.deletion.empty")]
+  end
+
   # Who else sees the book: names while they are few. Invitations that nobody
   # has accepted yet do not count.
   def shared_with(shares)
@@ -23,6 +45,13 @@ module AddressbooksHelper
     return if names.empty?
 
     names.size > 2 ? t("addressbooks.shared_with_many", count: names.size) : t("addressbooks.shared_with", names: names.to_sentence)
+  end
+
+  # What the password of a book opens besides that book, in a sentence; nil when
+  # nobody shares anything with the user.
+  def also_opened_by_password
+    books = current_user.shared_addressbooks.order(:displayname).pluck(:displayname)
+    t("addressbooks.also_opened", count: books.size, names: books.map { |name| t("addressbooks.quoted", name: name) }.to_sentence) if books.any?
   end
 
   # A group that decides calls and is a list on the phone too, so that people can

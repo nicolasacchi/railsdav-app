@@ -58,7 +58,7 @@ module CardDav
         addressbook = find_addressbook(context)
         return not_found unless addressbook
 
-        addressbook.destroy!
+        Contacts::Operations::DeleteBook.run!(book: addressbook, user: context.user, source: "dav")
         empty_response(204)
       end
     end

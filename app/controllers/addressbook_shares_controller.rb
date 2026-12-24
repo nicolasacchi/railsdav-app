@@ -3,6 +3,7 @@ class AddressbookSharesController < ApplicationController
   rate_limit to: 30, within: 1.hour, only: :create, by: -> { current_user.id },
              with: -> { redirect_to addressbooks_path, alert: t("family_memberships.create.too_many") }
 
+  before_action :decline, only: :destroy
   before_action :set_addressbook
 
   def create
@@ -17,13 +18,15 @@ class AddressbookSharesController < ApplicationController
     end
 
     permission = %w[read write].include?(params[:permission]) ? params[:permission] : "read"
-    existing_user = User.find_by(email: email)
-
-    if existing_user
-      share_with_existing_user(existing_user, email, permission)
-    else
-      invite_new_user(email, permission)
+    invitee = User.find_by(email: email)
+    accepted = @addressbook.shares.accepted.find_by(user: invitee) if invitee
+    if accepted
+      accepted.update!(permission: permission)
+      return redirect_to sharing_page, notice: t(".permission_updated.#{permission}", name: invitee.username)
     end
+
+    again = invite(email, invitee, permission)
+    redirect_to sharing_page, notice: t(again ? ".sent_again" : ".sent", email: email)
   end
 
   def destroy
@@ -47,6 +50,14 @@ class AddressbookSharesController < ApplicationController
 
   private
 
+  # The same address for whoever was invited: they do not own the book.
+  def decline
+    invitation = AddressbookShare.awaiting(current_user).find_by(id: params[:id]) or return
+
+    invitation.destroy
+    redirect_to addressbooks_path, notice: t(".declined", addressbook: invitation.addressbook.displayname)
+  end
+
   def sharing_page
     addressbook_path(@addressbook.uri, section: "sharing")
   end
@@ -55,48 +66,26 @@ class AddressbookSharesController < ApplicationController
     @addressbook = current_user.addressbooks.find_by!(uri: params[:addressbook_uri] || params[:uri])
   end
 
-  def share_with_existing_user(user, email, permission)
-    existing_share = @addressbook.shares.find_by(user: user, status: "accepted")
-    if existing_share
-      existing_share.update!(permission: permission)
-      return redirect_to sharing_page, notice: t(".permission_updated.#{permission}", name: user.username)
+  # Returns whether there was an invitation already. A person has one for each book,
+  # also when their address is another one by now: it goes to the new address. +invitee+
+  # is nil when nobody has registered the address.
+  def invite(email, invitee, permission)
+    pending = @addressbook.shares.pending
+    share = if invitee
+      pending.find_by(user: invitee) || pending.find_by(invited_email: email, user: nil)
+    else
+      pending.find_by(invited_email: email)
     end
+    again = share.present?
+    share ||= @addressbook.shares.new(status: "pending")
 
-    pending = @addressbook.shares.find_by(invited_email: email, status: "pending")
-    if pending
-      pending.update!(permission: permission, invitation_sent_at: Time.current)
-      pending.regenerate_invitation_token!
-      ShareMailer.invitation_existing_user(pending).deliver_later
-      return redirect_to sharing_page, notice: t(".sent_again", email: email)
+    AddressbookShare.transaction do
+      share.update!(user: invitee || share.user, invited_email: email, permission: permission, invitation_sent_at: Time.current)
+      # One from before the address was registered, beside the person's own.
+      pending.where(invited_email: email, user: nil).where.not(id: share.id).destroy_all if invitee
+      share.regenerate_invitation_token! if again
     end
-
-    share = @addressbook.shares.create!(
-      user: user,
-      invited_email: email,
-      permission: permission,
-      status: "pending",
-      invitation_sent_at: Time.current
-    )
-    ShareMailer.invitation_existing_user(share).deliver_later
-    redirect_to sharing_page, notice: t(".sent", email: email)
-  end
-
-  def invite_new_user(email, permission)
-    pending = @addressbook.shares.find_by(invited_email: email, status: "pending")
-    if pending
-      pending.update!(permission: permission, invitation_sent_at: Time.current)
-      pending.regenerate_invitation_token!
-      ShareMailer.invitation_new_user(pending).deliver_later
-      return redirect_to sharing_page, notice: t(".sent_again", email: email)
-    end
-
-    share = @addressbook.shares.create!(
-      invited_email: email,
-      permission: permission,
-      status: "pending",
-      invitation_sent_at: Time.current
-    )
-    ShareMailer.invitation_new_user(share).deliver_later
-    redirect_to sharing_page, notice: t(".sent", email: email)
+    (invitee ? ShareMailer.invitation_existing_user(share) : ShareMailer.invitation_new_user(share)).deliver_later
+    again
   end
 end

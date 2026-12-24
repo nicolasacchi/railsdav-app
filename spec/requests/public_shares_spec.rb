@@ -57,6 +57,15 @@ RSpec.describe "PublicShares", type: :request do
         expect(response.parsed_body.at_css("main").text).not_to include("Block")
       end
 
+      it "says what kind of number each is" do
+        create(:contact, addressbook: addressbook, uri: "fax.vcf",
+                         vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:fax\r\nFN:Office\r\nTEL;TYPE=CELL:+393331000793\r\nTEL;TYPE=FAX:+390212345678\r\nEND:VCARD\r\n")
+        get public_share_path(share.token)
+
+        numbers = response.parsed_body.css(%(.public-person:has([href$="contact=fax.vcf&download=vcf"]) .menu__item span + span))
+        expect(numbers.map(&:text)).to eq(%w[Mobile Fax])
+      end
+
       it "finds people by name and number, never by group" do
         get public_share_path(share.token, q: "rossi")
         expect(names).to eq(["Ann Rossi"])

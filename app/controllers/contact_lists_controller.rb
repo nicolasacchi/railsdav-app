@@ -15,9 +15,12 @@ class ContactListsController < ApplicationController
   end
 
   # The rows of a page. With ?parts=, everything on the page that depends on the
-  # filters, with the rows of that page in it: for a search while typing.
+  # filters, with the rows of that page in it: for a search while typing. With
+  # ?places=1, only who is in the list.
   def rows
-    if params[:parts].present?
+    if params[:places].present?
+      render json: @listing.places
+    elsif params[:parts].present?
       page = params[:parts].to_i.clamp(1, @listing.pages)
       render partial: "contact_lists/parts", locals: { listing: @listing, page: page, rows: @listing.page(page) }
     else

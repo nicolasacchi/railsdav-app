@@ -1,14 +1,19 @@
 # Contacts the user has more than once, in their own readable books. The clear
 # cases are one decision, the doubtful ones are shown one by one: +page+ is the
-# place among them.
+# place among them. With +ids+ it is about the contacts chosen in the list, who
+# need not look alike nor be in one book.
 class DuplicatesController < ApplicationController
   EXAMPLES = 3
-  # How many people are looked at to find three that show something.
+  # Of so many people those that show something come first.
   EXAMPLE_POOL = 24
+  # More cards than this nobody can compare.
+  MOST_CHOSEN = 10
 
   before_action :set_books
 
   def index
+    return compare_chosen if params[:ids].present?
+
     @running = running_merge
     @safe, doubtful = clusters.partition(&:safe?)
     @doubtful_count = doubtful.size
@@ -20,19 +25,17 @@ class DuplicatesController < ApplicationController
     render :review if @cluster
   end
 
-  # Also for contacts selected in the list, which leaves the choice of the keeper
-  # to us.
   def merge
     contacts = submitted_contacts
-    keeper = params[:keeper_id].present? ? contacts.find { |contact| contact.id == params[:keeper_id].to_i } : best_keeper(contacts)
-    return refuse(:unavailable) if keeper.nil? || contacts.size < 2
+    keeper = contacts.find { |contact| contact.id == params[:keeper_id].to_i }
+    return refuse(missing_reason) if keeper.nil? || contacts.size < 2
     return refuse(:other_books) unless right_book?(contacts, keeper)
 
     operation = ContactOperation.run!(
       user: current_user, kind: "merge", total: 1,
       params: { clusters: [ contacts.map(&:id) ], keeper_id: keeper.id, **kept_options }
     )
-    redirect_to page_before, notice: t(".merged", count: contacts.size, name: helpers.duplicate_name(keeper.reload)), flash: { undo_operation_id: operation.id }
+    redirect_to page_before, notice: t(".merged", count: contacts.size, name: helpers.contact_name(keeper.reload)), flash: { undo_operation_id: operation.id }
   rescue ContactOperation::Error => e
     redirect_to page_before, alert: e.message
   end
@@ -54,7 +57,7 @@ class DuplicatesController < ApplicationController
   # With +undo+ the contacts may be one person again.
   def dismiss
     contacts = submitted_contacts
-    return refuse(:unavailable) if contacts.size < 2
+    return refuse(missing_reason) if contacts.size < 2
 
     ids = contacts.map(&:id)
     if params[:undo]
@@ -68,6 +71,22 @@ class DuplicatesController < ApplicationController
 
   private
 
+  # The contacts chosen in the list. Of several books the user picks the one the
+  # person stays in; first the one of the card that would be proposed.
+  def compare_chosen
+    contacts = submitted_contacts
+    return refuse(missing_reason) if contacts.size < 2
+    return refuse(:too_many) if contacts.size > MOST_CHOSEN
+
+    ActiveRecord::Associations::Preloader.new(records: contacts, associations: Contacts::Duplicates::PRELOADED).call
+    @contacts = contacts
+    @back = url_from(params[:return_to]) || all_contacts_path
+    @their_books = @books.select { |book| contacts.any? { |contact| contact.addressbook_id == book.id } }
+    @across_books = @their_books.many?
+    @book = (@their_books.find { |book| book.id == params[:book].to_i } || helpers.proposed_keeper(contacts, nil).addressbook if @across_books)
+    render :chosen
+  end
+
   def running_merge
     ContactOperation.where(user: current_user, kind: "merge", status: %w[pending running]).recent.first
   end
@@ -79,17 +98,20 @@ class DuplicatesController < ApplicationController
     render :decision
   end
 
-  # Three of the clear cases, those first in which no card says all that the
-  # others say: exact copies show little. +examples+ asks for others.
+  # Three of the clear cases. In every pool those come first in which no card says
+  # all that the others say: exact copies show little. +examples+ asks for the next
+  # three, until every person has been one.
   def examples
-    pools = @safe.each_slice(EXAMPLE_POOL).to_a
-    pool = pools[params[:examples].to_i % pools.size]
+    sets = @safe.size.fdiv(EXAMPLES).ceil
+    @first_example = params[:examples].to_i.modulo(sets) * EXAMPLES
+    pool = @safe.each_slice(EXAMPLE_POOL).to_a[@first_example / EXAMPLE_POOL]
     words = Contact.where(id: pool.flat_map(&:contact_ids)).pluck(:id, :search_phone_digits, :search_content_text)
                    .to_h { |id, *texts| [ id, texts.join(" ").split.to_set ] }
-    pool.max_by(EXAMPLES) do |cluster|
+    richest = pool.each_with_index.sort_by do |cluster, index|
       cards = words.values_at(*cluster.contact_ids).compact
-      cards.reduce(Set.new, :|).size - cards.map(&:size).max.to_i
+      [ cards.map(&:size).max.to_i - cards.reduce(Set.new, :|).size, index ]
     end
+    richest.slice(@first_example % EXAMPLE_POOL, EXAMPLES).map(&:first)
   end
 
   # +@book+ is the one looked at (nil: each of them), or with +@across_books+ the
@@ -109,9 +131,28 @@ class DuplicatesController < ApplicationController
 
   # Empty unless all of them are still there and the user's.
   def submitted_contacts
-    ids = Array(params[:ids]).map(&:to_i).uniq
+    ids = submitted_ids
     contacts = Contact.individuals.unencrypted.non_bootstrap.where(id: ids, addressbook_id: @books.map(&:id)).order(:id).to_a
     contacts.size == ids.size ? contacts : []
+  end
+
+  # From the list in one value: "12,34".
+  def submitted_ids
+    Array(params[:ids]).flat_map { |value| value.to_s.split(",") }.map(&:to_i).uniq
+  end
+
+  # Why not all of the submitted contacts can be merged: only what is known. Those
+  # of strangers are as good as gone.
+  def missing_reason
+    ids = submitted_ids
+    return :too_few if ids.size < 2
+
+    missing = ids - Contact.where(id: ids, addressbook_id: current_user.addressbooks.select(:id)).ids
+    if missing.empty? then :unreadable
+    elsif Contact.exists?(id: missing, addressbook_id: current_user.accepted_addressbook_shares.select(:addressbook_id)) then :not_yours
+    elsif ContactVersion.restorable_for(current_user).exists?(contact_id: missing, source: "merge") then :merged
+    else :gone
+    end
   end
 
   # Within one book nobody disappears from another; across books the contact that
@@ -119,10 +160,6 @@ class DuplicatesController < ApplicationController
   def right_book?(contacts, keeper)
     books = contacts.map(&:addressbook_id).uniq
     @across_books ? keeper.addressbook_id == @book.id || books.exclude?(@book.id) : books.one?
-  end
-
-  def best_keeper(contacts)
-    Contacts::Merger.best_keeper(contacts, to: (@book if @across_books))
   end
 
   def refuse(reason)

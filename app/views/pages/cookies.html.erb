@@ -4,7 +4,7 @@
   <h2 id="used"><%= t(".used.heading") %></h2>
   <p><%= t(".used.intro") %></p>
 
-  <% { "_railsdav_app_session" => "session", "_railsdav_app_stay" => "stay" }.each do |name, key| %>
+  <% { "_railsdav_app_session" => "session", "_railsdav_app_mark" => "mark", "_railsdav_app_stay" => "stay" }.each do |name, key| %>
     <dl class="facts">
       <dt><%= t(".used.columns.name") %></dt>
       <dd><code><%= name %></code></dd>

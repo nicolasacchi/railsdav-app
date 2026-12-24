@@ -4,7 +4,6 @@ en:
       export_filename: "contacts"
       problems:
         nothing_chosen: "Choose at least one contact first."
-        list_changed: "The list changed while you were choosing, so nothing was done. Check the filters and choose again."
         no_book: "You cannot write to that address book. Choose another one."
         no_group: "Choose a group or type the name of a new one."
         no_choice: "Choose one of the options for calls."
@@ -34,6 +33,7 @@ en:
       delete:
         one: "1 contact deleted."
         other: "%{count} contacts deleted."
+      delete_one: "%{name}: contact deleted."
     skipped:
       gone:
         one: "1 is no longer there."

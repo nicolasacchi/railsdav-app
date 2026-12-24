@@ -1,5 +1,6 @@
 <%# locals: (listing:) %>
-<% if listing.count.positive? && listing.by_name? %>
+<%# Not for a search: it finds few, and most letters would lead nowhere. %>
+<% if listing.count.positive? && listing.by_name? && listing.query.empty? %>
   <nav class="letter-index" aria-label="<%= t("contact_lists.letters.label") %>" data-controller="letter-index"
        data-action="pointerdown->letter-index#press pointermove->letter-index#slide pointerup->letter-index#release
                     pointercancel->letter-index#release contextmenu->letter-index#menu click->letter-index#choose keydown->letter-index#move

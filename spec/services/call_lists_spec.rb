@@ -46,14 +46,15 @@ RSpec.describe CallLists do
     expect(choices.keys).to contain_exactly("☎ Fallo passare", "☎ Segreteria", "☎ Blocca")
   end
 
-  it "leaves a list alone that the user renamed or gave another choice" do
+  it "leaves a renamed list alone, and lets the others do what their names say again" do
     described_class.create!(addressbook)
     card = card_of("☎ Block")
     card.update!(vcard_data: card.vcard_data.gsub("☎ Block", "Call centres"))
-    addressbook.contact_groups.find_by!(name: "☎ Voicemail").update!(call_screening_policy: nil)
+    addressbook.contact_groups.find_by!(name: "Call centres").update!(call_screening_policy: "screen")
+    addressbook.contact_groups.find_by!(name: "☎ Voicemail").update!(call_screening_policy: "allow")
 
-    expect(described_class.create!(addressbook)).to eq([])
-    expect(choices).to eq("☎ Let through" => "allow", "☎ Voicemail" => nil, "Call centres" => "block")
+    expect(described_class.create!(addressbook).map(&:name)).to eq(["☎ Voicemail"])
+    expect(choices).to eq("☎ Let through" => "allow", "☎ Voicemail" => "voicemail", "Call centres" => "screen")
   end
 
   it "brings back only the list that was deleted" do

@@ -25,8 +25,11 @@
     <div class="contact-head__photo">
       <% if photo %>
         <button type="button" popovertarget="card-photo" aria-label="<%= t(".photo_enlarge") %>"><%= avatar(contact, size: :lg) %></button>
-        <div class="contact-photo-view" id="card-photo" popover>
-          <button type="button" popovertarget="card-photo" popovertargetaction="hide" aria-label="<%= t(".photo_close") %>"><%= image_tag photo, alt: title, loading: "lazy" %></button>
+        <%# As large as the window: a tap anywhere lands on it and closes it. %>
+        <div class="contact-photo-view" id="card-photo" popover role="dialog" aria-label="<%= title %>" data-contact-page-target="photo" data-action="toggle->contact-page#photoToggled">
+          <button type="button" class="contact-photo-view__around" popovertarget="card-photo" popovertargetaction="hide" tabindex="-1" aria-hidden="true"></button>
+          <%= image_tag photo, alt: title, loading: "lazy" %>
+          <button type="button" class="btn btn--icon contact-photo-view__close" popovertarget="card-photo" popovertargetaction="hide" autofocus aria-label="<%= t(".photo_close") %>"><%= icon "x" %></button>
         </div>
       <% else %>
         <%= contact_picture(contact, display) %>
@@ -43,11 +46,11 @@
         <%= link_to edit_addressbook_contact_path(addressbook.uri, contact.uri, **route), class: "btn contact-head__edit" do %><%= icon "pencil" %><%= t(".edit") %><% end %>
       <% end %>
       <%= render "contacts/menu", contact: contact, display: display, title: (title unless stand_in && display.nil?), addressbook: addressbook, owned: owned, writable: writable,
-                 groups: groups, group_names: group_names, books: books %>
+                 groups: groups, group_names: group_names, books: books, calls: calls %>
     </div>
 
     <div class="contact-head__name">
-      <%= contact_heading title, class: ["contact-head__title", ("is-stand-in" if stand_in)] %>
+      <%= contact_heading breakable(title), class: ["contact-head__title", ("is-stand-in" if stand_in)] %>
       <% if work.present? %><p class="contact-head__work"><%= work %></p><% end %>
       <% if calling.present? %><p class="contact-head__line"><%= calling %></p><% end %>
       <% if spoken.present? %><p class="contact-head__line"><%= t(".phonetic", name: spoken) %></p><% end %>
@@ -74,12 +77,13 @@
     <% if owned && (display.phones.any? || contact.call_screening_policy) %>
       <% screening = contact.effective_screening %>
       <section class="panel">
-        <% if auto_contact %><%= render "contacts/review", auto_contact: auto_contact, contact: contact, addressbook: addressbook, title: title %><% end %>
+        <% if auto_contact %><%= render "contacts/review", auto_contact: auto_contact, contact: contact, addressbook: addressbook, title: title, calls: calls %><% end %>
         <%= render "shared/call_policy",
                    url: call_policy_addressbook_contact_path(addressbook.uri, contact.uri),
                    own: (call_choice(contact) unless screening.automatic?), effective: screening.policy,
                    source: screening.automatic? ? "automatic" : screening.source,
                    source_name: { "group" => screening.group, "addressbook" => addressbook.displayname }[screening.source],
+                   inherited: auto_contact && contact.inherited_screening.source == "addressbook" ? "screen" : contact.inherited_screening.policy,
                    level: contact_heading_level + 1 %>
       </section>
     <% end %>

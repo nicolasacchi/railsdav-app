@@ -8,8 +8,8 @@ class Contact < ApplicationRecord
   include ContactVersioning
 
   belongs_to :addressbook
-  # delete_all: neither model has callbacks, and deleting a large address book
-  # must not load and delete these rows one statement at a time.
+  # delete_all: neither model has callbacks. A whole address book does without
+  # any of this (see Addressbook#delete_contents).
   has_many :contact_group_memberships, dependent: :delete_all
   has_many :contact_groups, through: :contact_group_memberships
   has_many :contact_phone_numbers, dependent: :delete_all
@@ -63,8 +63,8 @@ class Contact < ApplicationRecord
   after_save :sync_emails, if: -> { saved_change_to_vcard_data? && !encrypted? && !bootstrap_vcard? }
   after_save :clear_plaintext_index, if: -> { saved_change_to_encrypted? && encrypted? }
   # Ahead of the dependent: options above, which would cut the link to the
-  # group first. A book that is being deleted removes its groups itself.
-  before_destroy :leave_groups_of_card, prepend: true, if: -> { kind == "group" && !destroyed_by_association }
+  # group first.
+  before_destroy :leave_groups_of_card, prepend: true, if: -> { kind == "group" }
 
   # What happens when this contact calls and who decided it: "contact", "group"
   # (with its name) or "addressbook".
@@ -96,15 +96,28 @@ class Contact < ApplicationRecord
     automatic = automatic_policy?
     return Screening.new(call_screening_policy, "contact") if call_screening_policy && !automatic
 
+    inherited = inherited_screening
+    automatic && inherited.source == "addressbook" ? AUTOMATIC_SCREENING : inherited
+  end
+
+  # What applies to a contact without a choice of its own.
+  def inherited_screening
     group = deciding_group
     return Screening.new(group.call_screening_policy, "group", group.name) if group
-    return AUTOMATIC_SCREENING if automatic
 
     Screening.new(addressbook.call_screening_policy, "addressbook")
   end
 
   def effective_screening_policy
     effective_screening.policy
+  end
+
+  # For a contact that was blocked and is in another address book now, or one card
+  # with others. A group of the same name need not block anybody there.
+  def stay_blocked!
+    return if encrypted? || kind == "group" || effective_screening_policy == "block"
+
+    update!(call_screening_policy: "block", call_screening_policy_set_at: Time.current)
   end
 
   def bootstrap_vcard?
@@ -138,6 +151,14 @@ class Contact < ApplicationRecord
   def rewrite_vcard!(vcard)
     @size_limit_waived = true
     update!(vcard_data: vcard)
+  ensure
+    @size_limit_waived = false
+  end
+
+  # For a deleted contact that comes back: its card may be from before the limit too.
+  def save_as_it_was!
+    @size_limit_waived = true
+    save!
   ensure
     @size_limit_waived = false
   end
@@ -248,8 +269,13 @@ class Contact < ApplicationRecord
     end
   end
 
-  # vCard 4.0 writes numbers as URIs: "tel:+1-415-555-2671;ext=12" (RFC 3966).
+  # Who calls has the number without the extension: "333 123 4567 int. 12", or as
+  # vCard 4.0 writes it, "tel:+1-415-555-2671;ext=12" (RFC 3966).
   def dialable(value)
+    WrittenNumber.before_remark(value) || without_uri(value)
+  end
+
+  def without_uri(value)
     value.match?(/\Atel:/i) ? value.sub(/\Atel:/i, "").sub(/;.*\z/m, "") : value
   end
 

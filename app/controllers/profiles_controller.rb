@@ -10,6 +10,12 @@ class ProfilesController < ApplicationController
 
   before_action :set_user
 
+  # The address of a change that was refused, opened again by a step back.
+  def show
+    flash.keep
+    redirect_to edit_profile_path
+  end
+
   def edit
   end
 
@@ -20,6 +26,9 @@ class ProfilesController < ApplicationController
     # Which form shows what went wrong, and where the page opens afterwards.
     @section = params[:section].presence_in(SECTIONS) || "account"
     return render :edit, status: :unprocessable_content unless @user.save
+
+    old_address = @user.email_before_last_save if @user.saved_change_to_email?
+    AccountMailer.email_changed(@user, old_address: old_address, by: @user).deliver_later if old_address.present?
 
     if @user.saved_change_to_password_digest?
       # The present session was opened with the old password and is over.

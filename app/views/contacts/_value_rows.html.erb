@@ -4,14 +4,17 @@
 <div class="field" data-controller="repeated-fields">
   <label class="field__label" for="<%= kind %>_1"><%= t("contacts.fields.#{field}") %></label>
   <% (entries + [{ label: new_label }]).each.with_index(1) do |entry, number| %>
+    <% unusable = unusable_value?(field, entry[:value]) %>
     <div class="value-row" data-repeated-fields-target="row">
       <%= select_tag "#{field}[][type]", value_label_options(field, entry[:label]), id: "#{kind}_#{number}_type",
                      class: "select value-row__type", "aria-label": t("contact_form.#{kind}_type", number: number) %>
       <%= text_field_tag "#{field}[][value]", entry[:value], id: "#{kind}_#{number}", class: "input value-row__value",
                          autocomplete: "off", enterkeyhint: "done",
+                         "aria-invalid": (true if unusable), "aria-describedby": ("#{kind}_#{number}_error" if unusable),
                          "aria-label": t("contacts.form.#{kind}_number", number: number), **input %>
       <button type="button" class="btn btn--icon btn--quiet value-row__remove" hidden data-repeated-fields-target="remove"
               data-action="repeated-fields#remove" aria-label="<%= t("contact_form.remove_#{kind}", number: number) %>"><%= icon("x") %></button>
+      <% if unusable %><span class="field__error" id="<%= kind %>_<%= number %>_error"><%= t("contact_form.unusable_#{kind}") %></span><% end %>
     </div>
   <% end %>
   <div>

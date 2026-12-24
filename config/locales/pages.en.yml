@@ -16,7 +16,7 @@ en:
       intro: "This policy explains how %{site} (%{url}) uses cookies."
       used:
         heading: "1. What Cookies We Use"
-        intro: "We use two cookies, and only for your login:"
+        intro: "We use three cookies, and only for your login:"
         columns:
           name: "Name"
           purpose: "Purpose"
@@ -24,6 +24,10 @@ en:
           duration: "Duration"
         session:
           purpose: "Keeps you logged in to the web interface"
+          type: "Strictly necessary"
+          duration: "Browser session"
+        mark:
+          purpose: "Tells a page that you have logged out, so that nobody sees your contacts again with “Back”. It holds a random value or, once you have logged out, the word “out”"
           type: "Strictly necessary"
           duration: "Browser session"
         stay:
@@ -43,7 +47,7 @@ en:
         text: "Because we use only cookies that log you in and keep you logged in, no cookie consent banner is required under the GDPR (Recital 30) or the ePrivacy Directive (Article 5(3)). Strictly necessary cookies are exempt from consent requirements."
       control:
         heading: "4. How to Control Cookies"
-        text: "You can delete or block cookies through your browser settings. Note that you cannot log in to the web interface without the session cookie. To delete the other one, just log out; if you change your password, it stops working on every device. CardDAV sync (via DAVx5 or other clients) uses HTTP Basic Auth and does not rely on cookies."
+        text: "You can delete or block cookies through your browser settings. Note that you cannot log in to the web interface without the session cookie. Once you log out, none is left that recognises you; if you change your password, you are logged out on every other device. CardDAV sync (via DAVx5 or other clients) uses HTTP Basic Auth and does not rely on cookies."
       contact:
         heading: "5. Contact"
         text_html: "Questions about this policy? Contact us at <strong>%{email}</strong>."
@@ -171,7 +175,7 @@ en:
         opt_out: "To opt out, switch family sharing off for an address book on its edit page (it is on by default), or leave the family from the Family page. A copy a family member has already received stays in their contacts."
       cookies:
         heading: "7. Cookies"
-        text_html: "We use a session cookie to keep you logged in and, if you choose to stay logged in or create your account on a phone with a family's invitation, a second cookie that recognises you on that device for %{days} days from your last visit. It is deleted when you log out, and stops working when you change your password. No tracking or analytics cookies are used. See our %{link} for details."
+        text_html: "We use a session cookie to keep you logged in, one that hides pages left open when you log out and, if you choose to stay logged in or create your account on a phone with a family's invitation, another cookie that recognises you on that device for %{days} days from your last visit. It is deleted when you log out, and stops working when you change your password. No tracking or analytics cookies are used. See our %{link} for details."
         link: "Cookie Policy"
       security:
         heading: "8. Data Security"
@@ -180,15 +184,16 @@ en:
           - "All connections are encrypted via HTTPS/TLS."
           - "CardDAV authentication uses HTTP Basic Auth over TLS."
           - "A contact's photo is shown only if it is part of the card. If the card merely gives a web address, the photo is not loaded: no other site learns whom you are looking at."
-          - "The site does not save a copy of your contacts in the browser for use without a connection. As with any site, the browser may keep pictures it has already shown for a while."
+          - "The site does not save a copy of your contacts in the browser for use without a connection. As with any site, the browser may keep pictures it has already shown for a while. What you type into a contact and have not saved yet stays in that browser tab only, until you save, cancel, log out or close it."
       retention:
         heading: "9. Data Retention"
         items:
           - "Your data is retained as long as your account is active."
           - "You can delete individual contacts or entire address books, or export all your contacts, at any time."
-          - "Automatically added contacts stay until you delete them. The number of calls and the lookup result kept for your review are removed when you keep or delete the contact; what was already written on its card stays with it."
+          - "Automatically added contacts stay until you delete them. When you decide, the number of calls and the lookup result move to the contact's history or to the trash, so that you can think again, and disappear with them; what was already written on its card stays with it."
           - "For each contact we keep the %{kept} most recent calls, including those marked as spam, and show them on its page, to the owner of the address book only. For each call that is the time, the outcome, the short summary, and the link. When you delete the contact they stay with its card in the trash and go away with it; when the contact becomes encrypted they are deleted at once. Keeping a contact does not delete them."
           - "When a contact is changed or deleted, the earlier card stays in the history or in the trash for %{days} days, so that you can get it back; then it is removed. We keep the last %{versions} versions of a contact at most, and only the owner of the address book sees them. If you empty the trash, deleted contacts are gone at once."
+          - "When you delete an address book, its people go to the trash, and for %{days} days we also keep the name and the settings of the address book, so that you can restore it. If it is encrypted, or you have no other address book that is not, everything is deleted at once."
           - "Of an encrypted contact, the history and the trash hold only the encrypted text, which the server cannot read. When a contact becomes encrypted, its readable versions are deleted at once."
           - "You can delete your account and all associated data yourself, at any time, from your profile page. Reports on the shared spam list stay."
           - "The server makes regular backups and keeps a limited number of them. What you delete is gone from them once newer ones have replaced them."

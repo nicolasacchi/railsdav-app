@@ -22,15 +22,18 @@ it:
       x_phonetic_org: "Altra pronuncia dell'organizzazione"
 
     errors:
-      unavailable: "Non è cambiato nulla: una di queste schede non c'è più, è cifrata o è nella rubrica di un'altra persona. Ricontrolla e riprova."
-      other_books: "Queste schede sono in rubriche diverse. Per unirle vai in Riordina, Doppioni, e scegli «Tra le rubriche»."
+      too_few: "Non è cambiato nulla: scegli almeno due schede."
+      too_many: "Scegli al massimo 10 schede: di più non si possono confrontare."
+      merged: "Non è cambiato nulla: queste schede sono già state unite."
+      gone: "Non è cambiato nulla: una di queste schede è stata eliminata nel frattempo."
+      not_yours: "Non è cambiato nulla: una di queste schede è in una rubrica che un'altra persona condivide con te, e lì può unirla solo lei."
+      other_books: "Non è cambiato nulla: una di queste schede ora è in un'altra rubrica."
       too_large: "Insieme queste schede sono troppo grandi. Togli una foto o accorcia le note, poi riprova."
       unreadable: "Una di queste schede è cifrata o è un gruppo: non si può unire."
       not_movable: "La scheda non si può spostare nella rubrica scelta. Scegline un'altra e riprova."
       no_book: "La rubrica scelta non c'è più, o ora è cifrata. Scegline un'altra e riprova."
       failed: "Una di queste schede ha un errore, quindi non è cambiato nulla. Aprile, correggile e riprova."
 
-    nameless: "Senza nome"
 
     index:
       title: "Doppioni"
@@ -46,8 +49,8 @@ it:
       title: "Doppioni"
       back: "Riordina"
       heading:
-        one: "1 persona è salvata più volte"
-        other: "%{number} persone sono salvate più volte"
+        one: "1 persona è di sicuro salvata più volte"
+        other: "%{number} persone sono di sicuro salvate più volte"
       text: "Stesso nome, e stesso numero o stessa email. Unendole, da %{cards} schede ne restano %{people}: numeri, indirizzi e note di tutte finiscono in quella che resta."
       merge_all: "Unisci tutte"
       undo: "Per %{days} giorni puoi annullare tutto."
@@ -58,13 +61,15 @@ it:
         one: "Unire le schede di 1 persona? Da %{cards} ne resta 1, solo nella rubrica «%{book}». Per %{days} giorni puoi annullare tutto."
         other: "Unire le schede di %{number} persone? Da %{cards} ne restano %{number}, solo nella rubrica «%{book}». Per %{days} giorni puoi annullare tutto."
       examples: "Per esempio"
+      examples_place: "%{first}–%{last} di %{number}"
       other_examples: "Altri esempi"
       doubtful:
-        one: "1 persona da controllare"
-        other: "%{number} persone da controllare"
+        one: "Un'altra persona da controllare"
+        other: "Altre %{number} persone da controllare"
       doubtful_text: "Forse sono doppioni, forse no: decidi tu, una alla volta."
 
     example:
+      book: "Rubrica"
       before: "Prima"
       after: "Dopo"
       more:
@@ -100,6 +105,23 @@ it:
       different: "Persone diverse"
       skip: "Salta"
       keys: "Tasti: ← → quale tenere, Invio unisce, ↓ salta"
+
+    chosen:
+      back: "Contatti"
+      title:
+        one: "Unire 1 scheda?"
+        other: "Unire queste %{count} schede?"
+      text: "Fallo solo se sono della stessa persona. Poi puoi annullare."
+      calls: "Per quando chiamano hai scelto cose diverse: vale la scelta della scheda che tieni."
+      keep_in: "In quale rubrica resta?"
+      quoted: "«%{name}»"
+      consequence:
+        one: "La persona resta solo in «%{book}» e sparisce da %{others}: un telefono collegato a quella rubrica non la vede più."
+        other: "La persona resta solo in «%{book}» e sparisce da %{others}: un telefono collegato a quelle rubriche non la vede più."
+      cancel: "Annulla"
+      merge:
+        one: "Unisci 1 scheda"
+        other: "Unisci %{count} schede"
 
     reason: "%{same}, ma %{but}."
     reasons:

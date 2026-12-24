@@ -194,17 +194,16 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
         expect(source_line).to eq(I18n.t("calling.sources.automatic"))
       end
 
-      it "still screens after Screen and then Keep, though the book lets everybody through" do
+      it "takes Screen for a decision, though the book lets everybody through" do
         owner_addressbook.update!(call_screening_policy: "allow")
         choose("screen")
         open_contact
+
         expect(shown_choice).to eq("screen")
         expect(can_give_up_choice?).to be(true)
         expect(source_line).to eq("Chosen for this contact.")
-        post page.at_css(".contact-review form")["action"]
-
+        expect(page.at_css(".contact-review")).to be_nil
         expect(AutoContact.where(contact_id: contact.id)).to be_empty
-        expect(Contact.find(contact.id).effective_screening.to_a).to eq(["screen", "contact", nil])
       end
 
       it "leaves the decision to the list after Keep" do
@@ -253,7 +252,7 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
         choose("screen")
 
         expect(Contact.find(contact.id).effective_screening.to_a).to eq(["screen", "contact", nil])
-        expect(AutoContact.where(contact_id: contact.id)).to exist
+        expect(AutoContact.where(contact_id: contact.id)).to be_empty
         follow_redirect!
         expect(shown_choice).to eq("screen")
         expect(can_give_up_choice?).to be(true)
@@ -319,7 +318,7 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
 
       expect(page.at_css(".call-policy__title").text).to eq("Quando chiama")
       expect(page.css(".call-policy button").map { |button| button.text.squish })
-        .to eq(["Fallo passare", "Filtra", "Segreteria", "Blocca", "Segui il gruppo o la rubrica"])
+        .to eq(["Fallo passare", "Filtra", "Segreteria", "Blocca", "Segui il gruppo o la rubrica: «Filtra»"])
       expect(source_line).to eq("Scelto per questo contatto.")
     end
   end
@@ -494,7 +493,7 @@ RSpec.describe "Contacts call_screening_policy authorization", type: :request do
 
       choose("screen", waiting)
       get all_contacts_path, params: { calls: "screen" }
-      expect(names).to eq(["Ann", "? Bea"])
+      expect(names).to eq(["Ann", "Bea"])
     end
 
     it "needs no query of its own for each marked contact" do

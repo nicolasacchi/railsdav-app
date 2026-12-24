@@ -8,9 +8,17 @@ it:
     take_photo_away: "Togli"
     put_photo_back: "Rimetti"
     kept_date: "Ora: %{date}. Resta così se lasci vuoto."
+    unusable_phone: "Scrivi il numero con le sue cifre, per esempio 333 123 4567."
+    unusable_email: "Scrivi l'indirizzo per intero, per esempio nome@esempio.it."
     leave:
       question: "Le modifiche non sono salvate. Uscire lo stesso?"
       leave: "Esci senza salvare"
+      stay: "Continua a scrivere"
+    draft:
+      offer: "Avevi iniziato a scrivere e non hai salvato."
+      resume: "Riprendi"
+      discard: "Scarta"
+    save_anyway: "Salvare lo stesso?"
     more_fields: "Altri campi"
     phone_type: "Tipo del telefono %{number}"
     email_type: "Tipo dell'email %{number}"
@@ -23,6 +31,25 @@ it:
     remove_email: "Togli l'email %{number}"
     remove_url: "Togli il sito web %{number}"
     remove_address: "Togli l'indirizzo %{number}"
+    # The names Apple devices have for a date and for a related person.
+    dates:
+      anniversary: "Anniversario"
+      other: "Altro"
+    related:
+      mother: "Madre"
+      father: "Padre"
+      parent: "Genitore"
+      brother: "Fratello"
+      sister: "Sorella"
+      son: "Figlio"
+      daughter: "Figlia"
+      child: "Figlio o figlia"
+      friend: "Amico o amica"
+      spouse: "Coniuge"
+      partner: "Partner"
+      assistant: "Assistente"
+      manager: "Responsabile"
+      other: "Altro"
     labels:
       phones:
         cell: "Cellulare"

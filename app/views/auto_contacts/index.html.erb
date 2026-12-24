@@ -1,4 +1,5 @@
-<% content_for :title, t(".title") %>
+<% only_family = @kind == "family" %>
+<% content_for :title, t(only_family ? ".family.all_heading" : ".title") %>
 <% unavailable_reason = Contacts::CallerCapture.unavailable_reason(current_user) %>
 <div class="page" data-controller="caller-queue"
      data-action="click->caller-queue#rest:capture turbo:submit-start->caller-queue#remember turbo:frame-render->caller-queue#moveOn">
@@ -9,12 +10,15 @@
     <span hidden data-caller-queue-target="count" data-number="<%= callers_to_decide_count %>"
           data-words="<%= t("layouts.nav.to_decide", count: callers_to_decide_count) %>"></span>
     <%= render "calls/tabs" %>
+    <% if only_family %>
+      <%= link_to auto_contacts_path, class: "btn btn--quiet contact-back" do %><%= icon "chevron-left" %><%= t(".family.back") %><% end %>
+    <% end %>
     <%= render "auto_contacts/unavailable", reason: unavailable_reason if unavailable_reason %>
 
     <% if @callers.any? %>
       <p class="muted"><%= t(".intro") %></p>
       <%= render partial: "auto_contacts/caller", collection: @callers, as: :auto_contact %>
-    <% elsif @kind != "family" %>
+    <% elsif !only_family %>
       <div tabindex="-1" data-caller-queue-target="empty">
         <% if unavailable_reason || current_user.auto_capture_callers? %>
           <%= render "shared/empty", icon: "check", text: t(unavailable_reason ? ".empty.nobody" : ".empty.callers"),
@@ -26,23 +30,25 @@
       </div>
     <% end %>
 
-    <% if @family.any? %>
+    <% if @family.any? || only_family %>
       <section class="family-copies" aria-labelledby="family-copies">
-        <h2 id="family-copies"><%= t(".family.heading") %></h2>
-        <p class="muted"><%= t(".family.intro") %></p>
-        <div class="panel">
-          <ul class="rows">
-            <%= render partial: "auto_contacts/family_copy", collection: @family, as: :auto_contact %>
-          </ul>
-        </div>
-        <% if @kind.nil? && @family_count > @family.size %>
-          <p><%= link_to t(".family.all", count: @family_count), auto_contacts_path(kind: "family"), class: "btn btn--quiet" %></p>
+        <h2 id="family-copies"><%= t(only_family ? ".family.all_heading" : ".family.heading") %></h2>
+        <% if @family.any? %>
+          <p class="muted"><%= t(".family.intro") %></p>
+          <div class="panel">
+            <ul class="rows">
+              <%= render partial: "auto_contacts/family_copy", collection: @family, as: :auto_contact %>
+            </ul>
+          </div>
+          <% if @kind.nil? && @family_count > @family.size %>
+            <p><%= link_to t(".family.all", count: @family_count), auto_contacts_path(kind: "family"), class: "btn btn--quiet" %></p>
+          <% end %>
+        <% else %>
+          <div tabindex="-1" data-caller-queue-target="empty">
+            <%= render "shared/empty", icon: "users", text: t(".empty.family"), action: link_to(t(".empty.family_link"), family_path, class: "btn") %>
+          </div>
         <% end %>
       </section>
-    <% elsif @kind == "family" %>
-      <div tabindex="-1" data-caller-queue-target="empty">
-        <%= render "shared/empty", icon: "users", text: t(".empty.family"), action: link_to(t(".empty.family_link"), family_path, class: "btn") %>
-      </div>
     <% end %>
 
     <%= render "shared/pagination", pagy: @pagy, path: ->(page) { auto_contacts_path(kind: @kind, page: page) } %>

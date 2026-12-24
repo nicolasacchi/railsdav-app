@@ -1,4 +1,8 @@
 class SyncChange < ApplicationRecord
+  # In the place of a uri: what happened before is not in the log any more. No card
+  # is called that.
+  LOG_LOST = "/".freeze
+
   belongs_to :addressbook
 
   validates :uri, presence: true

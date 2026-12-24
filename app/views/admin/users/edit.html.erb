@@ -5,8 +5,11 @@
     <%= page_title t(".title", username: @user.username_was) %>
   </div>
 
-  <%= form_with model: @user, url: admin_user_path(@user), class: "panel stack admin-narrow" do |f| %>
-    <%= admin_field f, :username, :text_field, hint: t("admin.users.form.username_hint"), required: true, autocomplete: "off", autocapitalize: "none", spellcheck: false %>
+  <%= form_with model: @user, url: admin_user_path(@user), class: "panel stack admin-narrow",
+        data: { controller: "username-change", action: "submit->username-change#ask",
+                username_change_saved_value: @user.username_was, username_change_question_value: t(".username_confirm", username: @user.username_was) } do |f| %>
+    <%= admin_field f, :username, :text_field, hint: "#{t(".username_warning", username: @user.username_was)} #{t("admin.users.form.username_hint")}", required: true,
+                    autocomplete: "off", autocapitalize: "none", spellcheck: false, data: { username_change_target: "name" } %>
     <%= admin_field f, :email, :email_field, required: true, autocomplete: "off" %>
     <%= render "admin/users/role", f: f %>
 

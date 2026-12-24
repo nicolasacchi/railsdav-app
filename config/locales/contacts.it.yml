@@ -35,6 +35,7 @@ it:
     errors:
       raw_vcard_start: "La vCard deve iniziare con BEGIN:VCARD"
       nothing_entered: "Inserisci almeno un nome, un'azienda, un'email o un numero di telefono"
+      unusable_values: "Non è stato salvato nulla. Correggi i campi segnati qui sotto."
       duplicate_uid: "Questa scheda c'è già nella rubrica (stesso UID)"
       changed_elsewhere: "Questo contatto è stato modificato altrove nel frattempo, quindi non ho salvato nulla. Qui sotto c'è la versione attuale: rifai le modifiche e salva."
       unknown_call_choice: "Scegli una delle opzioni proposte per le chiamate."
@@ -95,7 +96,8 @@ it:
       social_handle: "Indirizzo o nome utente"
       social_service_number: "Servizio social %{number}"
       social_profile_number: "Profilo social %{number}"
-      calls_hint: "«Filtra»: prima l'assistente chiede chi è e perché chiama."
+      calls_hint: "Ora «Come la rubrica» vuol dire «%{choice}»."
+      calls_hint_groups: "Se lo metti in un gruppo che ha una sua scelta, vale quella."
       edit_raw: "Scheda originale, per esperti (vale al posto dei campi qui sopra)"
       paste_raw: "Incolla una scheda vCard"
       cancel: "Annulla"
@@ -137,6 +139,9 @@ it:
       complete: "Aggiungi numero o email"
       calls: "Chiamate"
       all_calls: "Tutte le %{count} chiamate"
+      calls_go_too:
+        one: "Anche la sua chiamata sparisce dal Registro; torna se lo ripristini."
+        other: "Anche le sue %{count} chiamate spariscono dal Registro; tornano se lo ripristini."
       open_call_at: "Apri la chiamata: %{time}"
       stored_html: "Salvato in %{book}"
       encrypted: "Contatto cifrato"

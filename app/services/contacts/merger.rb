@@ -69,11 +69,13 @@ module Contacts
           [ @keeper, *@others ].each(&:lock!)
           raise Refused, :unreadable if [ @keeper, *@others ].any? { |contact| contact.encrypted? || contact.kind == "group" }
 
+          blocked = blocked?
           moving = @to && @to.id != @keeper.addressbook_id
           remember(moving)
           move_keeper if moving
           # Some of it goes into the notes.
           I18n.with_locale(@user.locale || I18n.locale) { merge }
+          @keeper.stay_blocked! if blocked
         end
       end
       @keeper
@@ -210,6 +212,13 @@ module Contacts
         marks.merge!(call_screening_policy: nil, call_screening_policy_set_at: nil)
       end
       marks
+    end
+
+    # Whether a number that all of them had would be blocked, and the keeper says
+    # nothing else itself. Groups and books say so too, and not all of them are the
+    # keeper's afterwards.
+    def blocked?
+      !own_choice?(@keeper) && PhoneLookup.deciding([ @keeper, *@others ]).effective_screening_policy == "block"
     end
 
     def own_choice?(contact)

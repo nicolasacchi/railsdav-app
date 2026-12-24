@@ -4,9 +4,16 @@ it:
     jobs:
       duplicates:
         title: "Unisci i doppioni"
-        text:
-          one: "1 persona è salvata più volte: unendo le schede ne restano %{after} invece di %{before}."
-          other: "%{number} persone sono salvate più volte: unendole restano %{after} schede invece di %{before}."
+        sure:
+          one: "1 persona è di sicuro salvata più volte."
+          other: "%{number} persone sono di sicuro salvate più volte."
+        maybe_more:
+          one: "Un'altra forse: la guardi tu."
+          other: "Altre %{number} forse: le guardi tu, una alla volta."
+        maybe:
+          one: "1 persona forse è salvata più volte: la guardi tu."
+          other: "%{number} persone forse sono salvate più volte: le guardi tu, una alla volta."
+        gain: "Unendole tutte, nelle tue rubriche restano %{after} schede invece di %{before}."
         start: "Guarda i doppioni"
       empty:
         title: "Elimina le schede vuote"
@@ -35,13 +42,14 @@ it:
         one: "1 scheda si può ancora recuperare."
         other: "%{number} schede si possono ancora recuperare."
       operations: "Fatto di recente"
-      undo: "Annulla"
+      all_operations: "Tutte"
     cards:
       back: "Riordina"
-      unnamed_card: "Senza nome"
       save: "Salva"
       saved: "Salvato"
-      more: "Continua con le altre"
+      next: "Continua con le altre"
+      previous: "Torna indietro"
+      place: "%{first}–%{last} di %{count}"
       finished: "Torna a Riordina"
       clear: "Deseleziona"
       edit_card_of: "Apri e modifica la scheda di %{name}"
@@ -71,3 +79,8 @@ it:
         number: "Numero"
         written: "Era scritto %{number}"
         unchanged: "Scrivi il numero giusto, poi salva."
+        refused: "«{typed}» non si può chiamare, quindi non è stato salvato. Nella scheda c'è ancora {written}."
+        anyway: "Lascia così"
+        before: "Prima c'era scritto %{number}."
+        history: "Vedi com'era prima"
+        history_of: "Vedi com'era prima la scheda di %{name}"

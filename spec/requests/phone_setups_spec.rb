@@ -63,11 +63,31 @@ RSpec.describe "Connecting a phone", type: :request do
       password = doc.at_css(".phone-password").text
       expect(doc.at_css(".copy-btn")["data-copy"]).to eq(password)
       expect(response.headers["Cache-Control"]).to include("no-store")
+      # Also with the steps for the other kind of phone, however often.
+      %w[Android iPhone].each do |phone|
+        get doc.css(".segmented a").find { |link| link.text.include?(phone) }["href"]
+        expect(doc.at_css(".phone-password").text).to eq(password)
+      end
+
       dav_propfind "/dav/anna/", body: propfind_xml("displayname"), depth: 0, user: user, password: password
       expect(response).to have_http_status(207)
 
-      get phone_setup_path
-      expect(response.body).not_to include(password)
+      2.times do
+        get phone_setup_path(phone: "iphone")
+        expect(response.body).not_to include(password)
+      end
+      expect(doc.at_css("#password").text).to include("There is one already", "Create another password")
+    end
+
+    it "forgets a password that was shown once another page was opened" do
+      post password_phone_setup_path, params: { addressbook: book.uri, phone: "iphone" }
+      follow_redirect!
+      other_phone = doc.at_css(".segmented a:not([aria-current])")["href"]
+
+      get tidy_path
+      get other_phone
+
+      expect(doc.at_css(".phone-password")).to be_nil
     end
 
     it "asks before a new password disconnects the phone that was connected a minute ago" do

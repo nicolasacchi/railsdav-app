@@ -10,9 +10,12 @@
     <% if @total.positive? %>
       <div class="public-book__tools">
         <% if @total > PublicSharesController::SEARCH_FROM || searching %>
-          <%= form_with url: public_share_path(params[:token]), method: :get, role: "search", class: "search" do %>
-            <%= icon "search" %>
-            <%= search_field_tag :q, @query, class: "input", placeholder: t(".search"), aria: { label: t(".search") }, autocomplete: "off", spellcheck: false, enterkeyhint: "search" %>
+          <%= form_with url: public_share_path(params[:token]), method: :get, role: "search", class: "public-book__search" do %>
+            <div class="search">
+              <%= icon "search" %>
+              <%= search_field_tag :q, @query, class: "input", placeholder: t(".search"), aria: { label: t(".search") }, autocomplete: "off", spellcheck: false, enterkeyhint: "search" %>
+            </div>
+            <button class="btn"><%= t(".search_button") %></button>
           <% end %>
         <% end %>
         <%= link_to public_share_path(params[:token], download: "vcf"), class: "btn", rel: "nofollow" do %><%= icon "download" %><%= t(".download_all") %><% end %>

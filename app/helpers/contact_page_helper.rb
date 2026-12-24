@@ -28,7 +28,8 @@ module ContactPageHelper
   def contact_title(display)
     return [t("contacts.detail.encrypted"), true] if display.nil?
 
-    name = display.full_name.to_s.strip
+    # Without the mark phones get for a caller nobody has verified.
+    name = AutoContact.verified_name(display.full_name).strip
     return [t("contacts.detail.nameless"), true] if name.empty?
     return [phone_text(name), true] if display.phones.any? { |phone| phone[:value] == name }
 
@@ -50,7 +51,7 @@ module ContactPageHelper
     # A fax answers with a whistle.
     phones = display.phones.reject { |phone| phone[:label] == "FAX" }
     links = {
-      call: reach_links(:phones, phones) { |value| phone_href(value) },
+      call: reach_links(:phones, phones) { |value| call_href(value) },
       whatsapp: reach_links(:phones, phones) { |value| whatsapp_href(value) },
       message: reach_links(:phones, phones) { |value| sms_href(value) },
       email: reach_links(:emails, display.emails) { |value| email_href(value) }
@@ -66,8 +67,8 @@ module ContactPageHelper
       *display.addresses.filter_map { |address| address_fact(address) },
       *date_facts(display),
       *display.urls.map { |url| web_fact("globe", fact_label(:urls, url[:label]), url[:value]) },
-      *display.social_profiles.map { |profile| web_fact("link", profile[:type].presence&.upcase_first || t("contacts.detail.social_profile"), profile[:value]) },
-      *display.impp.map { |account| Fact.new(icon: "message-circle", label: account[:type].presence&.upcase_first || t("contacts.detail.messaging"), text: account[:value], copy: account[:value]) },
+      *display.social_profiles.map { |profile| web_fact("link", special_label(:social_profiles, profile[:type]) || t("contacts.detail.social_profile"), profile[:value]) },
+      *display.impp.map { |account| Fact.new(icon: "message-circle", label: special_label(:impp, account[:type]) || t("contacts.detail.messaging"), text: account[:value], copy: account[:value]) },
       *plain_facts(display)
     ].select { |fact| fact.text.present? }
   end
@@ -96,6 +97,12 @@ module ContactPageHelper
       .map { |field| t("contacts.fields.#{field}") }
   end
 
+  # The calls hang on the contact: the log loses them, and gets them back with it.
+  def delete_question(question, contact, calls)
+    lost = calls.any? ? Contacts::CallLog.count_only_of([contact.id], user: current_user) : 0
+    lost.positive? ? "#{question} #{t("contacts.detail.calls_go_too", count: lost)}" : question
+  end
+
   private
 
   # "Altro" says nothing without the names it is another of.
@@ -111,7 +118,7 @@ module ContactPageHelper
   end
 
   def number_fact(phone)
-    Fact.new(icon: "phone", label: fact_label(:phones, phone[:label]), text: phone_text(phone[:value]), href: phone_href(phone[:value]), copy: phone[:value])
+    Fact.new(icon: "phone", label: fact_label(:phones, phone[:label]), text: phone_text(phone[:value]), href: call_href(phone[:value]), copy: phone[:value])
   end
 
   # As on an envelope.
@@ -137,12 +144,12 @@ module ContactPageHelper
     days = []
     days << Fact.new(icon: "cake", label: t("contacts.fields.birthday"), text: format_vcard_date(display.birthday), note: birthday_note(display.birthday)) if display.birthday.present?
     days << Fact.new(icon: "calendar", label: t("contacts.fields.anniversary"), text: format_vcard_date(display.anniversary)) if display.anniversary.present?
-    days + display.dates.map { |date| Fact.new(icon: "calendar", label: date[:type].presence&.upcase_first || t("contacts.detail.date"), text: format_vcard_date(date[:value])) }
+    days + display.dates.map { |date| Fact.new(icon: "calendar", label: special_label(:dates, date[:type]) || t("contacts.detail.date"), text: format_vcard_date(date[:value])) }
   end
 
   def plain_facts(display)
     facts = display.related.reject { |person| person[:value].to_s.match?(/\Aurn:/i) }
-                   .map { |person| Fact.new(icon: "users", label: person[:type].presence&.tr("-", " ")&.upcase_first || t("contacts.detail.related"), text: person[:value]) }
+                   .map { |person| Fact.new(icon: "users", label: special_label(:related, person[:type]) || t("contacts.detail.related"), text: person[:value]) }
     facts << Fact.new(icon: "user", label: t("contacts.fields.role"), text: display.role)
     facts << Fact.new(icon: "user", label: t("contacts.fields.gender"), text: gender_text(display.gender))
     facts << place_fact(display.geo) if display.geo.present?

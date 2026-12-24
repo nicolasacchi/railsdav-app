@@ -54,6 +54,8 @@
   .lookup__state > form:only-child { margin-left: calc(-1 * var(--s-3)); }
 
   .family-copies { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-5); }
+  .caller-queue > .contact-back { margin-block: 0; }
+  .contact-back + .family-copies { margin-top: 0; }
   .family-copies > h2 { font-size: 1rem; line-height: 1.5rem; }
   .family-copies > .muted { font: var(--small); }
   .family-copies .nowrap { white-space: nowrap; }

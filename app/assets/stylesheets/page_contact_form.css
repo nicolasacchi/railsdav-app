@@ -4,6 +4,8 @@
 @layer pages {
   .contact-form { padding-bottom: 0; }
   .contact-form__fields { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-5); padding-bottom: var(--panel-pad); }
+  /* A step back shows the page scrolled down as it was: the offer stays in sight. */
+  .contact-form__draft { position: sticky; z-index: 5; top: calc(var(--s-2) + var(--safe-t)); }
   .contact-form .field-pair { display: grid; gap: var(--s-4); }
   .contact-form .unsaved-text { white-space: pre-wrap; }
   .contact-form fieldset > legend { margin-bottom: var(--s-2); }
@@ -29,6 +31,7 @@
   .value-row__type { grid-area: type; justify-self: start; width: auto; max-width: 100%; padding-left: 0; border-color: transparent; background-color: transparent; color: var(--text-2); }
   .value-row__value { grid-area: value; }
   .value-row__remove { grid-area: remove; }
+  .value-row > .field__error { grid-column: 1 / -1; }
   .value-row--texts { grid-template: none / 2fr 3fr; gap: var(--s-2); }
   .value-row__add { margin-left: calc(-1 * var(--s-3)); }
   .already-saved > .notice { margin-top: var(--s-2); }
@@ -64,6 +67,7 @@
     .field__label + .value-row { margin-top: 0; }
     .value-row + .value-row { margin-top: var(--s-1); }
     .value-row__type { justify-self: stretch; padding-left: var(--s-3); border-color: var(--border-control); background-color: var(--surface); color: var(--text); }
+    .value-row > .field__error { grid-column: 2 / -1; }
     .value-row--texts { grid-template: none / 9.5rem minmax(0, 1fr); padding-right: calc(44px + var(--s-2)); }
     .address { grid-template: "type type type" auto "street street street" auto "zip city state" auto "country country country" auto / 1fr 2fr 1fr; }
   }

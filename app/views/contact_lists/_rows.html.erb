@@ -1,2 +1,2 @@
 <%# locals: (listing:, rows:) %>
-<%= render partial: "contact_lists/row", collection: rows, as: :row, locals: { show_book: listing.shown_books.many? } %>
+<%= render partial: "contact_lists/row", collection: rows, as: :row, locals: { show_book: listing.shown_books.many?, selectable: selectable_list?(listing) } %>

@@ -23,8 +23,12 @@
   a[data-list-link][aria-busy] { opacity: 0.6; }
   #contact-active-filters:focus { outline: none; }
   #contact-active-filters > .count { padding-bottom: var(--s-2); }
-  .contacts__active { display: flex; align-items: center; gap: var(--s-2); margin-inline: calc(-1 * var(--s-4)); padding: 0 var(--s-4) var(--s-2); overflow-x: auto; scrollbar-width: none; }
-  .contacts__active > li { flex: none; }
+  .contacts__active { display: flex; align-items: center; margin-inline: calc(-1 * var(--s-4)); padding-bottom: var(--s-2); }
+  /* The chips scroll sideways and fade out at the edge: there are more. The room at
+     their end takes the last one out of the shade. */
+  .contacts__active > ul { display: flex; flex: 1; gap: var(--s-2); min-width: 0; padding: 0 28px 0 var(--s-4); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .contacts__active li { flex: none; }
+  .contacts__active > .btn { flex: none; margin-right: var(--s-1); }
   .contacts .chip, .contact-chips .chip { max-width: 100%; }
   .chip > span:not(.count) { overflow: hidden; text-overflow: ellipsis; }
   /* Where the search needs the room, the plus has to do; the word stays for screen
@@ -35,17 +39,19 @@
   }
 
   /* Above the names: who waits for a decision, and the favourites. */
-  .contacts__waiting { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: var(--s-1) var(--s-3) var(--s-1) 22px; border-bottom: 1px solid var(--border); background: var(--accent-soft); color: var(--accent); font-weight: 600; text-decoration: none; }
+  .contacts__waiting { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; margin-right: var(--pull); padding: var(--s-1) var(--s-3) var(--s-1) 22px; border-bottom: 1px solid var(--border); background: var(--accent-soft); color: var(--accent); font-weight: 600; text-decoration: none; }
   .contacts__waiting > span { flex: 1; }
   .contacts__waiting:focus-visible { outline-offset: -3px; }
   .favourites { display: flex; gap: var(--s-1); padding: var(--s-3) var(--s-2) var(--s-2); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
-  .favourites > li { flex: none; }
-  .favourite { display: flex; flex-direction: column; align-items: center; gap: 6px; width: max(76px, 4.75rem); padding: var(--s-1); border-radius: var(--r-1); color: var(--text); text-decoration: none; -webkit-touch-callout: none; }
+  .favourites > li { position: relative; flex: none; }
+  .favourite { display: flex; flex-direction: column; align-items: center; gap: 6px; width: max(84px, 5.25rem); padding: var(--s-1); border-radius: var(--r-1); color: var(--text); text-decoration: none; -webkit-touch-callout: none; }
   .favourite:hover { background: var(--surface-2); color: var(--text); }
   .favourite:focus-visible { outline-offset: -3px; }
-  .favourite__face { position: relative; display: flex; }
+  .favourite__face { display: flex; }
   .favourite__face > .avatar { width: 52px; height: 52px; }
-  .favourite__face > .icon { position: absolute; right: -4px; bottom: -2px; box-sizing: content-box; padding: 4px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+  /* The circle at the edge of the face, with room for a finger around it. */
+  .favourite__call { position: absolute; top: 24px; right: calc(50% - 48px); display: grid; place-items: center; width: 44px; height: 44px; -webkit-touch-callout: none; }
+  .favourite__call > span { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent); color: var(--on-accent); }
   .favourite__name { display: -webkit-box; width: 100%; height: 2.25rem; overflow: hidden; font: var(--tiny); text-align: center; overflow-wrap: break-word; hyphens: auto; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
   /* White down to the bar also when the list is short. */
@@ -80,6 +86,7 @@
   .contact-row__name:focus-visible::after { outline: 3px solid var(--accent); outline-offset: -3px; }
   .contact-row__line, .contact-row__book { color: var(--muted); font: var(--small); }
   .contact-row__book { display: none; flex: 0 1 auto; max-width: 8rem; }
+  .contact-row__marks { display: flex; flex: none; align-items: center; gap: var(--s-3); }
   .contact-row__star { flex: none; color: var(--accent); }
   .contact-row__calls { display: flex; flex: none; }
   .contact-row__call { position: relative; }
@@ -154,6 +161,14 @@
     color: var(--on-accent);
     font-size: min(17px, 4.6cqh);
   }
+  /* A small phone: every second letter, with a dot for the one between. The finger
+     finds them all, and the bubble names them. */
+  @container (max-height: 500px) {
+    .letter-index__tab { font-size: 14px; }
+    .letter-index__tabs > li:nth-child(even) > .letter-index__tab:not([aria-current]) { font-size: 0; }
+    .letter-index__tabs > li:nth-child(even) > .letter-index__tab:not([aria-current])::before { content: "·"; font-size: 13px; }
+    .letter-index__tabs > li:nth-child(even) > .letter-index__tab:not([aria-current]) { border-bottom-color: transparent; }
+  }
   .letter-index__tab:focus-visible { position: relative; z-index: 2; outline-offset: 0; }
   .letter-index__bubble {
     position: absolute;
@@ -177,6 +192,11 @@
   .selection-bar { flex-direction: column; align-items: stretch; gap: 0; padding: var(--s-1) var(--s-1) calc(var(--s-1) + var(--safe-b)); }
   .selection-bar__state { display: flex; align-items: center; gap: var(--s-2); }
   .selection-bar__state > [data-selection-target="all"] { margin-left: auto; }
+  .selection-bar__clear > span { display: none; }
+  @media (min-width: 1280px) {
+    .selection-bar__clear { width: auto; padding-inline: var(--s-3); font-size: 0.875rem; }
+    .selection-bar__clear > span { display: inline; }
+  }
   .selection-bar__actions { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; }
   .selection-bar__actions > .btn { flex-direction: column; gap: 3px; min-height: 52px; min-width: 0; padding: var(--s-1) 0; font: 600 min(0.8125rem, 4.2vw)/1.4 var(--font); }
   @media (max-width: 767.98px) {
@@ -222,7 +242,7 @@
   .contacts__ways { justify-content: center; }
   .contacts__ways > .btn { max-width: 100%; }
   .contacts__ways > .btn > span { min-width: 0; overflow-wrap: anywhere; }
-  .contacts:has(.empty) .contacts__select { display: none; }
+  .contacts:has(.contact-results .empty) .contacts__select { display: none; }
   .contacts:has(.contacts-start) :is(.contacts__filter, .contacts__new, .contacts__select) { display: none; }
 
   .keys { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
@@ -250,6 +270,12 @@
     .selection-bar__actions > .btn { flex-direction: row; gap: var(--s-2); min-height: 40px; padding: var(--s-1) var(--s-3); font-size: 0.875rem; }
   }
 
+  /* The window became narrow while a contact was open: that is what the user looks at. */
+  @media (max-width: 1023.98px) {
+    .contacts:has(> .contacts__detail > #contact-detail[src*="/addressbooks/"]) > .contacts__list { display: none; }
+    .contacts > .contacts__detail:has(> #contact-detail[src*="/addressbooks/"]) { display: block; padding: var(--s-4); }
+  }
+
   /* The contact beside the list, each with its own scrolling. */
   @media (min-width: 1024px) {
     body:has(.contacts) { overflow: hidden; }
@@ -273,6 +299,12 @@
   @media (min-width: 1024px) {
     .contacts:has(.contacts-start) { grid-template-columns: 1fr; }
     .contacts:has(.contacts-start) .contacts__detail { display: none; }
+  }
+  /* The narrowest list: the name gets the whole first line, the marks go beside the
+     second one. */
+  @media (min-width: 1024px) and (max-width: 1199.98px) {
+    .contact-row__marks { position: absolute; right: calc(44px + var(--s-3)); bottom: calc((var(--row-h) - 40px) / 2); gap: var(--s-2); }
+    .contact-row:has(.contact-row__marks) .contact-row__main > :last-child { padding-right: 48px; }
   }
   @media (min-width: 1360px) { .contact-row__book { display: block; } }
 }

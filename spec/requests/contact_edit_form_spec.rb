@@ -652,4 +652,85 @@ RSpec.describe "Contact form", type: :request do
       expect(response.body).to include("already uses this UID")
     end
   end
+
+  describe "what the form says about following the address book" do
+    def hint(path)
+      get path
+      response.parsed_body.at_css("#calls-hint").text.squish
+    end
+
+    it "names the choice of the book, for a new contact too" do
+      book.update!(call_screening_policy: "block")
+      contact.update!(call_screening_policy: "allow", call_screening_policy_set_at: Time.current)
+
+      [new_addressbook_contact_path(book.uri), edit_addressbook_contact_path(book.uri, contact.uri)].each do |path|
+        expect(hint(path)).to eq("“Same as the address book” now means “Block”. The call is rejected. Chosen for the address book \"#{book.displayname}\".")
+      end
+    end
+
+    it "names the choice of a group before that of the book" do
+      group = create(:contact_group, addressbook: book, name: "Pests", call_screening_policy: "voicemail")
+      create(:contact_group_membership, contact: contact, contact_group: group)
+
+      expect(hint(edit_addressbook_contact_path(book.uri, contact.uri))).to include("means “Voicemail”", 'Chosen for the group "Pests".')
+    end
+  end
+
+  describe "what no contact should be left with" do
+    def save(**fields)
+      patch addressbook_contact_path(book.uri, contact.uri), params: browser_fields(raw_vcard: contact.reload.vcard_data, **fields)
+    end
+
+    def wrong
+      response.parsed_body.css("[aria-invalid]").map { |input| [input["value"], response.parsed_body.at_css("##{input["aria-describedby"]}").text] }
+    end
+
+    it "refuses a number without a digit and an e-mail without a shape, at the field" do
+      save(first_name: "Maria", phones: ["+393331234567", "ciao"], emails: ["mario@", "maria@example.com"])
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(wrong).to eq([["ciao", "Write the number with its digits, such as 333 123 4567."],
+                           ["mario@", "Write the whole address, such as name@example.com."]])
+      expect(response.parsed_body.at_css("[name=first_name]")["value"]).to eq("Maria")
+      expect(response.body).to include("maria@example.com")
+      expect(contact.reload.vcard_data).to eq(stored)
+
+      %w[non-una-email mario@example a@b@example.com].each do |address|
+        save(emails: [address])
+        expect(wrong.map(&:first)).to eq([address])
+      end
+    end
+
+    it "refuses them for a new contact as well" do
+      expect { post addressbook_contacts_path(book.uri), params: { first_name: "Ugo", phones: ["ciao"] } }.not_to change(Contact, :count)
+      expect(wrong.map(&:first)).to eq(["ciao"])
+    end
+
+    it "lets strange values pass that the card had already, and any raw card" do
+      contact.update!(vcard_data: stored.sub("PHOTO", "TEL:portineria\r\nEMAIL:mario@\r\nPHOTO"))
+      save(first_name: "Maria", phones: ["+393331234567", "portineria"], emails: ["mario@"])
+      expect(response).to redirect_to(addressbook_contact_path(book.uri, contact.uri))
+      expect(contact.reload.cached_display_name).to eq("Maria Rossi")
+
+      save(raw_vcard: contact.vcard_data.sub("portineria", "citofono"))
+      expect(contact.reload.vcard_data).to include("TEL:citofono")
+    end
+
+    it "refuses to empty it, and keeps the two fields of the name" do
+      save(first_name: "", last_name: "", phones: [""], emails: [""])
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include("Enter at least a name")
+      expect(response.parsed_body.at_css("[name=first_name]")).to be_present
+      expect(contact.reload.vcard_data).to eq(stored)
+    end
+
+    it "saves a note on a card that never said who it is" do
+      contact.update!(vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:edit-1\r\nFN:\r\nN:;;;;\r\nEND:VCARD\r\n")
+      save(first_name: "", last_name: "", phones: [""], emails: [""], note: "Chi sarà?")
+
+      expect(response).to redirect_to(addressbook_contact_path(book.uri, contact.uri))
+      expect(contact.reload.vcard_data).to include("Chi sarà?")
+    end
+  end
 end

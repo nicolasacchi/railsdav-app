@@ -35,8 +35,6 @@ it:
       select: "Seleziona %{name}"
       call: "Chiama %{name}"
       starred: "Preferito"
-      nameless: "Senza nome"
-      encrypted: "Contatto cifrato"
     letters:
       label: "Vai alla lettera"
       one:
@@ -79,7 +77,9 @@ it:
     empty:
       no_match: "Nessun contatto per «%{query}»."
       no_match_filtered: "Nessun contatto per «%{query}» con i filtri scelti."
-      group: "Il gruppo «%{group}» è vuoto. Per riempirlo, seleziona dei contatti e premi «Gruppo»."
+      group: "Il gruppo «%{group}» è vuoto."
+      fill_group: "Scegli le persone nella lista, poi premi «Gruppo» in basso."
+      choose_people: "Scegli le persone"
       no_star: "Ancora nessun preferito. Apri un contatto e tocca la stella: lo ritrovi in cima alla lista."
       none_for_calls: "Nessun contatto con questa scelta per le chiamate."
       none_for_filters: "Nessun contatto con questi filtri."
@@ -90,7 +90,7 @@ it:
         text: "Chi salvi in questa rubrica sul telefono arriva anche qui."
       import:
         title: "Importa un file"
-        text: "Da un altro servizio: vCard, CSV o JSON."
+        text: "Con i contatti di un altro telefono o servizio, o una tabella."
       add:
         title: "Aggiungi un contatto"
         text: "Basta un nome o un numero."
@@ -103,16 +103,25 @@ it:
       edit: "Modifica"
       new: "Nuovo contatto"
       select: "Seleziona"
-      clear: "Torna alla lista, o annulla la selezione"
+      clear: "Indietro: dal modulo alla scheda, poi alla lista. Oppure annulla la selezione"
       help: "Mostra questi tasti"
       letters: "Tasti rapidi attivi"
     selection_bar:
       label: "Contatti scelti"
-      clear: "Annulla la selezione"
+      clear: "Deseleziona"
       chosen:
         one: "1 scelto"
         other: "{n} scelti"
-      select_all: "Tutti i {n}"
+        away: "{n} non in vista"
+      # Without an article: it would be "i 7" but "gli 8".
+      select_all: "Tutti ({n})"
+      left:
+        writable:
+          one: "1 resta com'è: è in una rubrica che puoi solo leggere."
+          other: "{n} restano come sono: sono in una rubrica che puoi solo leggere."
+        own:
+          one: "1 resta com'è: è nella rubrica di un'altra persona, e lo decide lei."
+          other: "{n} restano come sono: sono nella rubrica di un'altra persona, e lo decide lei."
       group: "Gruppo"
       move: "Sposta"
       move_title: "Sposta in quale rubrica?"
@@ -135,10 +144,14 @@ it:
         json: "Per un programma (JSON)"
       merge: "Unisci"
       merge_hint: "Da 2 a 10 schede della stessa persona"
-      merge_confirm: "Unire {n} schede in una sola? Fallo solo se sono della stessa persona."
       more: "Altro"
       delete: "Elimina"
       delete_confirm:
         one: "Eliminare 1 contatto? Finisce nel Cestino."
         other: "Eliminare {n} contatti? Finiscono nel Cestino."
+        away_one: "1 di loro ora non è in vista."
+        away_other: "{n} di loro ora non sono in vista."
         unknown: "Eliminare i contatti scelti? Finiscono nel Cestino."
+        calls:
+          one: "Dal Registro sparisce anche 1 chiamata; torna con il ripristino."
+          other: "Dal Registro spariscono anche %{number} chiamate; tornano con il ripristino."

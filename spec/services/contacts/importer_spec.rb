@@ -36,14 +36,14 @@ RSpec.describe Contacts::Importer do
       }.to change { addressbook.reload.sync_token }.by(1)
     end
 
-    it "overwrites duplicate by UID" do
+    it "completes the contact that has the UID already" do
       create(:contact, addressbook: addressbook, uid: "import-1", uri: "existing.vcf",
-        vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:import-1\r\nFN:Old Name\r\nN:;Old;;;\r\nEND:VCARD\r\n")
+        vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:import-1\r\nFN:Alice Old\r\nN:Old;Alice;;;\r\nTITLE:Boss\r\nTEL:555-0009\r\nEND:VCARD\r\n")
 
       result = described_class.new(addressbook: addressbook, file: make_file(vcf_content, "contacts.vcf"), filename: "contacts.vcf").call
       expect(result.imported).to eq(1)
-      expect(result.updated).to eq(1)
-      expect(addressbook.contacts.find_by(uid: "import-1").vcard_data).to include("FN:Alice")
+      expect(result).to have_attributes(updated: 0, unchanged: 1)
+      expect(addressbook.contacts.find_by(uid: "import-1").vcard_data).to include("FN:Alice Old", "TEL:555-0009")
     end
   end
 
@@ -136,7 +136,7 @@ RSpec.describe Contacts::Importer do
       import(csv, "contacts.csv")
 
       phones = Vcard::Parser.parse(addressbook.contacts.first.vcard_data).phones.map { |phone| phone[:value] }
-      expect(phones).to eq([ "+393331234567" ])
+      expect(phones).to eq([ "+39 333 123 4567" ])
     end
 
     it "skips JSON entries that are not contacts" do
@@ -174,7 +174,7 @@ RSpec.describe Contacts::Importer do
       import(card("mix-1", "One") + card("mix-2", "Two"))
       before = addressbook.sync_token
 
-      result = import(card("mix-1", "One") + card("mix-2", "Two changed") + card("mix-3", "Three"))
+      result = import(card("mix-1", "One") + card("mix-2", "Two", "TEL:+393331234567\r\n") + card("mix-3", "Three"))
 
       expect(result.to_h).to include(imported: 1, updated: 1, unchanged: 1)
       uris = addressbook.contacts.pluck(:uid, :uri).to_h
@@ -198,15 +198,25 @@ RSpec.describe Contacts::Importer do
     end
 
     { "in one batch" => 10, "in different batches" => 1 }.each do |where, batch_size|
-      it "keeps the last of two cards with the same UID #{where}" do
+      it "makes two contacts of two people with the same UID #{where}, once" do
+        stub_const("Contacts::Importer::BATCH_SIZE", batch_size)
+        file = card("dup", "Anna Rossi", "TEL:+393331234567\r\n") + card("dup", "Bruno Rossi", "TEL:+393337654321\r\n")
+
+        expect(import(file).to_h).to include(imported: 2, updated: 0, failed: 0)
+        expect(import(file).to_h).to include(imported: 0, updated: 0, unchanged: 2)
+        expect(addressbook.contacts.map { |contact| [ contact.cached_display_name, contact.contact_phone_numbers.pluck(:e164) ] })
+          .to contain_exactly([ "Anna Rossi", [ "+393331234567" ] ], [ "Bruno Rossi", [ "+393337654321" ] ])
+      end
+
+      it "makes one contact of two cards of one person with the same UID #{where}" do
         stub_const("Contacts::Importer::BATCH_SIZE", batch_size)
 
-        result = import(card("dup", "First", "TEL:+393331234567\r\n") + card("dup", "Second", "TEL:+393337654321\r\n"))
+        result = import(card("dup", "Anna Rossi", "TEL:+393331234567\r\n") + card("dup", "Rossi Anna Maria", "TEL:+393337654321\r\n"))
 
         expect(result.to_h).to include(imported: 1, updated: 1, failed: 0)
         contact = addressbook.contacts.sole
-        expect(contact.cached_display_name).to eq("Second")
-        expect(contact.contact_phone_numbers.pluck(:e164)).to eq([ "+393337654321" ])
+        expect(contact.cached_display_name).to eq("Anna Rossi")
+        expect(contact.contact_phone_numbers.pluck(:e164)).to contain_exactly("+393331234567", "+393337654321")
         expect(changes).to eq([ [ contact.uri, "created" ], [ contact.uri, "modified" ] ])
       end
     end
@@ -214,10 +224,10 @@ RSpec.describe Contacts::Importer do
     it "applies both cards when a stored contact appears twice in one batch" do
       import(card("dup", "Stored"))
 
-      result = import(card("dup", "First") + card("dup", "Stored"))
+      result = import(card("dup", "Stored", "TITLE:Boss\r\n") + card("dup", "Stored", "ROLE:Chair\r\n"))
 
       expect(result.to_h).to include(imported: 0, updated: 2)
-      expect(addressbook.contacts.sole.cached_display_name).to eq("Stored")
+      expect(addressbook.contacts.sole.vcard_data).to include("TITLE:Boss", "ROLE:Chair")
     end
 
     it "keeps the rest of the batch around an invalid card and says which one failed" do
@@ -225,11 +235,11 @@ RSpec.describe Contacts::Importer do
       before = addressbook.sync_token
       too_large = card("bad", "Broken", "NOTE:#{'x' * (Contact::MAX_VCARD_BYTES + 1)}\r\n")
 
-      result = import(card("ok-1", "One") + too_large + card("bad", "Repaired") + card("ok-2", "Two"))
+      result = import(card("ok-1", "One") + too_large + card("bad", "Stored", "TITLE:Repaired\r\n") + card("ok-2", "Two"))
 
       expect(result.to_h).to include(imported: 2, updated: 1, failed: 1)
       expect(result.errors).to contain_exactly(a_string_matching(/\AContact 2: .*too large/))
-      expect(addressbook.contacts.pluck(:cached_display_name)).to contain_exactly("One", "Repaired", "Two")
+      expect(addressbook.contacts.pluck(:cached_display_name)).to contain_exactly("One", "Stored", "Two")
       expect(addressbook.sync_changes.where("sync_token > ?", before).pluck(:uri)).to match_array(addressbook.contacts.pluck(:uri))
     end
 
@@ -242,6 +252,15 @@ RSpec.describe Contacts::Importer do
       expect(result.imported).to eq(3)
       expect(result.errors).to contain_exactly(a_string_starting_with("Contact 4: "))
     end
+  end
+
+  it "joins the members of a group card, and takes nobody off its list" do
+    group = ->(*uids) { "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:g\r\nX-ADDRESSBOOKSERVER-KIND:group\r\nFN:Tennis\r\n#{uids.map { |uid| "X-ADDRESSBOOKSERVER-MEMBER:urn:uuid:#{uid}\r\n" }.join}END:VCARD\r\n" }
+    import = ->(text) { described_class.new(addressbook: addressbook, file: make_file(text, "g.vcf"), filename: "g.vcf").call }
+    import.(group.("a", "b"))
+
+    expect(import.(group.("b", "c")).updated).to eq(1)
+    expect(Vcard::Parser.member_uids(addressbook.contacts.sole.vcard_data)).to eq(%w[a b c])
   end
 
   describe "limits" do
@@ -331,10 +350,11 @@ RSpec.describe Contacts::Importer do
       expect(result.imported).to eq(1)
     end
 
-    it "skips rows with no name" do
+    it "takes a row without a name when it says how to reach somebody" do
       csv = "full_name,email_1\n,alice@example.com\nBob,bob@example.com\n"
       result = described_class.new(addressbook: addressbook, file: make_file(csv, "test.csv"), filename: "test.csv").call
-      expect(result.imported).to eq(1)
+      expect(result.imported).to eq(2)
+      expect(addressbook.contacts.pluck(:cached_display_name)).to contain_exactly("alice@example.com", "Bob")
     end
   end
 
@@ -400,13 +420,13 @@ RSpec.describe Contacts::Importer do
     it "raises ParseError for empty vcf file" do
       expect {
         described_class.new(addressbook: addressbook, file: make_file("nothing here", "empty.vcf"), filename: "empty.vcf").call
-      }.to raise_error(Contacts::Importer::ParseError, /No vCard entries/)
+      }.to raise_error(Contacts::Importer::ParseError, /no vCard in it/)
     end
 
     it "raises ParseError for malformed JSON" do
       expect {
         described_class.new(addressbook: addressbook, file: make_file("{bad", "bad.json"), filename: "bad.json").call
-      }.to raise_error(Contacts::Importer::ParseError, /Invalid JSON/)
+      }.to raise_error(Contacts::Importer::ParseError, /JSON is not valid in line 1/)
     end
 
     it "raises ParseError for JSON that is not an array" do
@@ -418,7 +438,7 @@ RSpec.describe Contacts::Importer do
     it "raises ParseError for empty CSV" do
       expect {
         described_class.new(addressbook: addressbook, file: make_file("full_name\n", "empty.csv"), filename: "empty.csv").call
-      }.to raise_error(Contacts::Importer::ParseError, /no data rows/)
+      }.to raise_error(Contacts::Importer::ParseError, /no people in it/)
     end
   end
 end

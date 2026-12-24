@@ -47,12 +47,13 @@
       <section class="stack examples" id="examples" aria-labelledby="duplicates-examples">
         <div class="cluster examples__head">
           <h2 id="duplicates-examples"><%= t(".examples") %></h2>
-          <% if @safe.size > DuplicatesController::EXAMPLE_POOL %>
+          <% if @safe.size > DuplicatesController::EXAMPLES %>
+            <span class="count"><%= t(".examples_place", first: number_with_delimiter(@first_example + 1), last: number_with_delimiter(@first_example + @examples.size), number: people) %></span>
             <%= link_to t(".other_examples"), duplicates_path(**page_options, examples: params[:examples].to_i + 1, anchor: "examples"), class: "btn btn--quiet btn--sm" %>
           <% end %>
         </div>
         <% @examples.each do |cluster| %>
-          <%= render "duplicates/example", contacts: cluster.contacts, keeper: Contacts::Merger.best_keeper(cluster.contacts, to: (@book if @across_books)) %>
+          <%= render "duplicates/example", contacts: cluster.contacts, keeper: Contacts::Merger.best_keeper(cluster.contacts, to: (@book if @across_books)), show_book: @across_books %>
         <% end %>
       </section>
     <% end %>

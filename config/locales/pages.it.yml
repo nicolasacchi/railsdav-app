@@ -16,7 +16,7 @@ it:
       intro: "Questa informativa spiega come %{site} (%{url}) usa i cookie."
       used:
         heading: "1. Quali cookie usiamo"
-        intro: "Usiamo due cookie, e servono solo per il tuo accesso:"
+        intro: "Usiamo tre cookie, e servono solo per il tuo accesso:"
         columns:
           name: "Nome"
           purpose: "Scopo"
@@ -24,6 +24,10 @@ it:
           duration: "Durata"
         session:
           purpose: "Mantiene l'accesso all'interfaccia web"
+          type: "Strettamente necessario"
+          duration: "Sessione del browser"
+        mark:
+          purpose: "Fa capire alla pagina che sei uscito, così con «Indietro» nessuno rivede i tuoi contatti. Contiene un valore casuale o, quando sei uscito, la parola «out»"
           type: "Strettamente necessario"
           duration: "Sessione del browser"
         stay:
@@ -43,7 +47,7 @@ it:
         text: "Poiché usiamo soltanto cookie che servono a farti accedere e a farti restare collegato, il GDPR (considerando 30) e la direttiva ePrivacy (articolo 5, paragrafo 3) non richiedono un banner di consenso. I cookie strettamente necessari sono esenti dall'obbligo di consenso."
       control:
         heading: "4. Come gestire i cookie"
-        text: "Puoi eliminare o bloccare i cookie dalle impostazioni del browser. Se blocchi il cookie di sessione, però, non potrai accedere all'interfaccia web. Per eliminare l'altro basta uscire dal tuo account; se cambi la password, smette di valere su tutti i dispositivi. La sincronizzazione CardDAV (con DAVx5 o altri client) usa l'autenticazione HTTP Basic e non dipende dai cookie."
+        text: "Puoi eliminare o bloccare i cookie dalle impostazioni del browser. Se blocchi il cookie di sessione, però, non potrai accedere all'interfaccia web. Quando esci dal tuo account non ne resta nessuno che ti riconosca; se cambi la password, l'accesso smette di valere su tutti gli altri dispositivi. La sincronizzazione CardDAV (con DAVx5 o altri client) usa l'autenticazione HTTP Basic e non dipende dai cookie."
       contact:
         heading: "5. Contatti"
         text_html: "Hai domande su questa informativa? Scrivici a <strong>%{email}</strong>."
@@ -171,7 +175,7 @@ it:
         opt_out: "Per non partecipare, disattiva la condivisione in famiglia di una rubrica nella sua pagina di modifica (è attiva per impostazione predefinita), oppure lascia la famiglia dalla pagina «Famiglia». Una copia che un familiare ha già ricevuto resta nei suoi contatti."
       cookies:
         heading: "7. Cookie"
-        text_html: "Usiamo un cookie di sessione per mantenere il tuo accesso e, se scegli di restare collegato o crei l'account dal telefono con l'invito di una famiglia, un secondo cookie che ti riconosce su quel dispositivo per %{days} giorni dall'ultima visita. Se esci viene eliminato; se cambi la password smette di valere. Non usiamo cookie di tracciamento o di analisi. Per i dettagli leggi la nostra %{link}."
+        text_html: "Usiamo un cookie di sessione per mantenere il tuo accesso, uno che nasconde le pagine già aperte quando esci e, se scegli di restare collegato o crei l'account dal telefono con l'invito di una famiglia, un altro cookie che ti riconosce su quel dispositivo per %{days} giorni dall'ultima visita. Se esci viene eliminato; se cambi la password smette di valere. Non usiamo cookie di tracciamento o di analisi. Per i dettagli leggi la nostra %{link}."
         link: "Informativa sui cookie"
       security:
         heading: "8. Sicurezza dei dati"
@@ -180,15 +184,16 @@ it:
           - "Tutte le connessioni sono cifrate con HTTPS/TLS."
           - "L'autenticazione CardDAV usa HTTP Basic su TLS."
           - "La foto di un contatto viene mostrata solo se è dentro la sua scheda. Se la scheda indica soltanto un indirizzo web, la foto non viene caricata: nessun altro sito sa chi stai guardando."
-          - "Il sito non salva nel browser una copia dei tuoi contatti da usare senza connessione. Come per ogni sito, il browser può tenere per un po' le immagini già viste."
+          - "Il sito non salva nel browser una copia dei tuoi contatti da usare senza connessione. Come per ogni sito, il browser può tenere per un po' le immagini già viste. Quello che scrivi in un contatto e non hai ancora salvato resta solo in quella scheda del browser, finché salvi, annulli, esci o la chiudi."
       retention:
         heading: "9. Conservazione dei dati"
         items:
           - "I tuoi dati sono conservati finché il tuo account è attivo."
           - "Puoi eliminare singoli contatti o intere rubriche, oppure esportare tutti i tuoi contatti, in qualsiasi momento."
-          - "I contatti aggiunti automaticamente restano finché non li elimini. Il numero di chiamate e il risultato della ricerca conservati per il tuo controllo vengono rimossi quando tieni o elimini il contatto; quello che è già scritto nella sua scheda resta."
+          - "I contatti aggiunti automaticamente restano finché non li elimini. Quando decidi, il numero di chiamate e il risultato della ricerca passano nella cronologia del contatto o nel cestino, così puoi ripensarci, e spariscono con loro; quello che è già scritto nella sua scheda resta."
           - "Per ogni contatto conserviamo le %{kept} chiamate più recenti, comprese quelle segnate come spam, e le mostriamo nella sua pagina, solo al proprietario della rubrica. Di ogni chiamata conserviamo l'ora, l'esito, il breve riassunto e il link. Se elimini il contatto restano con la sua scheda nel cestino e poi spariscono con lei; se il contatto diventa cifrato vengono eliminate subito. Tenere un contatto non le elimina."
           - "Quando un contatto viene modificato o eliminato, la scheda di prima resta %{days} giorni nella cronologia o nel cestino, così puoi recuperarla; poi viene rimossa. Teniamo al massimo le ultime %{versions} versioni di ogni contatto e le vede solo il proprietario della rubrica. Se svuoti il cestino, i contatti eliminati spariscono subito."
+          - "Se elimini una rubrica, le sue persone vanno nel cestino, e per %{days} giorni conserviamo anche il nome e le impostazioni della rubrica, così puoi ripristinarla. Se è cifrata, o se non hai un'altra rubrica non cifrata, tutto viene eliminato subito."
           - "Di un contatto cifrato, cronologia e cestino conservano solo il testo cifrato, che il server non può leggere. Se un contatto diventa cifrato, le sue versioni leggibili vengono eliminate subito."
           - "Puoi eliminare da solo il tuo account e tutti i dati associati, in qualsiasi momento, dalla pagina del tuo profilo. Le segnalazioni nell'elenco spam condiviso restano."
           - "Il server fa backup regolari e ne conserva un numero limitato. Quello che elimini sparisce anche da lì quando i backup più recenti hanno sostituito quelli vecchi."

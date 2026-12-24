@@ -47,7 +47,7 @@ RSpec.describe "Address books", type: :request do
       create_book(displayname: "Amici di Città")
       expect(response).to redirect_to(addressbook_path("amici-di-citta"))
 
-      create_book(displayname: "Amici di Città", uri: "")
+      create_book(displayname: "Amici di citta", uri: "")
       expect(response).to redirect_to(addressbook_path("amici-di-citta-2"))
 
       create_book(displayname: "日本")
@@ -65,11 +65,113 @@ RSpec.describe "Address books", type: :request do
       expect(response.body).not_to include(password)
     end
 
+    it "is not called like another one of the user's, nor renamed to that" do
+      create(:addressbook, displayname: "Vicini")
+      create_book(displayname: "Vicini")
+      expect(response).to redirect_to(addressbook_path("vicini"))
+
+      create_book(displayname: " vicini ")
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(doc.at_css("[role=alert]").text).to include('already have an address book "Vicini"')
+
+      patch addressbook_path("default"), params: { addressbook: { displayname: "VICINI" } }
+      expect(response).to have_http_status(:unprocessable_content)
+      patch addressbook_path("vicini"), params: { addressbook: { displayname: "VICINI" } }
+      expect(user.addressbooks.pluck(:uri, :displayname)).to contain_exactly(["default", addressbook.displayname], %w[vicini VICINI])
+    end
+
+    it "takes its address from the name that is accepted in the end, unless one was typed" do
+      create(:addressbook, user: user, displayname: "Work")
+      address = lambda do |typed|
+        create_book(displayname: "work", uri: typed)
+        doc.at_css("#addressbook_uri")["value"].to_s
+      end
+
+      expect(address.call("mine")).to eq("mine")
+      create_book(displayname: "Distant cousins", uri: address.call(""))
+      expect(response).to redirect_to(addressbook_path("distant-cousins"))
+    end
+
+    it "says how long the name may be" do
+      create_book(displayname: "x" * 201)
+      expect(doc.at_css("[role=alert]").text).to include("maximum is 200 characters")
+    end
+
     it "says what is wrong with an address that is taken" do
       create_book(displayname: "Work", uri: "default")
       expect(response).to have_http_status(:unprocessable_content)
       expect(doc.at_css("[role=alert]").text).to include("has already been taken")
       expect(doc.at_css("details")["open"]).to be_present
+    end
+  end
+
+  it "says that the password of a book also opens what others share with the user" do
+    note = "It also opens the address book somebody else shares with you"
+    pages = [phone_setup_path(phone: "iphone"), addressbook_path("default", section: "connection")]
+    pages.each do |path|
+      get path
+      expect(response.body).not_to include(note)
+    end
+
+    create(:addressbook_share, addressbook: create(:addressbook, displayname: "Marta's people"), user: user)
+    pages.each do |path|
+      get path
+      expect(doc.at_css("main").text).to include("#{note}: \"Marta's people\".")
+    end
+  end
+
+  describe "an invitation to somebody else's address book" do
+    let(:theirs) { create(:addressbook, displayname: "Neighbours") }
+    let!(:invitation) { create(:addressbook_share, :pending, addressbook: theirs, user: user) }
+
+    it "is on the page and counted in the navigation until it is accepted" do
+      get addressbooks_path
+      expect(doc.at_css("main").text).to include("#{theirs.user.username} shares the address book \"Neighbours\" with you")
+      expect(doc.at_css(%(nav a[href="#{addressbooks_path}"] .count)).text).to eq("1 pending invitation")
+
+      get accept_invitation_path(token: invitation.invitation_token)
+      expect(user.shared_addressbooks).to eq([theirs])
+      get addressbooks_path
+      expect(doc.at_css("nav .count")).to be_nil
+    end
+
+    it "is accepted only with the link from the mail, not by whoever typed the address into a profile" do
+      another = create(:addressbook)
+      patch profile_path, params: { user: { email: "aunt@example.com" }, current_password: "password123" }
+      sign_in = ->(email) { post login_path, params: { email: email, password: "password123" } }
+      delete logout_path
+      sign_in.call(another.user.email)
+      post addressbook_shares_path(another.uri), params: { email: "aunt@example.com", permission: "read" }
+      delete logout_path
+      sign_in.call("aunt@example.com")
+
+      get addressbooks_path
+      expect(doc.at_css("main").text).to include("open the link in the mail that was sent to aunt@example.com")
+      expect(response.body).not_to include(another.shares.pending.sole.invitation_token)
+    end
+
+    it "is declined with a button" do
+      get addressbooks_path
+      delete doc.at_css(%(main form[action*="/shares/"]))["action"]
+
+      expect(flash[:notice]).to eq('Invitation to the address book "Neighbours" declined.')
+      expect(theirs.shares).to be_empty
+    end
+
+    it "is not shown once it has expired, nor to somebody who only took on the address it was sent to" do
+      invitation.update_columns(invitation_expires_at: 1.minute.ago)
+      create(:addressbook_share, :pending_new_user, addressbook: create(:addressbook), invited_email: user.email)
+
+      get addressbooks_path
+      expect(doc.at_css(%(main form[action*="/shares/"]))).to be_nil
+    end
+
+    it "is nobody else's to decline" do
+      stranger = create(:addressbook_share, :pending, addressbook: create(:addressbook))
+      delete addressbook_share_path("default", stranger)
+
+      expect(response).to have_http_status(:not_found)
+      expect(stranger.reload).to be_pending
     end
   end
 
@@ -210,7 +312,7 @@ RSpec.describe "Address books", type: :request do
       follow_redirect!
       result = doc.at_css(".import-result")
       expect(result.css("dl > div").map { |div| [div.at_css("dd").text, div.at_css("dt").text] })
-        .to eq([%w[1 aggiunta], %w[0 aggiornate], ["0", "già uguali"], ["1", "non importata"]])
+        .to eq([%w[1 aggiunta], %w[0 completate], ["0", "già complete"], ["1", "non importata"]])
       expect(result.text).to include("Contatto 2: una scheda cifrata non si può importare")
       expect(result.at_css(%(a[href="#{duplicates_path}"]))).to be_present
 

@@ -11,8 +11,8 @@ module Contacts
 
     # +name+ and +phone+ are nil when the card has none. +call_choice+ and
     # +starred+ are for the owner of the book only. +letter+ is set on the first
-    # contact of each letter.
-    Row = Struct.new(:contact, :book, :name, :line, :phone, :call_choice, :starred, :letter, keyword_init: true)
+    # contact of each letter. +group_ids+: those of its groups the user is shown.
+    Row = Struct.new(:contact, :book, :name, :line, :phone, :call_choice, :starred, :letter, :group_ids, keyword_init: true)
 
     COLUMNS = %i[
       id addressbook_id uri uid etag kind encrypted cached_display_name has_photo starred_at updated_at
@@ -115,12 +115,6 @@ module Contacts
       filters.except(:sort).any?
     end
 
-    # Whether a filter was asked for that is not applied, such as a book that is
-    # no longer shared: the list then holds more than whoever asked expects.
-    def filter_dropped?
-      (FILTERS - [:sort]).any? { |name| @params[name].present? && !filters.key?(name) }
-    end
-
     # The contacts, in no order.
     def scope
       @scope ||= Search.call(filtered_contacts, query, addressbooks: shown_books)
@@ -137,6 +131,14 @@ module Contacts
 
     def pages
       [count.fdiv(PAGE_SIZE).ceil, 1].max
+    end
+
+    # Every contact of the list, with its book and its groups: [[id, book id, [group
+    # ids]], …]. For choosing more than the browser has rows of.
+    def places
+      memberships = ContactGroupMembership.where(contact_group_id: groups.map(&:id)).pluck(:contact_id, :contact_group_id)
+        .each_with_object({}) { |(contact_id, group_id), found| (found[contact_id] ||= []) << group_id }
+      scope.pluck(:id, :addressbook_id).map { |id, book_id| [id, book_id, memberships[id] || []] }
     end
 
     # The rows of a page, the first being 1.
@@ -206,7 +208,8 @@ module Contacts
       Row.new(
         contact: contact, book: shown_books.find { |candidate| candidate.id == contact.addressbook_id },
         name: name, line: second_line(name, facts), phone: facts[:phones]&.first,
-        call_choice: (call_choice(contact) if own), starred: own && contact.starred_at.present?, letter: letter
+        call_choice: (call_choice(contact) if own), starred: own && contact.starred_at.present?, letter: letter,
+        group_ids: contact.contact_groups.map(&:id) & groups.map(&:id)
       )
     end
 
@@ -236,7 +239,7 @@ module Contacts
       return if facts.empty?
 
       lines = [facts[:organization], facts[:phones].first, facts[:emails].first].compact
-      found_line(facts) || lines.find { |line| line != name }
+      found_line(name, facts) || lines.find { |line| line != name }
     end
 
     # What somebody chose for the contact or one of its groups (see CallFilter).
@@ -245,17 +248,20 @@ module Contacts
       screening.policy unless screening.automatic? || screening.source == "addressbook"
     end
 
-    def found_line(facts)
-      return if search_words.empty?
+    # What holds the words that the name does not; nil when the name has them all.
+    def found_line(name, facts)
+      words = search_words - words_in(name, search_words)
+      return if words.empty?
 
-      facts[:emails].find { |email| found_in?(email) } ||
-        facts[:phones].find { |phone| found_in?(phone) || searched_digits.any? { |digits| ContactSearchNormalization.phone_digits(phone).include?(digits) } } ||
-        [facts[:organization]].compact.find { |organization| found_in?(organization) }
+      found = ->(text) { words_in(text, words).any? }
+      facts[:emails].find(&found) ||
+        facts[:phones].find { |phone| found.(phone) || searched_digits.any? { |digits| ContactSearchNormalization.phone_digits(phone).include?(digits) } } ||
+        [facts[:organization]].compact.find(&found)
     end
 
-    def found_in?(text)
+    def words_in(text, words)
       normalized = ContactSearchNormalization.normalize(text)
-      search_words.any? { |word| normalized.include?(word) }
+      words.select { |word| normalized.include?(word) }
     end
 
     def search_words

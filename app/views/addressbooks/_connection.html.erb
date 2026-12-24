@@ -17,7 +17,7 @@
   <%= render "addressbooks/dav_facts", url: book_dav_url(@addressbook) %>
   <% unless @dav_password %>
     <div class="book-password">
-      <p><%= t(".password_text") %></p>
+      <p><%= t(".password_text") %> <%= also_opened_by_password %></p>
       <%= button_to t(".new_password"), regenerate_dav_password_addressbook_path(@addressbook.uri), class: "btn",
             form: { data: { turbo_confirm: t(".new_password_confirm") } } %>
     </div>

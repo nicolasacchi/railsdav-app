@@ -2,8 +2,8 @@ module Contacts
   # The cards of +addressbooks+ in which something is missing:
   #   :empty       nothing but a name, or not even that
   #   :unnamed     the name is an e-mail address, a number or missing
-  #   :bad_number  has digits for a number, but none that can be called; a service
-  #                number alone (112, 1522, 116117) is right as it is
+  #   :bad_number  has something for a number, but nothing that can be called; a
+  #                service number alone (112, 1522, 116117) is right as it is
   # A card is either empty or unnamed, never both. Encrypted cards say nothing.
   class Problems
     KINDS = %i[empty unnamed bad_number].freeze
@@ -54,7 +54,7 @@ module Contacts
       case kind
       when :empty then cards.where(id: empty_ids)
       when :unnamed then cards.where(UNNAMED).where.not(id: empty_ids)
-      when :bad_number then cards.where(WITHOUT_VALID_NUMBER)
+      when :bad_number then cards.where(WITHOUT_VALID_NUMBER).or(cards.where(id: without_digits_ids))
       end
     end
 
@@ -68,6 +68,13 @@ module Contacts
         .where("contacts.search_content_text NOT LIKE '%@%'")
         .pluck(:id, :cached_display_name, :vcard_data)
         .filter_map { |id, name, card| id unless tells_number_or_email?(name) || card.b.match?(CONTENT) }
+    end
+
+    # "TEL:interno": the columns know nothing of it.
+    def without_digits_ids
+      @without_digits_ids ||= cards.where(search_phone_digits: "").where("instr(contacts.vcard_data, 'TEL') > 0")
+        .pluck(:id, :vcard_data)
+        .filter_map { |id, card| id if Vcard::Parser.property_values(card, "TEL").any? { |value| value.match?(/[^\p{Space}]/) } }
     end
 
     # "Idraulico 333 1234567" without a TEL: the only place that number is in.

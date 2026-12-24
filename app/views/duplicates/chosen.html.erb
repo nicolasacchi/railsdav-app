@@ -1,0 +1,31 @@
+<%# Contacts chosen in the list, to be made one. %>
+<% others = (@their_books - [@book]).map(&:displayname) %>
+<div class="page page--wide review" data-controller="duplicate-review" data-action="submit->duplicate-review#rest keydown@window->duplicate-review#key">
+  <header class="page-head">
+    <div>
+      <%= link_to @back, class: "btn btn--quiet btn--sm back" do %><%= icon "chevron-left", size: 18 %><%= t(".back") %><% end %>
+      <%= page_title(t(".title", count: @contacts.size)) %>
+    </div>
+    <p class="page-head__sub"><%= t(".text") %><% if own_call_choices(@contacts).many? %> <%= t(".calls") %><% end %></p>
+  </header>
+
+  <div class="stack">
+    <% if @across_books %>
+      <section class="scope" aria-labelledby="chosen-book">
+        <h2 id="chosen-book" class="chosen__question"><%= t(".keep_in") %></h2>
+        <nav class="cluster" aria-labelledby="chosen-book">
+          <% @their_books.each do |book| %>
+            <%= link_to book.displayname, duplicates_path(ids: @contacts.map(&:id).join(","), book: book.id, return_to: @back), class: "chip", "aria-current": ("true" if @book == book) %>
+          <% end %>
+        </nav>
+        <p class="scope__text"><%= t(".consequence", count: others.size, book: @book.displayname, others: others.map { |name| t(".quoted", name: name) }.to_sentence) %></p>
+      </section>
+    <% end %>
+    <%= render "duplicates/comparison", contacts: @contacts, target: (@book if @across_books), return_to: @back %>
+  </div>
+</div>
+
+<div class="review__bar">
+  <%= link_to t(".cancel"), @back, class: "btn", id: "review-cancel" %>
+  <button class="btn btn--primary" form="review-merge" id="review-merge-button"><%= t(".merge", count: @contacts.size) %></button>
+</div>

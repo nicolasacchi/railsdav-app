@@ -4,11 +4,19 @@
 
 const DANGER = ["btn--danger", "menu__item--danger"]
 
+// The words that can be seen: what is there for screen readers only would fill the
+// dialog with a sentence.
 function labelOf(button) {
-  return button?.getAttribute("aria-label") || button?.textContent.trim() || button?.value
+  if (!button) return ""
+
+  const seen = button.cloneNode(true)
+  seen.querySelectorAll(".visually-hidden").forEach((hidden) => hidden.remove())
+  return button.dataset.confirmLabel || seen.textContent.trim() || button.ariaLabel || button.value
 }
 
 let answer = null
+// Those the dialog came with.
+let words = null
 
 function ask(message, form, submitter) {
   // A question that was left open must not take the answer to this one.
@@ -20,7 +28,9 @@ function ask(message, form, submitter) {
   const danger = DANGER.some((name) => button?.classList.contains(name))
 
   dialog.querySelector("#confirm-message").textContent = message
-  confirm.textContent = labelOf(button) || confirm.textContent
+  words ??= { stay: cancel.textContent, go: confirm.textContent }
+  cancel.textContent = button?.dataset.confirmStay || words.stay
+  confirm.textContent = labelOf(button) || words.go
   confirm.className = `btn ${danger ? "btn--danger" : "btn--primary"}`
   dialog.returnValue = ""
   dialog.showModal()

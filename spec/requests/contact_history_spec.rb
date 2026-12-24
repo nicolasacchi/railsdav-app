@@ -60,10 +60,10 @@ RSpec.describe "Bringing contacts back", type: :request do
 
     it "by an import is kept as one" do
       login_as(user)
-      file = Rack::Test::UploadedFile.new(StringIO.new(card("Ann Imported")), "text/vcard", original_filename: "contacts.vcf")
+      file = Rack::Test::UploadedFile.new(StringIO.new(card("Ann Rossi", emails: ["ann@example.com"])), "text/vcard", original_filename: "contacts.vcf")
       post import_addressbook_path(book.uri), params: { file: file }
 
-      expect(contact.reload.cached_display_name).to eq("Ann Imported")
+      expect(card_values(contact, "EMAIL")).to eq(["ann@example.com"])
       version = ContactVersion.sole
       expect(version).to have_attributes(source: "import", user: user)
       version.restore!
@@ -180,6 +180,28 @@ RSpec.describe "Bringing contacts back", type: :request do
     expect(text).to include("Number changed: 02 1234 5678", "02 9999 9999", "Notes added: Rings twice", "Photo added", "Added to the group: Friends")
   end
 
+  it "says which type a number has now, and what was decided beside the card" do
+    contact.update!(vcard_data: contact.vcard_data.sub(/^TEL[^:]*:/, "TEL;TYPE=HOME:"))
+    ContactVersion.delete_all
+    contact.update!(vcard_data: contact.vcard_data.sub("TYPE=HOME", "TYPE=WORK"))
+    contact.update!(call_screening_policy: "block")
+    login_as(user)
+
+    get history_path
+
+    expect(text).to include("Type of the number 02 1234 5678: Home → Work", "When they call: Same as the address book → Block")
+    expect(response.parsed_body.at_css(".timeline__restore button").text).to eq("Restore")
+  end
+
+  it "does not list what left nothing behind" do
+    contact.keep_version!
+    login_as(user)
+
+    get history_path
+
+    expect(response.parsed_body.css(".timeline__entry")).to be_empty
+  end
+
   it "renders in Italian" do
     contact.update!(vcard_data: card("Ann Bianchi"))
     user.update!(locale: "it")
@@ -189,5 +211,16 @@ RSpec.describe "Bringing contacts back", type: :request do
 
     expect(response).to have_http_status(:ok)
     expect(text).to include("Cronologia", "Ann Bianchi", "in automatico")
+  end
+
+  it "tells when somebody chose what happens to the calls, and can take that back" do
+    login_as(user)
+    patch call_policy_addressbook_contact_path(book.uri, contact.uri), params: { policy: "block" }
+
+    get history_path
+    expect(text).to include("When they call: Same as the address book → Block")
+
+    post restore_path(ContactVersion.sole)
+    expect(contact.reload.call_screening_policy).to be_nil
   end
 end

@@ -6,30 +6,38 @@ it:
       one: "ancora 1 giorno"
       other: "ancora %{count} giorni"
     last_day: "ultimo giorno"
+    former_book: "era in «%{book}», che non c'è più"
+    group_card: "Elenco di un gruppo"
 
     show:
       title: "Cestino"
-      back: "Riordina"
       intro: "Quello che elimini resta qui %{days} giorni, poi sparisce per sempre."
       empty: "Il Cestino è vuoto. Quello che elimini resta qui %{days} giorni."
-      no_match: "Nel Cestino non c'è nessuno che si chiama «%{query}»."
+      no_match: "Nel Cestino non c'è nulla per «%{query}»."
       show_all: "Mostra tutto"
-      search: "Cerca per nome"
+      search: "Cerca nome, numero o email"
       search_submit: "Cerca"
       together: "Eliminate insieme"
       single: "Una alla volta"
       cards:
         one: "1 scheda"
         other: "%{number} schede"
-      together_text:
-        one: "1 scheda eliminata in una volta sola, %{left}."
-        other: "%{number} schede eliminate in una volta sola, %{left}."
+      see_cards:
+        one: "Vedi la scheda"
+        other: "Vedi le %{number} schede"
+      see_people:
+        one: "Vedi la persona"
+        other: "Vedi le %{number} persone"
+      all_together: "Tutte (%{count})"
       deleted_html: "eliminato %{moment} %{origin}"
       all: "Seleziona tutti"
       all_of_page: "Seleziona tutti quelli di questa pagina"
       restore: "Ripristina"
       restore_one: "Ripristina %{name}"
-      restore_all: "Ripristina tutte"
+      restore_all: "Ripristina tutto"
+      restore_confirm:
+        one: "Ripristinare 1 scheda? Si torna a prima di questo: «%{what}». Quello che è stato modificato dopo resta com'è."
+        other: "Ripristinare %{number} schede? Si torna a prima di questo: «%{what}». Quello che è stato modificato dopo resta com'è."
       restore_chosen: "Ripristina quelli scelti"
       restore_count:
         one: "Ripristina 1 contatto"
@@ -43,6 +51,17 @@ it:
       restored:
         one: "%{name}: contatto ripristinato."
         other: "%{count} contatti ripristinati."
+      other_book: "È in «%{book}», perché la rubrica «%{former}» non c'è più."
+      other_book_of_several:
+        one: "1 è in «%{book}», perché la sua rubrica non c'è più."
+        other: "%{count} sono in «%{book}», perché la loro rubrica non c'è più."
+      book_shared: "Altre persone vedono «%{book}»."
+      book_public: "«%{book}» ha un link pubblico: la vede chiunque ha il link."
+      merged: "I suoi dati restano anche nella scheda di %{name}, a cui era stato unito."
+      merged_of_several:
+        one: "I dati di 1 restano anche nella scheda a cui era stato unito."
+        other: "I dati di %{count} restano anche nelle schede a cui erano stati uniti."
+      open_merged: "Apri quella scheda"
       nothing_chosen: "Non è stato ripristinato nulla. Scegli almeno un contatto che è ancora nel Cestino."
 
     destroy:

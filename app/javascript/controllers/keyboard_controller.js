@@ -20,7 +20,7 @@ export default class extends Controller {
 
   press(event) {
     const { key, target } = event
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return
     if (document.querySelector("dialog[open], :popover-open")) return
 
     // In a box Enter would send the form of the selection.
@@ -28,9 +28,10 @@ export default class extends Controller {
       return this.act(event, () => this.row.querySelector(".contact-row__name[href]")?.click())
     }
 
-    // Out of the contact, back to its row. Only then does Escape end a selection.
-    if (key === "Escape" && this.list.detailTarget.contains(target) && !target.closest(FIELDS)) {
-      return this.act(event, () => this.list.leaveDetail())
+    // Out of the form, then out of the contact to its row. When the focus is in
+    // neither, Escape ends the selection first, if there is one.
+    if (key === "Escape" && (this.list.detailTarget.contains(target) || (target === document.body && !this.selecting))) {
+      return this.act(event, () => this.list.leaveForm() || this.list.leaveDetail())
     }
 
     const step = { ArrowDown: 1, ArrowUp: -1 }[key]
@@ -62,6 +63,10 @@ export default class extends Controller {
 
   get list() {
     return this.application.getControllerForElementAndIdentifier(this.element, "contact-list")
+  }
+
+  get selecting() {
+    return this.element.matches(".is-selecting, .has-selection")
   }
 
   get row() {

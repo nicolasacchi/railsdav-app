@@ -1,7 +1,5 @@
 it:
   contact_versions:
-    encrypted: "Contatto cifrato"
-    unnamed: "Senza nome"
     by_user: "%{source} (%{username})"
     sources:
       web: "dal sito"
@@ -21,6 +19,8 @@ it:
         added: "Nome aggiunto"
         removed: "Nome tolto"
         changed: "Nome cambiato"
+        verified: "Nome confermato"
+        unverified: "Nome di nuovo non verificato"
       structured_name:
         added: "Nome e cognome aggiunti"
         removed: "Nome e cognome tolti"
@@ -93,7 +93,15 @@ it:
         added: "Aggiunto al gruppo"
         removed: "Tolto dal gruppo"
       other:
-        changed: "Cambiato un dettaglio che qui non si vede, come il tipo di un numero."
+        changed: "Cambiato un dettaglio che qui non si vede."
+      phone_type:
+        changed: "Tipo del numero %{of}"
+      email_type:
+        changed: "Tipo dell'email %{of}"
+      url_type:
+        changed: "Tipo del sito web %{of}"
+      call_choice:
+        changed: "Quando chiama"
 
     index:
       window_title: "Cronologia di %{name}"
@@ -103,10 +111,12 @@ it:
       empty: "Nessuna modifica recente."
       deleted: "Contatto eliminato"
       unreadable: "La scheda è cifrata: qui non si vede che cosa è cambiato."
-      call_choice: "Quando chiamava, allora: %{choice}."
       restore: "Ripristina"
       restore_from: "Ripristina la scheda com'era prima di questa modifica: %{time}"
       restore_confirm: "Riportare la scheda a com'era prima di questa modifica? Tornano com'erano anche i gruppi, il segno di preferito e che cosa succede quando chiama. Se cambi idea, puoi tornare indietro da qui."
 
     restore:
       restored: "Scheda ripristinata."
+      waiting_again: "%{name} è di nuovo da decidere."
+      gone: "Non c'è più niente da annullare: il contatto non è più al suo posto. Se è stato eliminato o unito a un altro, la sua scheda è qui nel Cestino."
+      changed_since: "Non ho annullato niente: dopo la tua decisione sono cambiate la scheda o la scelta per le chiamate, e quei cambiamenti andrebbero persi. Qui vedi che cosa è cambiato, e puoi ripristinare quello che vuoi."

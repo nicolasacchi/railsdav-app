@@ -6,7 +6,7 @@
       <%= render "shared/form_errors", record: @addressbook %>
       <div class="field">
         <%= f.label :displayname, t("addressbooks.form.name"), class: "field__label" %>
-        <%= f.text_field :displayname, class: "input", required: true, maxlength: 200, autocomplete: "off",
+        <%= f.text_field :displayname, class: "input", required: true, autocomplete: "off",
               aria: { invalid: (true if @addressbook.errors.include?(:displayname)) } %>
       </div>
       <div class="field">
@@ -26,8 +26,9 @@
 
   <section class="panel" aria-labelledby="delete-book">
     <h3 class="book-part__title" id="delete-book"><%= t("addressbooks.edit.delete") %></h3>
-    <p><%= t("addressbooks.edit.delete_hint", people: people_count(@people_count)) %></p>
+    <% deletion = book_deletion_report(@addressbook, @people_count).join(" ") %>
+    <p><%= deletion %></p>
     <%= button_to addressbook_path(@addressbook.uri_was), method: :delete, class: "btn btn--danger", form_class: "book-delete",
-          form: { data: { turbo_confirm: t("addressbooks.edit.delete_confirm", name: @addressbook.displayname_was, people: people_count(@people_count)) } } do %><%= icon "trash" %><%= t("addressbooks.edit.delete") %><% end %>
+          form: { data: { turbo_confirm: "#{t("addressbooks.edit.delete_confirm", name: @addressbook.displayname_was)} #{deletion}" } } do %><%= icon "trash" %><%= t("addressbooks.edit.delete") %><% end %>
   </section>
 <% end %>

@@ -1,6 +1,7 @@
 it:
   ui:
-    cancel: "Annulla"
+    # The "no" of the confirmation: never "Annulla", which undoes something on many pages.
+    back: "Indietro"
     close: "Chiudi"
     copied: "Copiato"
     confirm: "Conferma"
@@ -9,7 +10,7 @@ it:
       text: "Il server non risponde. Controlla la connessione e riprova."
       again: "Riprova"
     call_policy:
-      inherit: "Segui il gruppo o la rubrica"
+      inherit: "Segui il gruppo o la rubrica: «%{choice}»"
     pagination:
       label: "Pagine"
       previous: "Indietro"

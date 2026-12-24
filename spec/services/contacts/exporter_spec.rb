@@ -30,34 +30,55 @@ RSpec.describe Contacts::Exporter do
   end
 
   describe ".to_csv" do
-    it "produces CSV with correct headers" do
-      result = described_class.to_csv(contacts)
-      csv = CSV.parse(result.sub("\xEF\xBB\xBF", ""), headers: true)
-      expect(csv.headers).to eq(Contacts::Exporter::CSV_HEADERS)
+    it "has as many columns as the contacts need and none that stays empty" do
+      csv = CSV.parse(described_class.to_csv(contacts).delete_prefix("\uFEFF"), headers: true)
+      expect(csv.headers).to eq([
+        "First name", "Last name", "Full name", "Phone 1", "Phone 1 - Type", "Phone 2", "Phone 2 - Type",
+        "Email 1", "Email 1 - Type", "Email 2", "Email 2 - Type", "Company", "Job title", "Notes", "Card ID"
+      ])
+    end
+
+    it "opens in columns in an Italian Excel" do
+      I18n.with_locale(:it) do
+        expect(described_class.to_csv([contact2]).lines.first.chomp).to eq(
+          "\uFEFFNome;Cognome;Nome completo;Telefono 1;Telefono 1 - Tipo;Telefono 2;Telefono 2 - Tipo;" \
+          "Email 1;Email 1 - Tipo;Email 2;Email 2 - Tipo;Codice scheda"
+        )
+      end
+    end
+
+    it "writes numbers and days so that a spreadsheet neither changes nor calculates them" do
+      vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:123456789012\r\nFN:Zoe Demo\r\nTEL:+393331110001\r\nTEL:0612345678\r\nTEL:+39 333 111 0002\r\n" \
+              "TEL:+1-2-3\r\nTEL:12345\r\nBDAY:19800721\r\nANNIVERSARY:--0721\r\nEND:VCARD\r\n"
+      zoe = create(:contact, addressbook: addressbook, uid: "123456789012", vcard_data: vcard)
+      row = CSV.parse(described_class.to_csv([zoe]).delete_prefix("\uFEFF"), headers: true).first
+
+      expect((1..5).map { |number| row["Phone #{number}"] }).to eq(["+39 333 111 0001", "06 1234 5678", "+39 333 111 0002", "'+1-2-3", "123 45"])
+      expect(row.values_at("Birthday", "Anniversary", "Card ID")).to eq(["1980-07-21", "on 21 July", "'123456789012"])
     end
 
     it "maps contact fields correctly" do
       result = described_class.to_csv(contacts)
       csv = CSV.parse(result.sub("\xEF\xBB\xBF", ""), headers: true)
-      row = csv.find { |r| r["uid"] == "uid-1" }
-      expect(row["full_name"]).to eq("Alice Smith")
-      expect(row["first_name"]).to eq("Alice")
-      expect(row["last_name"]).to eq("Smith")
-      expect(row["email_1"]).to eq("alice@example.com")
-      expect(row["phone_1"]).to eq("555-0001")
-      expect(row["organization"]).to eq("Acme Corp")
-      expect(row["title"]).to eq("Engineer")
-      expect(row["note"]).to eq("A note")
+      row = csv.find { |r| r["Card ID"] == "uid-1" }
+      expect(row["Full name"]).to eq("Alice Smith")
+      expect(row["First name"]).to eq("Alice")
+      expect(row["Last name"]).to eq("Smith")
+      expect(row["Email 1"]).to eq("alice@example.com")
+      expect(row["Phone 1"]).to eq("555-0001")
+      expect(row["Company"]).to eq("Acme Corp")
+      expect(row["Job title"]).to eq("Engineer")
+      expect(row["Notes"]).to eq("A note")
     end
 
     it "maps multiple emails and phones to numbered columns" do
       result = described_class.to_csv(contacts)
       csv = CSV.parse(result.sub("\xEF\xBB\xBF", ""), headers: true)
-      row = csv.find { |r| r["uid"] == "uid-2" }
-      expect(row["email_1"]).to eq("bob@example.com")
-      expect(row["email_2"]).to eq("bob2@example.com")
-      expect(row["phone_1"]).to eq("555-0002")
-      expect(row["phone_2"]).to eq("555-0003")
+      row = csv.find { |r| r["Card ID"] == "uid-2" }
+      expect(row["Email 1"]).to eq("bob@example.com")
+      expect(row["Email 2"]).to eq("bob2@example.com")
+      expect(row["Phone 1"]).to eq("555-0002")
+      expect(row["Phone 2"]).to eq("555-0003")
     end
 
     it "includes BOM for Excel compatibility" do
@@ -87,8 +108,8 @@ RSpec.describe Contacts::Exporter do
       expect(alice["full_name"]).to eq("Alice Smith")
       expect(alice["first_name"]).to eq("Alice")
       expect(alice["last_name"]).to eq("Smith")
-      expect(alice["emails"]).to eq(["alice@example.com"])
-      expect(alice["phones"]).to eq(["555-0001"])
+      expect(alice["emails"]).to eq([{ "type" => "OTHER", "value" => "alice@example.com" }])
+      expect(alice["phones"]).to eq([{ "type" => "OTHER", "value" => "555-0001" }])
       expect(alice["organization"]).to eq("Acme Corp")
       expect(alice["title"]).to eq("Engineer")
       expect(alice["note"]).to eq("A note")
@@ -99,8 +120,8 @@ RSpec.describe Contacts::Exporter do
       result = described_class.to_json(contacts)
       data = JSON.parse(result)
       bob = data.find { |c| c["uid"] == "uid-2" }
-      expect(bob["emails"]).to eq(["bob@example.com", "bob2@example.com"])
-      expect(bob["phones"]).to eq(["555-0002", "555-0003"])
+      expect(bob["emails"].pluck("value")).to eq(["bob@example.com", "bob2@example.com"])
+      expect(bob["phones"].pluck("value")).to eq(["555-0002", "555-0003"])
     end
 
     it "handles empty collection" do
@@ -119,7 +140,7 @@ RSpec.describe Contacts::Exporter do
       result = described_class.to_csv([contact_with_cats])
       csv = CSV.parse(result.sub("\xEF\xBB\xBF", ""), headers: true)
       row = csv.first
-      expect(row["categories"]).to eq("Family, Work")
+      expect(row["Groups"]).to eq("Family, Work")
     end
 
     it "exports categories in JSON" do
@@ -144,7 +165,7 @@ RSpec.describe Contacts::Exporter do
     it "excludes KIND:group from CSV export" do
       result = described_class.to_csv(contacts)
       csv = CSV.parse(result.sub("\xEF\xBB\xBF", ""), headers: true)
-      uids = csv.map { |r| r["uid"] }
+      uids = csv.map { |r| r["Card ID"] }
       expect(uids).not_to include("grp-uid")
     end
 

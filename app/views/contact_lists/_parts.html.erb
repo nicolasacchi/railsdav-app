@@ -8,4 +8,4 @@
 <template data-part="contact-filters-side"><%= render "contact_lists/filters", listing: listing %></template>
 <template data-part="contact-filters-sheet"><%= render "contact_lists/filter_sheet", listing: listing %></template>
 <template data-part="contact-search-filters"><%= contact_filter_fields(listing, except: [:q]) %></template>
-<template data-part="selection-filters"><%= render "contact_lists/selection_filters", listing: listing %></template>
+<% %w[add_group remove_group].each do |change| %><template data-part="selection-<%= change %>-names"><%= render "contact_lists/group_buttons", listing: listing, change: change %></template><% end %>

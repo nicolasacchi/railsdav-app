@@ -13,18 +13,29 @@ module Contacts
     # +announce+: tell callscreen, which finds the choice out by itself otherwise.
     def self.call(contact:, policy:, decided_at: Time.current, saved_elsewhere: false, announce: true)
       contact.with_lock do
-        contact.update!(call_screening_policy: (policy unless policy == INHERIT), call_screening_policy_set_at: decided_at)
-
         if contact.auto_contact && CONFIRMING.include?(policy) && !saved_elsewhere
           # Rewrites the card and records the sync change. The policy alone is
-          # not part of the card, so CardDAV clients have nothing to fetch.
-          contact.auto_contact.confirm!
+          # not part of the card, so CardDAV clients have nothing to fetch. Before
+          # the choice is written: what is kept to take it back is without it.
+          version = contact.auto_contact.confirm!.decision_version
           contact.reload
+          contact.decision_version = version
         end
+        contact.update!(call_screening_policy: (policy unless policy == INHERIT), call_screening_policy_set_at: decided_at)
       end
 
       Callscreen.notify_contact_change(user: contact.addressbook.user, contact: contact, event: "updated") if announce
       contact
+    end
+
+    # For a user who has the caller in front of them: any choice, to block as well,
+    # ends the wait for a decision. Returns the contact, whose #decision_version
+    # takes it back.
+    def self.decide(contact:, policy:, announce: true)
+      Contact.transaction do
+        contact = contact.auto_contact.confirm! if contact.auto_contact && policy != INHERIT
+        call(contact: contact, policy: policy, announce: announce)
+      end
     end
 
     # Makes +policy+ what a lookup of a number answers, +contacts+ being all that

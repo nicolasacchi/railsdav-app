@@ -17,7 +17,7 @@
           <label class="row choice__row">
             <%= check_box_tag "ids[]", contact.id, false, id: nil, data: { choice_target: "box" } %>
             <span class="row__main">
-              <span class="row__title"><%= card_title(contact) %></span>
+              <span class="row__title"><%= contact_name(contact) %></span>
               <% if (details = [card&.organization, card_book(contact)].compact_blank).any? %><span class="row__sub"><%= details.join(" · ") %></span><% end %>
             </span>
           </label>

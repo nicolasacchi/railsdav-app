@@ -23,6 +23,21 @@ export function sayNoAnswer() {
   document.getElementById("flash").replaceChildren(template.content.cloneNode(true))
 }
 
+// A word about something that happened on the page alone. A message that is there
+// already stays: it may have a button.
+export function say(text) {
+  const flash = document.getElementById("flash")
+  const toast = document.createElement("div")
+  toast.className = "toast"
+  toast.dataset.controller = "toast"
+  toast.dataset.toastShownValue = 2500
+  toast.dataset.said = ""
+  toast.innerHTML = '<div class="flash" role="status"></div>'
+  toast.firstChild.textContent = text
+  flash.querySelector("[data-said]")?.remove()
+  flash.append(toast)
+}
+
 export function showFlashOfFrames() {
   document.addEventListener("turbo:frame-render", async (event) => {
     forgetNoAnswer()

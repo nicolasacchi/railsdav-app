@@ -63,16 +63,16 @@ RSpec.describe "Contacts", type: :system do
     it "shows contact details" do
       addressbook.contacts.create!(
         uri: "jane.vcf",
-        vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:jane-1\r\nFN:Jane Doe\r\nEMAIL:jane@example.com\r\nTEL:+1-555-0200\r\nORG:Acme Corp\r\nEND:VCARD\r\n"
+        vcard_data: "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:jane-1\r\nFN:Jane Doe\r\nEMAIL:jane@example.com\r\nTEL:+1-202-555-0143\r\nORG:Acme Corp\r\nEND:VCARD\r\n"
       )
 
       visit addressbook_contact_path("default", "jane.vcf")
       expect(page).to have_content("Jane Doe")
       expect(page).to have_content("jane@example.com")
-      expect(page).to have_content("+1-555-0200")
+      expect(page).to have_content("+1 202-555-0143")
       expect(page).to have_content("Acme Corp")
       expect(page).to have_link("jane@example.com", href: "mailto:jane@example.com")
-      expect(page).to have_link("+1-555-0200", href: "tel:+15550200")
+      expect(page).to have_link("+1 202-555-0143", href: "tel:+12025550143")
     end
   end
 

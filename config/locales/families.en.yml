@@ -27,7 +27,7 @@ en:
       owner: "You created this family, so you cannot leave it. Delete it instead."
     sharing:
       calls: "When a contact of yours calls a relative who does not have the number, they get a copy of the card and know who it is. It works the other way round too."
-      private: "Nobody can browse anybody else's address books. Your notes and the contacts you block are never copied."
+      private: "The family cannot browse your address books; whoever you invite to an address book can. Your notes and the contacts you block are never copied."
       leave: "You can leave at any time. Copies stay with the people who already have them."
       details: "All the details"
     invite:
@@ -42,7 +42,10 @@ en:
       whatsapp: "Send with WhatsApp"
       message: "Join my family on %{site}, so that we always know who is calling:"
       copy: "Copy"
-      validity: "Works until %{date}, for everyone the family has room for."
+      validity: "Works until %{date}."
+      places:
+        one: "One more person can use it, then the family is full."
+        other: "Several people can use it: there is room for %{count} more."
       shown_once: "You see it only now: if you need it again later, create another one."
       active: "The last invitation works until %{date}. It cannot be shown again: if you no longer have it, create another one."
       replace: "Create a new invitation"
@@ -74,6 +77,7 @@ en:
       options_for: "Options for %{user}"
       remove: "Remove from the family"
       confirm_remove: "Remove %{user} from the family? Contacts already copied stay where they are."
+      confirm_remove_and_link_off: "Remove %{user} from the family? Contacts already copied stay where they are. The last invitation stops working too, so that they cannot use it to come back."
       cancel_invitation: "Cancel the invitation"
       confirm_cancel: "Cancel the invitation for %{user}?"
       pending_invitations:
@@ -89,7 +93,8 @@ en:
       book_encrypted: "Encrypted, never shared"
       book_shared: "Shared"
       book_not_shared: "Not shared"
-      shared_with_me: "Contacts shared with me"
+      from_family: "Contacts that came from the family"
+      from_family_hint: "People who called you and whom a relative knows. You find them under “Calls”."
       connect_phone: "Connect your phone"
       connect_phone_hint: "To have your contacts in the phone's address book."
       delete_button: "Delete the family"
@@ -108,7 +113,7 @@ en:
     show:
       title: "%{owner} invites you to the family"
       family: "You would join “%{family}” on %{site}."
-      meaning: "When a contact of one of you calls another, the person called gets the card and knows who it is. Nobody can browse anybody else's address book, and you can leave at any time."
+      meaning: "When a contact of one of you calls another, the person called gets the card and knows who it is. The family cannot browse your address books, and you can leave at any time."
       what_is_shared: "What is shared"
       already_member: "You are already in this family."
       to_family: "Go to the Family page"

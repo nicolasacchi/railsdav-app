@@ -37,6 +37,10 @@ RSpec.describe "Every page", type: :request do
     copy = card_contact(book, "Zia Pina", "TEL:+393331234572")
     AutoContact.create!(contact: copy, kind: "family", phone: "+393331234572", source_user: create(:user), last_call_at: 2.hours.ago)
 
+    gone = create(:addressbook, user: user, uri: "vecchi", displayname: "Vecchi")
+    card_contact(gone, "Nonno Vecchi", "TEL:+393331234574")
+    Contacts::Operations::DeleteBook.run!(book: gone, user: user, source: "web")
+
     %w[done failed undone].each do |status|
       ContactOperation.create!(user: user, kind: "merge", status: status, total: 1, done_count: 1, params: { clusters: [[person.id, copy.id]] })
     end
@@ -73,7 +77,7 @@ RSpec.describe "Every page", type: :request do
     [
       all_contacts_path, all_contacts_path(q: "nessuno così"), calls_path, auto_contacts_path, auto_contacts_path(kind: "family"),
       tidy_path, *Contacts::Problems::KINDS.map { |kind| tidy_cards_path(problem: kind) }, duplicates_path, duplicates_path(page: 1),
-      trash_path, *ContactOperation.where(user: user).map { |operation| operation_path(operation) },
+      trash_path, operations_path, *ContactOperation.where(user: user).map { |operation| operation_path(operation) },
       addressbooks_path, new_addressbook_path, addressbook_path(book.uri), addressbook_path(data[:shared].uri), edit_addressbook_path(book.uri),
       new_addressbook_contact_path(book.uri), addressbook_contact_path(book.uri, person.uri), edit_addressbook_contact_path(book.uri, person.uri),
       qr_addressbook_contact_path(book.uri, person.uri), history_addressbook_contact_path(book.uri, person.uri),
@@ -93,7 +97,8 @@ RSpec.describe "Every page", type: :request do
 
   # Address => where it leads instead of showing a page.
   def redirects
-    { root_path => all_contacts_path, register_path => login_path }
+    { root_path => all_contacts_path, login_path => all_contacts_path, register_path => login_path,
+      profile_path => edit_profile_path, addressbook_contacts_path("default") => new_addressbook_contact_path("default") }
   end
 
   def login_as(user)
@@ -112,6 +117,8 @@ RSpec.describe "Every page", type: :request do
 
     [
       ("has #{headings.size} h1 #{headings}" unless headings.one?),
+      # A turbo-frame gets another answer: the browser must not keep it as the page.
+      ("does not tell caches that frames get another answer" unless response.headers["Vary"].to_s.include?("Turbo-Frame")),
       ("has a missing text" if response.body.match?(/translation[ _]missing/i)),
       ("has style attributes on #{styled.uniq}" if styled.any?),
       ("has inline handlers #{handlers.uniq}" if handlers.any?),
@@ -137,7 +144,7 @@ RSpec.describe "Every page", type: :request do
         data = fill(relative)
         login_as(relative)
 
-        expect(problems_on(user_pages(relative, data) + public_pages(relative, data))).to eq({})
+        expect(problems_on(user_pages(relative, data) + public_pages(relative, data) - redirects.keys)).to eq({})
         expect(response.parsed_body.at_css("html")["lang"]).to eq(language)
 
         redirects.merge(admin_pages(admin).index_with { root_path }).each do |path, target|
@@ -158,7 +165,7 @@ RSpec.describe "Every page", type: :request do
       it "is in order while there is nothing in it" do
         relative.update!(locale: language)
         login_as(relative)
-        paths = [all_contacts_path, calls_path, auto_contacts_path, tidy_path, duplicates_path, trash_path,
+        paths = [all_contacts_path, calls_path, auto_contacts_path, tidy_path, duplicates_path, trash_path, operations_path,
                  addressbooks_path, addressbook_path("default"), family_path]
 
         expect(problems_on(paths)).to eq({})

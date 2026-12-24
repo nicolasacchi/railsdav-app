@@ -35,6 +35,13 @@ class ContactGroup < ApplicationRecord
     categories.map { |name| label(name) }.reject(&:empty?).uniq
   end
 
+  # [name, choice for calls] of stored groups as { name => choice }. Older data has
+  # names that differ only in spaces: those are one group, with the strictest choice.
+  def self.choices_by_label(groups)
+    choices = groups.group_by { |name, _choice| label(name) }.except("")
+    choices.transform_values { |same| same.filter_map(&:last).min_by { |choice| Contact::SCREENING_RANK.fetch(choice) } }
+  end
+
   # The group cards that stand for this group: every one of its name, and its
   # owner when that card has no group under its own name (the group was renamed
   # without it).

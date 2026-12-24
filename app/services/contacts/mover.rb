@@ -39,7 +39,7 @@ module Contacts
         refuse(:uid_taken) if !copy && @to.contacts.exists?(uid: @contact.uid)
 
         if copy
-          create_in_target(with_new_uid(target_card))
+          create_in_target(Vcard::Parser.with_new_uid(target_card))
         elsif @from.user_id == @to.user_id
           move_row
         else
@@ -73,6 +73,7 @@ module Contacts
       auto_contact = nil if auto_contact&.user_modified?
       card = target_card
       former_groups = @contact.contact_groups.to_a
+      screening = @contact.effective_screening
 
       # Before the groups are left: the version this keeps of the card names them.
       @contact.update!(addressbook: @to, uri: free_uri, vcard_data: card)
@@ -80,6 +81,9 @@ module Contacts
       @contact.contact_group_memberships.where(contact_group: former_groups).delete_all
       join_groups(@contact)
       ContactVersion.where(contact_id: @contact.id).update_all(addressbook_id: @to.id)
+      # The other book can have a group of that name that blocks nobody, and a guest
+      # takes the contact out of the group without knowing.
+      @contact.stay_blocked! if screening.policy == "block" && screening.source == "group"
       # A group added to the card is no edit of the contact.
       auto_contact&.update!(written_etag: @contact.etag)
 
@@ -142,12 +146,6 @@ module Contacts
       return @contact.uri unless @to.contacts.exists?(uri: @contact.uri)
 
       "#{SecureRandom.uuid}.vcf"
-    end
-
-    def with_new_uid(card)
-      properties = Vcard::Parser.physical_properties(card.scrub(""))
-      properties.reject! { |property| Vcard::Parser.property_name(property) == "UID" }
-      properties.join.sub(/^(END:VCARD)/i) { "UID:#{SecureRandom.uuid}\r\n#{$1}" }
     end
   end
 end

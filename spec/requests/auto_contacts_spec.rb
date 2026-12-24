@@ -184,10 +184,39 @@ RSpec.describe "Auto contacts review queue", type: :request do
       get auto_contacts_path(kind: "family")
       expect(response.body).to include("Aunt Family Copy")
       expect(response.body).not_to include("Unknown Caller Person")
+      expect(doc.at_css("h2").text).to eq("Contacts that came from the family")
+      expect(doc.css(".tabs [aria-current]")).to be_empty
+      expect(doc.at_css(".contact-back")["href"]).to eq(auto_contacts_path)
 
       get auto_contacts_path(kind: "caller")
       expect(response.body).to include("Unknown Caller Person")
       expect(response.body).not_to include("Aunt Family Copy")
+    end
+
+    # Phones need the "? ", people read "Non verificato".
+    it "says the name of an unverified caller without the mark of the phones" do
+      ferri = auto_contact_for(user, name: "? Dott. Ferri").contact
+      auto_contact_for(user, name: "+390212345679", phone: "+390212345679")
+      book = default_book(user)
+
+      get new_addressbook_contact_path(book.uri), params: { check: %w[+390212345678 +390212345679] }
+      expect(doc.css("a").map(&:text).join(" ")).to include("Dott. Ferri", "02 1234 5679")
+      expect(response.body).not_to include("? Dott.", "+390212345679")
+
+      get edit_addressbook_contact_path(book.uri, ferri.uri)
+      expect(doc.at_css("title").text).not_to include("?")
+
+      post confirm_auto_contact_path(ferri.auto_contact)
+      get history_addressbook_contact_path(book.uri, ferri.uri)
+      expect(doc.at_css(".timeline").text.squish).to include("Name confirmed: Dott. Ferri")
+      expect(doc.text).not_to include("? Dott.")
+
+      kept = auto_contact_for(user, name: "? Energia", phone: "+390212345670").contact
+      delete addressbook_contact_path(book.uri, kept.uri)
+      get trash_path
+      expect(doc.at_css(".deleted .row__title").text).to eq("Energia")
+      post restore_trash_path, params: { version_ids: [ContactVersion.deletions.last.id] }
+      expect(flash[:notice]).to start_with("Energia: contact restored.")
     end
 
     it "leads to the log when nobody is waiting, and to the profile when callers are not added" do
@@ -372,15 +401,90 @@ RSpec.describe "Auto contacts review queue", type: :request do
       expect(doc.css(".caller")).to be_empty
     end
 
-    it "names the person in the message, with a way to change the choice" do
-      auto_contact = auto_contact_for(user, name: "? Mario Rossi")
-      contact = auto_contact.contact
+    it "names the person in the message, with a way to take the decision back" do
+      auto_contact = auto_contact_for(user, name: "? Mario Rossi", call_summary: "Asks for a quote")
 
-      post confirm_auto_contact_path(auto_contact, policy: "allow")
-      follow_redirect!
+      { confirm_auto_contact_path(auto_contact, policy: "allow") => "Calls from Mario Rossi now come through.",
+        block_auto_contact_path(auto_contact) => "Calls from Mario Rossi are blocked.",
+        confirm_auto_contact_path(auto_contact) => "Mario Rossi stays in your contacts." }.each do |path, message|
+        post path
+        follow_redirect!
+        expect(doc.at_css(".flash-notice").text).to eq(message)
+        expect(doc.css(".caller")).to be_empty
 
-      expect(doc.at_css(".flash-notice").text).to eq("Calls from Mario Rossi now come through.")
-      expect(doc.at_css(".toast a")["href"]).to eq(addressbook_contact_path(contact.addressbook.uri, contact.uri))
+        undo = doc.at_css(".toast form")
+        post undo["action"], params: undo.css("input[name]").to_h { |field| [field["name"], field["value"]] }
+        expect(response).to redirect_to(auto_contacts_path)
+        follow_redirect!
+        expect(doc.at_css(".flash-notice").text).to eq("Mario Rossi is waiting for a decision again.")
+        expect(card("Mario Rossi")).to include("Not verified", "Asks for a quote")
+        expect(auto_contact.reload.contact.effective_screening).to be_automatic
+      end
+    end
+
+    %w[allow screen voicemail block].each do |choice|
+      it "is as good, and can be taken back, when it was made on the contact's own page or for several at once: #{choice}" do
+        auto_contact = auto_contact_for(user, name: "? Mario Rossi")
+        contact = auto_contact.contact
+
+        patch call_policy_addressbook_contact_path(contact.addressbook.uri, contact.uri), params: { policy: choice }
+        expect(AutoContact.exists?(auto_contact.id)).to be(false)
+        expect(contact.reload).to have_attributes(cached_display_name: "Mario Rossi", call_screening_policy: choice)
+        post flash[:undo_path]
+        expect(auto_contact.reload.contact.effective_screening).to be_automatic
+
+        post bulk_change_path, params: { change: "call_choice", policy: choice, ids: [contact.id] }
+        expect(AutoContact.exists?(auto_contact.id)).to be(false)
+        post undo_operation_path(flash[:undo_operation_id])
+        expect(auto_contact.reload.contact).to have_attributes(cached_display_name: "? Mario Rossi", effective_screening: be_automatic)
+      end
+    end
+
+    describe "taken back later" do
+      let(:contact) { auto_contact_for(user, name: "? Mario Rossi").contact }
+      let(:book) { default_book(user) }
+
+      def decide_and_undo
+        post block_auto_contact_path(contact.auto_contact)
+        undo = flash[:undo_path]
+        yield Contact.find(contact.id)
+        post undo, params: { return_to: addressbook_contact_path(book.uri, contact.uri) }
+      end
+
+      it "leaves the changes alone that were made since, and leads to the history" do
+        decide_and_undo { |kept| kept.update!(vcard_data: Vcard::Parser.update_full_name(kept.vcard_data, "Mario Bianchi")) }
+
+        expect(response).to redirect_to(history_addressbook_contact_path(book.uri, contact.uri))
+        expect(flash[:alert]).to include("Nothing was undone")
+        expect(Contact.find(contact.id)).to have_attributes(cached_display_name: "Mario Bianchi", call_screening_policy: "block", auto_contact: nil)
+      end
+
+      it "leaves a later choice for the calls alone as well" do
+        decide_and_undo { |kept| patch call_policy_addressbook_contact_path(book.uri, kept.uri), params: { policy: "allow" } }
+
+        expect(response).to redirect_to(history_addressbook_contact_path(book.uri, contact.uri))
+        expect(flash[:alert]).to include("Nothing was undone")
+        expect(Contact.find(contact.id)).to have_attributes(call_screening_policy: "allow", auto_contact: nil)
+      end
+
+      it "says so when the contact has been deleted or merged, with its history or without" do
+        decide_and_undo { |kept| Contacts::Merger.call(keeper: create(:contact, addressbook: book), others: [kept], user: user) }
+        expect(response).to redirect_to(trash_path)
+        expect(flash[:alert]).to include("nothing left to undo")
+
+        undo = restore_version_addressbook_contact_path(book.uri, contact.uri, version_id: ContactVersion.maximum(:id), undo: 1)
+        ContactVersion.delete_all
+        post undo
+        expect(response).to redirect_to(trash_path)
+      end
+
+      it "finds the contact in the book it was moved to" do
+        other = create(:addressbook, user: user, uri: "lavoro")
+        decide_and_undo { |kept| Contacts::Mover.call(contact: kept, to: other, user: user) }
+
+        expect(response).to redirect_to(addressbook_contact_path("lavoro", contact.uri))
+        expect(Contact.find(contact.id)).to have_attributes(addressbook_id: other.id, effective_screening: be_automatic)
+      end
     end
 
     it "returns to the page the decision was made on, but never to another site" do

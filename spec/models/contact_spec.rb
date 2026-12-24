@@ -442,6 +442,15 @@ RSpec.describe Contact, type: :model do
       expect(contact.contact_phone_numbers.pluck(:e164)).to contain_exactly("+390591234567", "+14155552671", "+393331234567")
     end
 
+    # Who calls has no extension: with its digits the number would match nobody.
+    it "indexes the number in front of an extension or a remark" do
+      vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:ext-phone\r\nFN:Ext\r\nTEL:333 123 4567 int. 12\r\nTEL:06 1234 5678 x 9\r\nTEL:02 123 45 67 ufficio\r\nEND:VCARD\r\n"
+      contact = Contact.create!(addressbook: addressbook, uri: "ext-phone.vcf", vcard_data: vcard)
+      expect(contact.contact_phone_numbers.pluck(:e164, :raw)).to contain_exactly(
+        ["+393331234567", "333 123 4567 int. 12"], ["+390612345678", "06 1234 5678 x 9"], ["+39021234567", "02 123 45 67 ufficio"]
+      )
+    end
+
     it "skips invalid phone numbers" do
       vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:invalid-phone\r\nFN:Bad\r\nN:Bad;;;;\r\nTEL:not-a-phone\r\nTEL:+393331234567\r\nEND:VCARD\r\n"
       contact = Contact.create!(addressbook: addressbook, uri: "phones-bad.vcf", vcard_data: vcard)

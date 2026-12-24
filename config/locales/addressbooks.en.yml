@@ -10,6 +10,11 @@ en:
     when_calling: "When they call:"
     connect_phone: "Connect your phone"
     cancel: "Cancel"
+    name_taken: "You already have an address book \"%{name}\". Choose another name, so that you can tell them apart on your phone too."
+    quoted: "\"%{name}\""
+    also_opened:
+      one: "It also opens the address book somebody else shares with you: %{names}."
+      other: "It also opens the address books others share with you: %{names}."
     may:
       read: "Can view"
       write: "Can edit"
@@ -36,7 +41,13 @@ en:
       connect_heading: "Your address books on your phone"
       connect_text: "Your contacts appear in the Contacts app and stay the same here and there."
       by_hand: "Details for connecting an app by hand"
-      password_hint: "Each address book has its own. Find it on the address book's page, under \"Phone and apps\"."
+      invitation: "%{owner} shares the address book \"%{book}\" with you"
+      invitation_means:
+        read: "If you accept, you see the people and can call them."
+        write: "If you accept, you see the people and can also add, correct and delete them."
+      accept_by_mail: "To accept, open the link in the mail that was sent to %{email}. You cannot find it? Ask %{owner} to send the invitation again."
+      decline: "Decline"
+      password_hint: "Each of your address books has its own. Find it on the address book's page, under \"Phone and apps\"."
     dav_facts:
       server: "Server address"
       copy_server: "Copy the server address"
@@ -84,6 +95,11 @@ en:
       decide: "Decide"
       edit: "Edit the group %{name}"
       calls: "When someone in this group calls"
+      fixed_by_name: "A ☎ list always does what its name says: the choice cannot be changed. For another one, create a new group."
+      astray: "Does not do what its name says"
+      does_now: "Right now it does something else: \"%{choice}\"."
+      put_right: "Set it back to \"%{choice}\""
+      rename_hint: "Under another name it goes on doing the same, but becomes a group like the others."
       follow_book: "Same as the address book (%{choice})"
       no_choice: "No choice: the address book's applies, \"%{choice}\"."
       rename: "Rename"
@@ -98,7 +114,7 @@ en:
       permission: "What they can do"
       means:
         read: "Finds people and calls them."
-        write: "Adds, corrects and deletes people. With the ☎ lists they also decide what happens when those people call you."
+        write: "Adds, corrects and deletes people. What happens when those people call you, and the ☎ lists, stay yours alone."
       send: "Send the invitation"
       link: "Public link"
       link_means: "Anyone with the link sees the contacts, even without an account."
@@ -123,7 +139,8 @@ en:
       choose: "Choose a file"
       or_drop: "or drop it here"
       formats: "vCard (.vcf), CSV or JSON, up to %{size} MB"
-      known_people: "Cards that came from this address book are updated, all others are added. If a person was here already, you will find them among the duplicates."
+      from_excel: "To import an Excel list, save it as CSV, with headings in the first row (First name, Last name, Mobile, Email)."
+      known_people: "A card that came from this address book, or from a list imported before, is only completed: it loses nothing. All others are added. If a person was here already, you will find them among the duplicates."
       submit: "Import"
       importing: "Importing…"
       export: "Export"
@@ -136,25 +153,33 @@ en:
         json: "JSON"
       format_uses:
         vcf: "For phones and other address books. Complete."
-        csv: "For Excel and other spreadsheets"
+        csv: "For Excel and other spreadsheets. Without photos."
         json: "For programmers"
     import_result:
       heading: "Import finished"
+      heading_nobody: "Nobody was imported"
       outcomes:
         imported:
           one: "added"
           other: "added"
         updated:
-          one: "updated"
-          other: "updated"
+          one: "completed"
+          other: "completed"
         unchanged:
-          one: "already the same"
-          other: "already the same"
+          one: "already complete"
+          other: "already complete"
         failed:
           one: "not imported"
           other: "not imported"
       left_out: "Not imported:"
       more_left_out: "and more."
+      missing: "Missing on the cards:"
+      added: "Added from the file to cards that were here already:"
+      more_added:
+        one: "and to 1 more card."
+        other: "and to %{count} more cards."
+      kept: "The file said something else. What the card has was kept:"
+      more_kept: "and more."
       find_duplicates: "Look for duplicates"
       see_people: "See the people"
     connection:
@@ -175,8 +200,25 @@ en:
       never_shared: "Encrypted address books are never shared."
       submit: "Save"
       delete: "Delete the address book"
-      delete_hint: "You delete %{people} along with it, for good: nothing is kept in the trash."
-      delete_confirm: "Delete \"%{name}\" with %{people}? This cannot be undone."
+      delete_confirm: "Delete the address book \"%{name}\"?"
+    # %{number} is %{count} with its delimiters: 4,200.
+    deletion:
+      empty: "The address book is empty."
+      people_kept:
+        one: "1 person goes to the Trash and stays there for %{days} days."
+        other: "%{number} people go to the Trash and stay there for %{days} days."
+      trash_kept:
+        one: "1 person deleted from this address book is in the Trash already and stays there until its time is up."
+        other: "%{number} people deleted from this address book are in the Trash already and stay there until their time is up."
+      restored_to: "Restored one at a time, they end up in \"%{book}\"; with \"Undo\" the whole address book comes back."
+      people_lost:
+        one: "You delete 1 person for good."
+        other: "You delete %{number} people for good."
+      trash_lost:
+        one: "1 person of this address book who is in the Trash now is gone for good too."
+        other: "%{number} people of this address book who are in the Trash now are gone for good too."
+      only_book: "This cannot be undone: the Trash can only keep them if you have another address book that is not encrypted."
+      encrypted: "This cannot be undone: the Trash cannot keep the cards of an encrypted address book."
     create:
       created: "Address book created."
     update:
@@ -195,6 +237,7 @@ en:
     import:
       no_file: "Choose a file first."
       too_large: "The file is too large: %{size} MB at most. Split it into several files."
+      spreadsheet: "This file cannot be imported as it is. Open it in Excel, choose \"Save as\", type CSV, and import the new file."
       unsupported: "This type of file cannot be imported. Choose one that ends in .vcf, .csv or .json."
       unreadable: "The file could not be read: %{error}"
   addressbook_shares:
@@ -207,6 +250,7 @@ en:
       sent_again: "Invitation sent again to %{email}."
       sent: "Invitation sent to %{email}."
     destroy:
+      declined: "Invitation to the address book \"%{addressbook}\" declined."
       removed: "The address book is no longer shared with %{name}."
       withdrawn: "Invitation to %{email} withdrawn."
     create_public_link:
@@ -222,6 +266,7 @@ en:
     update:
       renamed: "The group is now called \"%{name}\"."
       choice_saved: "Choice for the group \"%{name}\" saved."
+      fixed_by_name: "\"%{name}\" always does what its name says: the choice cannot be changed. For another one, create a new group."
       no_choice_allowed: "The group \"%{name}\" is automatic and cannot have a choice for calls."
     destroy:
       deleted: "Group \"%{name}\" deleted. Its people are still there."

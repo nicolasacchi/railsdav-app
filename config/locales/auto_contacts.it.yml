@@ -6,8 +6,8 @@ it:
     # Go into the note of the contact card. AutoContact::UNVERIFIED_NOTE must
     # recognise the first two in every language.
     notes:
-      captured: "Aggiunto automaticamente dopo una chiamata il %{date}. Non verificato."
-      looked_up: "Completato automaticamente con una ricerca online il %{date}. Non verificato."
+      captured: "Aggiunto automaticamente dopo una chiamata (%{date}). Non verificato."
+      looked_up: "Completato automaticamente con una ricerca online (%{date}). Non verificato."
       stated: "Dichiarato da chi ha chiamato: %{stated}"
       sources: "Fonti:"
       family: "Condiviso automaticamente dai contatti di %{username}."
@@ -18,7 +18,6 @@ it:
       screen: "Le chiamate di %{name} vengono filtrate."
       block: "Le chiamate di %{name} sono bloccate."
       keep: "La scheda di %{name} resta in rubrica."
-    change: "Cambia"
     destroy:
       removed: "Scheda di %{name} rimossa."
     retry_enrichment:
@@ -48,6 +47,8 @@ it:
         family_link: "Apri Famiglia"
       family:
         heading: "Dalla famiglia"
+        all_heading: "Contatti arrivati dalla famiglia"
+        back: "Tutti da decidere"
         intro: "Ti hanno chiamato, e un familiare li conosce."
         all: "Mostra tutti e %{count}"
 

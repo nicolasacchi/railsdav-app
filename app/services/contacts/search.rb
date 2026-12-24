@@ -50,6 +50,6 @@ module Contacts
       column.matches("%#{escaped}%", LIKE_ESCAPE)
     end
 
-    private_class_method :phone_like?, :like_condition
+    private_class_method :like_condition
   end
 end

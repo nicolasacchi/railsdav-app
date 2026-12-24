@@ -27,6 +27,8 @@ export default class extends Controller {
 
   // Every further tap starts the pause again: it ends when the finger rests.
   rest(event) {
+    // Of the clicks only the way to the next person; a button sends a form.
+    if (event.type === "click" && event.target.closest("a")?.id !== "review-skip") return
     if (performance.now() - this.shownAt > PAUSE) return
 
     this.shownAt = performance.now()
@@ -42,7 +44,7 @@ export default class extends Controller {
     if (key === "ArrowLeft" || key === "ArrowRight") {
       if (onChoice || target === document.body) this.move(key === "ArrowRight" ? 1 : -1)
       else return
-    } else if (onChoice && key === "ArrowDown") {
+    } else if (onChoice && key === "ArrowDown" && document.getElementById("review-skip")) {
       document.getElementById("review-skip").click()
     } else if (onChoice && key === "ArrowUp") {
       if (this.hasPreviousTarget) this.previousTarget.click()

@@ -3,6 +3,7 @@
 <%
   to_decide = callers_to_decide_count
   invitations = current_user.family_memberships.pending.count
+  book_invitations = AddressbookShare.awaiting(current_user).count
   current = ->(section) { "page" if nav_section == section }
 %>
 <header class="sidebar">
@@ -22,6 +23,7 @@
     <% end %>
     <%= link_to addressbooks_path, class: "nav-link", "aria-current": current[:addressbooks] do %>
       <%= icon "library" %><span><%= t(".addressbooks") %></span>
+      <% if book_invitations.positive? %><span class="count count--new"><%= book_invitations %><span class="visually-hidden"> <%= t(".invitations", count: book_invitations) %></span></span><% end %>
     <% end %>
     <%= link_to family_path, class: "nav-link nav-link--wide", "aria-current": current[:family] do %>
       <%= icon "users" %><span><%= t(".family") %></span>
@@ -48,7 +50,7 @@
       <%= icon "users" %><%= t(".family") %>
       <% if invitations.positive? %><span class="count count--new"><%= invitations %></span><% end %>
     <% end %>
-    <%= link_to trash_path, class: "menu__item only-phone", "aria-current": ("page" if controller_name == "trash") do %><%= icon "trash" %><%= t(".trash") %><% end %>
+    <%= link_to trash_path, class: "menu__item", "aria-current": ("page" if controller_name == "trash") do %><%= icon "trash" %><%= t(".trash") %><% end %>
     <%= link_to phone_setup_path, class: "menu__item", "aria-current": ("page" if controller_name == "phone_setups") do %><%= icon "smartphone" %><%= t(".phone_setup") %><% end %>
     <%= link_to edit_profile_path, class: "menu__item", "aria-current": ("page" if controller_name == "profiles") do %><%= icon "settings" %><%= t(".profile") %><% end %>
     <% if current_user.admin? %>

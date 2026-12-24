@@ -112,6 +112,27 @@ RSpec.describe "DELETE /api/call_events", type: :request do
     expect(contact.reload.auto_contact).to have_attributes(last_call_ref: "v3:gone", call_summary: nil)
   end
 
+  it "does not let a decision that is taken back bring the call's summary back" do
+    contact.update!(call_screening_policy: "screen")
+    capture(contact, "v3:gone")
+    decided = Contacts::PolicyChange.call(contact: contact.reload, policy: "allow").decision_version
+    erase(call_id: "v3:gone")
+    expect(json).to include("action" => "removed", "contact_id" => contact.id)
+
+    decided.reload.restore!
+    expect(contact.reload.auto_contact).to have_attributes(last_call_ref: "v3:gone", call_summary: nil)
+    expect(contact.effective_screening).to be_automatic
+  end
+
+  it "also clears what a decision kept under a later call without a summary" do
+    record(contact, "v3:gone")
+    capture(contact, "v3:later")
+    decided = Contacts::PolicyChange.call(contact: contact.reload, policy: "allow").decision_version
+
+    erase(call_id: "v3:gone")
+    expect(decided.reload.details["auto_contact"]).to include("last_call_ref" => "v3:later", "call_summary" => nil)
+  end
+
   it "needs the token and a call" do
     record(contact, "v3:gone")
 

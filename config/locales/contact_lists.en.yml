@@ -35,8 +35,6 @@ en:
       select: "Select %{name}"
       call: "Call %{name}"
       starred: "Favourite"
-      nameless: "No name"
-      encrypted: "Encrypted contact"
     letters:
       label: "Jump to letter"
       one:
@@ -79,7 +77,9 @@ en:
     empty:
       no_match: "No contact for “%{query}”."
       no_match_filtered: "No contact for “%{query}” with the chosen filters."
-      group: "The group “%{group}” is empty. To fill it, select some contacts and press “Group”."
+      group: "The group “%{group}” is empty."
+      fill_group: "Choose the people in the list, then press “Group” at the bottom."
+      choose_people: "Choose the people"
       no_star: "No favourites yet. Open a contact and tap the star: you will find it at the top of the list."
       none_for_calls: "No contacts with this choice for calls."
       none_for_filters: "No contacts with these filters."
@@ -90,7 +90,7 @@ en:
         text: "Whoever you save in this address book on the phone arrives here too."
       import:
         title: "Import a file"
-        text: "From another service: vCard, CSV or JSON."
+        text: "With the contacts of another phone or service, or a table."
       add:
         title: "Add a contact"
         text: "A name or a number is enough."
@@ -103,7 +103,7 @@ en:
       edit: "Edit"
       new: "New contact"
       select: "Select"
-      clear: "Back to the list, or clear the selection"
+      clear: "Back: from the form to the card, then to the list. Or clear the selection"
       help: "Show these keys"
       letters: "Keyboard shortcuts on"
     selection_bar:
@@ -112,7 +112,15 @@ en:
       chosen:
         one: "1 selected"
         other: "{n} selected"
-      select_all: "All {n}"
+        away: "{n} not shown now"
+      select_all: "All ({n})"
+      left:
+        writable:
+          one: "1 stays as it is: it is in an address book you can only read."
+          other: "{n} stay as they are: they are in an address book you can only read."
+        own:
+          one: "1 stays as it is: it is in somebody else's address book, and they decide."
+          other: "{n} stay as they are: they are in somebody else's address book, and they decide."
       group: "Group"
       move: "Move"
       move_title: "Move to which address book?"
@@ -135,10 +143,14 @@ en:
         json: "For a program (JSON)"
       merge: "Merge"
       merge_hint: "2 to 10 cards of the same person"
-      merge_confirm: "Merge {n} cards into one? Only do it if they are the same person."
       more: "More"
       delete: "Delete"
       delete_confirm:
         one: "Delete 1 contact? It goes to the trash."
         other: "Delete {n} contacts? They go to the trash."
+        away_one: "1 of them is not shown now."
+        away_other: "{n} of them are not shown now."
         unknown: "Delete the selected contacts? They go to the trash."
+        calls:
+          one: "1 call leaves the call log too; restoring brings it back."
+          other: "%{number} calls leave the call log too; restoring brings them back."

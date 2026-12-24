@@ -23,7 +23,7 @@
         <h2 id="which-phone"><%= t(".choose") %></h2>
         <div class="segmented">
           <% PhoneSetupsController::PHONES.each do |phone| %>
-            <%= link_to t(".#{phone}"), phone_setup_path(phone: phone, addressbook: params[:addressbook].presence), class: "segmented__item",
+            <%= link_to t(".#{phone}"), phone_setup_path(phone: phone, addressbook: params[:addressbook].presence, same_password: (1 if @dav_password)), class: "segmented__item",
                   "aria-current": ("true" if phone == @phone) %>
           <% end %>
         </div>

@@ -23,7 +23,7 @@ Rails.application.routes.draw do
   patch "password/reset/:token", to: "password_resets#update"
 
   # Profile
-  resource :profile, only: [:edit, :update, :destroy]
+  resource :profile, only: [:show, :edit, :update, :destroy]
 
   # Connecting a phone over CardDAV
   resource :phone_setup, only: [:show] do
@@ -106,13 +106,13 @@ Rails.application.routes.draw do
   resource :trash, only: [:show, :destroy], controller: "trash" do
     post :restore
   end
-  resources :operations, only: :show do
+  resources :operations, only: [:index, :show] do
     post :undo, on: :member
   end
 
   # Addressbooks and nested contacts
   resources :addressbooks, param: :uri do
-    resources :contacts, param: :uri, except: [:index], constraints: { uri: /[^\/]+/ } do
+    resources :contacts, param: :uri, constraints: { uri: /[^\/]+/ } do
       member do
         get :export
         patch :call_policy

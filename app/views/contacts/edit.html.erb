@@ -1,4 +1,4 @@
-<% name = @display&.full_name.presence %>
+<% name = shown_name(@display&.full_name) %>
 <% content_for :title, name ? t(".title", name: name) : t(".title_unnamed") %>
 <div class="page">
   <%# Alone on its page it is an ordinary form; the list loads it into its own frame. %>

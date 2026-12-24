@@ -5,6 +5,12 @@ class SessionsController < ApplicationController
   skip_before_action :require_email, only: [:new, :create]
 
   def new
+    if current_user
+      # What was to be said on the login page is said on the next one.
+      flash.keep
+      return redirect_to all_contacts_path
+    end
+
     @stay = phone_of_browser.present?
   end
 

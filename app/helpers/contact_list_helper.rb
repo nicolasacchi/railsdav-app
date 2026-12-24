@@ -7,6 +7,12 @@ module ContactListHelper
     listing.count.zero? && !listing.filtered?
   end
 
+  # Whether there is anything to do with several contacts: not where the user may
+  # only look at every book shown.
+  def selectable_list?(listing)
+    listing.shown_books.intersect?(listing.writable_books)
+  end
+
   # Every link of the list keeps the filters it does not change.
   def contact_list_path(listing, **changes)
     all_contacts_path(listing.filters.merge(changes).compact)
@@ -77,21 +83,18 @@ module ContactListHelper
     nil
   end
 
-  def contact_row_name(row)
-    return t(row.contact.encrypted? ? "contact_lists.row.encrypted" : "contact_lists.row.nameless") unless row.name
-
-    readable_number(row.name)
+  # Below the name. A caller nobody has verified says so in words here; the "? " in
+  # front of the name is for phones.
+  def contact_row_line(row)
+    safe_join([(t("calls.unverified") if row.name&.start_with?(AutoContact::UNVERIFIED_PREFIX)), phone_text(row.line).presence].compact, " · ").presence
   end
 
-  # A number the way people read it, any other text as it is: a contact without a
-  # name is called by its number.
-  def readable_number(text)
-    text.match?(ApplicationHelper::PHONE_TEXT) ? phone_text(text) : text
-  end
-
-  # The name of the book, with its owner when it is somebody else's.
+  # The name of the book, with its owner when it is somebody else's and does not
+  # say so itself ("Rubrica di Marta").
   def book_label(book)
-    book.user_id == current_user.id ? book.displayname : t("contact_lists.shared_book", book: book.displayname, user: book.user.username)
+    return book.displayname if book.user_id == current_user.id || book.displayname.downcase.include?(book.user.username.downcase)
+
+    t("contact_lists.shared_book", book: book.displayname, user: book.user.username)
   end
 
   # [text, address of the form filled in] for what was searched and not found;
@@ -130,14 +133,20 @@ module ContactListHelper
   def bulk_change_report(operation)
     params = operation.params
     changed, skipped = params.fetch("result", { "changed" => 0, "skipped" => {} }).values_at("changed", "skipped")
-    texts = {
-      book: Addressbook.find_by(id: params["to"])&.displayname,
+    texts = bulk_change_texts(params)
+    name = name_of_only_deleted(operation)
+    [
+      (name ? t("bulk_changes.done.delete_one", name: name) : t("bulk_changes.done.#{params["change"]}", count: changed, **texts)),
+      *skipped.map { |reason, count| t("bulk_changes.skipped.#{reason}", count: count, **texts) }
+    ]
+  end
+
+  # What the sentences about such a change name.
+  def bulk_change_texts(params)
+    {
+      book: (Addressbook.find_by(id: params["to"])&.displayname || t("operations.deleted_book") if params["change"].in?(%w[move copy])),
       group: ContactGroup.label(params["group"]),
       choice: (t("calling.policies.#{params["policy"]}") if params["change"] == "call_choice")
     }
-    [
-      t("bulk_changes.done.#{params["change"]}", count: changed, **texts),
-      *skipped.map { |reason, count| t("bulk_changes.skipped.#{reason}", count: count, **texts) }
-    ]
   end
 end

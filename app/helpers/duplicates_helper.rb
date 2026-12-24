@@ -44,7 +44,7 @@ module DuplicatesHelper
       [name, texts.map { |text| CardText.new(text, had.exclude?(comparable_text(name, text))) }]
     end
     pictured = [keeper, *others].find(&:has_photo?) || keeper
-    MergedOutcome.new(merged.full_name, fields, pictured, pictured != keeper)
+    MergedOutcome.new(shown_name(merged.full_name), fields, pictured, pictured != keeper)
   rescue Contacts::Merger::Refused
     nil
   rescue StandardError => e
@@ -76,6 +76,11 @@ module DuplicatesHelper
     but.any? ? t("duplicates.reason", same: same, but: but.to_sentence) : "#{same}."
   end
 
+  # What the user chose for the contacts themselves when they call, each once.
+  def own_call_choices(contacts)
+    contacts.map(&:effective_screening).select { |screening| screening.source == "contact" && !screening.automatic? }.map(&:policy).uniq
+  end
+
   # The contacts the user may choose to keep: across books those of the chosen
   # book, if it has any of them.
   def keeper_choices(contacts, book)
@@ -90,15 +95,12 @@ module DuplicatesHelper
     Contacts::Merger.best_keeper(words[words.keys.max], to: book)
   end
 
-  # Addresses break after a dot or the at sign, not anywhere.
-  def breakable(field, text)
-    return text unless field.in?(%i[emails urls])
-
-    safe_join(text.split(/(?<=[@.\/_-])/), tag.wbr)
-  end
-
-  def duplicate_name(contact)
-    contact.cached_display_name.presence || t("duplicates.nameless")
+  # An e-mail or web address in +text+ breaks after a dot or the at sign, not
+  # anywhere.
+  def breakable(text)
+    safe_join(text.split(/(\S*[@\/]\S*)/).map.with_index do |part, index|
+      index.odd? ? safe_join(part.split(/(?<=[@.\/_-])/), tag.wbr) : part
+    end)
   end
 
   # nil for a contact without a page: a phone may store a name with a slash in it,

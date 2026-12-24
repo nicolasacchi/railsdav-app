@@ -49,7 +49,7 @@
             <%= avatar(call.contact, size: :sm) %>
             <div class="row__main">
               <% page = contact_page_path(call.contact.addressbook, call.contact) %>
-              <p class="row__title"><%= link_to_if page, readable_number(caller_name(call.contact)), page %></p>
+              <p class="row__title"><%= link_to_if page, contact_name(call.contact), page %></p>
               <p class="row__sub"><time datetime="<%= call.occurred_at.iso8601 %>"><%= l(call.occurred_at, format: t("contacts.overview.call_time_format")) %></time> · <%= call_status_label(call.status) %></p>
             </div>
             <div class="row__end"><%= render "calls/call_back", call: call %></div>
@@ -76,7 +76,7 @@
           <li class="row">
             <%= avatar(contact, size: :sm) %>
             <div class="row__main">
-              <p class="row__title"><%= link_to_if page, contact.cached_display_name, page %></p>
+              <p class="row__title"><%= link_to_if page, contact_name(contact), page %></p>
               <p class="row__sub"><time datetime="<%= birthday.on.iso8601 %>"><%= day %></time><% if birthday.age %>, <%= t("contacts.overview.turns", count: birthday.age) %><% end %></p>
             </div>
           </li>

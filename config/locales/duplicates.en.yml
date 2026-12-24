@@ -22,15 +22,18 @@ en:
       x_phonetic_org: "Other pronunciation of the organization"
 
     errors:
-      unavailable: "Nothing was changed: one of these cards is gone, is encrypted or is in somebody else's address book. Check them and try again."
-      other_books: "These cards are in different address books. To merge them go to Tidy up, Duplicates, and choose “Across address books”."
+      too_few: "Nothing was changed: choose at least two cards."
+      too_many: "Choose 10 cards at most: more cannot be compared."
+      merged: "Nothing was changed: these cards have been merged already."
+      gone: "Nothing was changed: one of these cards has been deleted in the meantime."
+      not_yours: "Nothing was changed: one of these cards is in an address book somebody shares with you, and only they can merge it."
+      other_books: "Nothing was changed: one of these cards is in another address book now."
       too_large: "Together these cards are too large. Remove a photo or shorten the notes, then try again."
       unreadable: "One of these cards is encrypted or is a group, so it cannot be merged."
       not_movable: "The card cannot be moved to the chosen address book. Choose another one and try again."
       no_book: "The chosen address book is gone, or is encrypted now. Choose another one and try again."
       failed: "One of these cards has a mistake, so nothing was changed. Open and correct them, then try again."
 
-    nameless: "No name"
 
     index:
       title: "Duplicates"
@@ -46,8 +49,8 @@ en:
       title: "Duplicates"
       back: "Tidy up"
       heading:
-        one: "1 person is saved more than once"
-        other: "%{number} people are saved more than once"
+        one: "1 person is certainly saved more than once"
+        other: "%{number} people are certainly saved more than once"
       text: "Same name, and same number or e-mail. Merging them turns %{cards} cards into %{people}: the numbers, addresses and notes of all go to the one that stays."
       merge_all: "Merge all"
       undo: "You can undo everything for %{days} days."
@@ -58,13 +61,15 @@ en:
         one: "Merge the cards of 1 person? Of %{cards} cards 1 remains, in the address book “%{book}” only. You can undo everything for %{days} days."
         other: "Merge the cards of %{number} people? Of %{cards} cards %{number} remain, in the address book “%{book}” only. You can undo everything for %{days} days."
       examples: "For example"
+      examples_place: "%{first}–%{last} of %{number}"
       other_examples: "Other examples"
       doubtful:
-        one: "1 person to check"
-        other: "%{number} people to check"
+        one: "1 more person to check"
+        other: "%{number} more people to check"
       doubtful_text: "They may be duplicates or not: you decide, one at a time."
 
     example:
+      book: "Address book"
       before: "Before"
       after: "After"
       more:
@@ -100,6 +105,23 @@ en:
       different: "Different people"
       skip: "Skip"
       keys: "Keys: ← → which one to keep, Enter merges, ↓ skips"
+
+    chosen:
+      back: "Contacts"
+      title:
+        one: "Merge 1 card?"
+        other: "Merge these %{count} cards?"
+      text: "Only do it if they are the same person. You can undo it afterwards."
+      calls: "You chose different things for when they call: the choice of the card you keep counts."
+      keep_in: "Which address book do they stay in?"
+      quoted: "“%{name}”"
+      consequence:
+        one: "The person stays only in “%{book}” and disappears from %{others}: a phone connected to that address book no longer shows them."
+        other: "The person stays only in “%{book}” and disappears from %{others}: a phone connected to those address books no longer shows them."
+      cancel: "Cancel"
+      merge:
+        one: "Merge 1 card"
+        other: "Merge %{count} cards"
 
     reason: "%{same}, but %{but}."
     reasons:

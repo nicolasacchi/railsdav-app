@@ -10,6 +10,11 @@ it:
     when_calling: "Quando chiamano:"
     connect_phone: "Collega il telefono"
     cancel: "Annulla"
+    name_taken: "Hai già una rubrica «%{name}». Scegli un altro nome, così le distingui anche sul telefono."
+    quoted: "«%{name}»"
+    also_opened:
+      one: "Apre anche la rubrica che un'altra persona condivide con te: %{names}."
+      other: "Apre anche le rubriche che altri condividono con te: %{names}."
     may:
       read: "Può vedere"
       write: "Può modificare"
@@ -36,7 +41,13 @@ it:
       connect_heading: "Le rubriche sul telefono"
       connect_text: "I contatti compaiono nell'app Contatti e restano uguali qui e lì."
       by_hand: "Dati per chi collega un'app a mano"
-      password_hint: "Ogni rubrica ha la sua. La trovi nella pagina della rubrica, in «Telefono e app»."
+      invitation: "%{owner} condivide con te la rubrica «%{book}»"
+      invitation_means:
+        read: "Se accetti, vedi le persone e puoi chiamarle."
+        write: "Se accetti, vedi le persone e puoi anche aggiungerle, correggerle ed eliminarle."
+      accept_by_mail: "Per accettare apri il link nella mail che è arrivata a %{email}. Non la trovi? Chiedi a %{owner} di mandarti di nuovo l'invito."
+      decline: "Rifiuta"
+      password_hint: "Ognuna delle tue rubriche ha la sua. La trovi nella pagina della rubrica, in «Telefono e app»."
     dav_facts:
       server: "Indirizzo del server"
       copy_server: "Copia l'indirizzo del server"
@@ -84,6 +95,11 @@ it:
       decide: "Decidi"
       edit: "Modifica il gruppo %{name}"
       calls: "Quando chiama qualcuno del gruppo"
+      fixed_by_name: "Un elenco ☎ fa sempre quello che dice il nome: la scelta non si può cambiare. Per averne un'altra crea un gruppo nuovo."
+      astray: "Non fa quello che dice il nome"
+      does_now: "Adesso però fa altro: «%{choice}»."
+      put_right: "Rimetti «%{choice}»"
+      rename_hint: "Con un altro nome continua a fare lo stesso, ma diventa un gruppo come gli altri."
       follow_book: "Come la rubrica (%{choice})"
       no_choice: "Nessuna scelta: vale quella della rubrica, «%{choice}»."
       rename: "Rinomina"
@@ -98,7 +114,7 @@ it:
       permission: "Che cosa può fare"
       means:
         read: "Trova le persone e le chiama."
-        write: "Aggiunge, corregge ed elimina le persone. Con gli elenchi ☎ decide anche che cosa succede quando ti chiamano."
+        write: "Aggiunge, corregge ed elimina le persone. Che cosa succede quando ti chiamano, e gli elenchi ☎, restano solo tuoi."
       send: "Manda l'invito"
       link: "Link pubblico"
       link_means: "Chiunque abbia il link vede i contatti, anche senza un account."
@@ -123,7 +139,8 @@ it:
       choose: "Scegli un file"
       or_drop: "o trascinalo qui"
       formats: "vCard (.vcf), CSV o JSON, fino a %{size} MB"
-      known_people: "Le schede che vengono da questa rubrica vengono aggiornate, le altre aggiunte. Se una persona c'era già, poi la trovi nei doppioni."
+      from_excel: "Un elenco di Excel si importa così: salvalo come CSV, con le intestazioni nella prima riga (Nome, Cognome, Cellulare, Email)."
+      known_people: "Una scheda che viene da questa rubrica, o da un elenco già importato, viene solo completata: non perde niente. Le altre vengono aggiunte. Se una persona c'era già, poi la trovi nei doppioni."
       submit: "Importa"
       importing: "Importazione in corso…"
       export: "Esporta"
@@ -136,25 +153,33 @@ it:
         json: "JSON"
       format_uses:
         vcf: "Per telefoni e altre rubriche. Completo."
-        csv: "Per Excel e altri fogli di calcolo"
+        csv: "Per Excel e altri fogli di calcolo. Senza foto."
         json: "Per chi programma"
     import_result:
       heading: "Importazione finita"
+      heading_nobody: "Non ho importato nessuno"
       outcomes:
         imported:
           one: "aggiunta"
           other: "aggiunte"
         updated:
-          one: "aggiornata"
-          other: "aggiornate"
+          one: "completata"
+          other: "completate"
         unchanged:
-          one: "già uguale"
-          other: "già uguali"
+          one: "già completa"
+          other: "già complete"
         failed:
           one: "non importata"
           other: "non importate"
       left_out: "Non importate:"
       more_left_out: "e altre."
+      missing: "Nelle schede mancano:"
+      added: "Aggiunto dal file a schede che c'erano già:"
+      more_added:
+        one: "e a un'altra scheda."
+        other: "e ad altre %{count} schede."
+      kept: "Il file diceva altro. Ho tenuto quello che c'è nella scheda:"
+      more_kept: "e altro."
       find_duplicates: "Cerca i doppioni"
       see_people: "Vedi le persone"
     connection:
@@ -175,8 +200,25 @@ it:
       never_shared: "Le rubriche cifrate non vengono mai condivise."
       submit: "Salva"
       delete: "Elimina la rubrica"
-      delete_hint: "Insieme alla rubrica elimini %{people}, per sempre: nel Cestino non resta nulla."
-      delete_confirm: "Eliminare «%{name}» con %{people}? Non si può annullare."
+      delete_confirm: "Eliminare la rubrica «%{name}»?"
+    # %{number} è %{count} scritto con i punti: 4.200.
+    deletion:
+      empty: "La rubrica è vuota."
+      people_kept:
+        one: "1 persona va nel Cestino e ci resta %{days} giorni."
+        other: "%{number} persone vanno nel Cestino e ci restano %{days} giorni."
+      trash_kept:
+        one: "1 persona eliminata da questa rubrica è già nel Cestino e ci resta fino alla sua scadenza."
+        other: "%{number} persone eliminate da questa rubrica sono già nel Cestino e ci restano fino alla loro scadenza."
+      restored_to: "Se le ripristini una alla volta finiscono in «%{book}»; con «Annulla» torna tutta la rubrica."
+      people_lost:
+        one: "Elimini per sempre 1 persona."
+        other: "Elimini per sempre %{number} persone."
+      trash_lost:
+        one: "Sparisce per sempre anche 1 persona di questa rubrica che ora è nel Cestino."
+        other: "Spariscono per sempre anche %{number} persone di questa rubrica che ora sono nel Cestino."
+      only_book: "Non si può annullare: il Cestino può tenerle solo se hai un'altra rubrica non cifrata."
+      encrypted: "Non si può annullare: il Cestino non può tenere le schede di una rubrica cifrata."
     create:
       created: "Rubrica creata."
     update:
@@ -195,6 +237,7 @@ it:
     import:
       no_file: "Scegli prima un file."
       too_large: "Il file è troppo grande: al massimo %{size} MB. Dividilo in più file."
+      spreadsheet: "Questo file non si può importare così. Aprilo in Excel, scegli «Salva con nome», tipo CSV, e importa il file nuovo."
       unsupported: "Questo tipo di file non si può importare. Scegline uno che finisce in .vcf, .csv o .json."
       unreadable: "Impossibile leggere il file: %{error}"
   addressbook_shares:
@@ -207,6 +250,7 @@ it:
       sent_again: "Invito mandato di nuovo a %{email}."
       sent: "Invito mandato a %{email}."
     destroy:
+      declined: "Invito alla rubrica «%{addressbook}» rifiutato."
       removed: "La rubrica non è più condivisa con %{name}."
       withdrawn: "Invito a %{email} ritirato."
     create_public_link:
@@ -222,6 +266,7 @@ it:
     update:
       renamed: "Il gruppo ora si chiama «%{name}»."
       choice_saved: "Scelta per il gruppo «%{name}» salvata."
+      fixed_by_name: "«%{name}» fa sempre quello che dice il nome: la scelta non si può cambiare. Per averne un'altra crea un gruppo nuovo."
       no_choice_allowed: "Il gruppo «%{name}» è automatico e non può avere una scelta per le chiamate."
     destroy:
       deleted: "Gruppo «%{name}» eliminato. Le persone sono rimaste."

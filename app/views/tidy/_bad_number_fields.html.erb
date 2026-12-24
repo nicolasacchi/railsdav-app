@@ -1,6 +1,7 @@
 <%# None of the numbers of these cards can be called. The server compares the
     whole list of numbers, so each one has its field. %>
 <%# locals: (card:) %>
+<%= hidden_field_tag :callable_only, 1, id: nil %>
 <div class="fix__numbers">
   <% (card ? card.phones.pluck(:value).compact_blank : []).each do |number| %>
     <% suggestion = Contacts::Suggestions.number(number) %>
@@ -9,6 +10,7 @@
       <%= telephone_field_tag "phones[]", suggestion || number, id: nil, class: "input", autocomplete: "off",
             data: { written: number, unchanged: t("tidy.cards.bad_number.unchanged") } %>
       <% if suggestion %><span class="field__hint"><%= t("tidy.cards.bad_number.written", number: number) %></span><% end %>
+      <span class="field__error" role="alert" data-refused="<%= t("tidy.cards.bad_number.refused") %>" hidden></span>
     </label>
   <% end %>
 </div>

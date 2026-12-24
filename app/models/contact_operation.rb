@@ -6,14 +6,17 @@
 # and stops when #turn_over? says so. What it changes beside the cards, and so
 # without a ContactVersion, it takes back in a method of its own, #undo, which runs
 # after the versions have been restored: the same way, with #took_back! and
-# #taken_back_count.
+# #taken_back_count. Its #undoable? says whether that would find anything to take
+# back when no version is left. What has to be there before the versions come back is
+# for #prepare_undo, which must stand being called again.
 #
 # One step that goes wrong must not stop the others, nor a second try at the same
 # place: the handler leaves it alone, counts it and calls #log_failure.
 class ContactOperation < ApplicationRecord
   HANDLERS = {
     "merge" => "Contacts::Operations::MergeDuplicates",
-    "bulk" => "Contacts::Operations::BulkChange"
+    "bulk" => "Contacts::Operations::BulkChange",
+    "delete_book" => "Contacts::Operations::DeleteBook"
   }.freeze
   STATUSES = %w[pending running done failed undone].freeze
   KEPT_FOR = 90.days
@@ -33,6 +36,17 @@ class ContactOperation < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   scope :recent, -> { order(created_at: :desc, id: :desc) }
+  # Without those that ended and had changed nothing. One that failed in the
+  # background is there: whoever left its page has not been told.
+  scope :with_effect, -> {
+    where("contact_operations.kind = 'delete_book' OR " \
+          "COALESCE(json_extract(contact_operations.params, '$.result.changed'), json_extract(contact_operations.params, '$.finished_count'), " \
+          "contact_operations.done_count) > 0 OR " \
+          "contact_operations.status IN ('pending', 'running', 'undone') OR " \
+          "(contact_operations.status = 'failed' AND contact_operations.total > 1)")
+  }
+  # Those that can be undone, and no older ones.
+  scope :listed, -> { with_effect.where(created_at: ContactVersion::KEPT_FOR.ago..).recent }
   # A worker that was killed does not give its job back.
   scope :stalled, -> { where(status: %w[pending running], updated_at: ...10.minutes.ago) }
 
@@ -63,6 +77,42 @@ class ContactOperation < ApplicationRecord
   # not be put back.
   def skipped_count
     params&.fetch("skipped", 0).to_i
+  end
+
+  # Contacts of this operation that were deleted for good with the trash.
+  def emptied_count
+    params&.fetch("emptied", 0).to_i
+  end
+
+  # How many it changed, also while and after that is undone, which counts anew.
+  def finished_count
+    params&.fetch("finished_count", nil) || done_count
+  end
+
+  # The card that a merge put the data of a deleted contact into; nil when it is
+  # gone or the merge was undone.
+  def merged_into(contact_id)
+    return unless kind == "merge" && status == "done"
+
+    ids = params["clusters"].find { |cluster| cluster.include?(contact_id) }.to_a
+    Contact.find_by(id: ids - contact_versions.deletions.where(contact_id: ids).pluck(:contact_id))
+  end
+
+  # The contacts it deleted that are still in the trash, as the user is shown them.
+  def in_trash
+    contact_versions.merge(ContactVersion.listed_in_trash(user))
+  end
+
+  # The trash is emptied of +contact_ids+. The card they were merged into must keep
+  # what it has of them, so it is no longer put back either. Not a change of the
+  # operation: #changed_since? goes by the time of the last one. +count+: how many
+  # of them the user has seen there.
+  def forget!(contact_ids, count: contact_ids.size)
+    if kind == "merge"
+      kept = params["clusters"].select { |ids| ids.intersect?(contact_ids) }.flatten - contact_ids
+      contact_versions.where(event: "updated", contact_id: kept).update_all(contact_operation_id: nil)
+    end
+    update_columns(params: (params || {}).merge("emptied" => emptied_count + count))
   end
 
   def advance!(by = 1)
@@ -115,7 +165,18 @@ class ContactOperation < ApplicationRecord
 
   def undoable?
     status.in?(%w[done failed]) && created_at.after?(ContactVersion::KEPT_FOR.ago) &&
-      (contact_versions.not_restored.exists? || handler_class.method_defined?(:undo))
+      (contact_versions.not_restored.exists? || handler_class.method_defined?(:undoable?))
+  end
+
+  # Whether to offer it: not when everything has been changed again since, or is
+  # gone, and #undo! could only say so.
+  def anything_to_undo?
+    return false unless undoable?
+    # An undo that broke off is still to be finished.
+    return true if params&.key?("finished_at") || versions_to_put_back?
+
+    handler = handler_class.new(self)
+    handler.respond_to?(:undoable?) && handler.undoable?
   end
 
   # Puts back every contact this changed or deleted, newest first, except those
@@ -129,6 +190,17 @@ class ContactOperation < ApplicationRecord
   end
 
   private
+
+  # What #put_back would not skip, asked in one query. An operation changes a
+  # contact once as a rule, so any of its versions stands for the last one.
+  def versions_to_put_back?
+    contact_versions.not_restored.where(addressbook_id: writable_book_ids)
+                    .joins("LEFT JOIN contacts ON contacts.id = contact_versions.contact_id")
+                    .exists?(["CASE contact_versions.event WHEN 'deleted' THEN contacts.id IS NULL " \
+                              "ELSE contacts.etag = json_extract(contact_versions.details, '$.etag') " \
+                              "AND COALESCE(contacts.call_screening_policy_set_at, '') <= :finished " \
+                              "AND COALESCE(contacts.starred_at, '') <= :finished END", { finished: updated_at }])
+  end
 
   def handler_class
     HANDLERS.fetch(kind).constantize
@@ -146,13 +218,15 @@ class ContactOperation < ApplicationRecord
     changed = contact_versions.not_restored.distinct.count(:contact_id)
     steps = [changed, total].max
     # A second try, after an error, still compares with the end of the operation.
-    kept = { "finished_at" => updated_at.iso8601(6) }.merge(params || {})
+    kept = { "finished_at" => updated_at.iso8601(6), "finished_count" => done_count }.merge(params || {})
     update!(status: "running", undone_at: Time.current, total: changed.zero? ? total : changed, done_count: 0, error: nil,
             params: kept.merge("skipped" => 0))
     steps
   end
 
   def take_back
+    handler = handler_class.new(self)
+    handler.prepare_undo if handler.respond_to?(:prepare_undo)
     # Restored ones leave this list, so after a restart only the skipped ones,
     # which come first, are left out.
     remaining = contact_versions.not_restored.group(:contact_id).order(Arel.sql("MAX(id) DESC")).pluck(:contact_id)
@@ -166,13 +240,14 @@ class ContactOperation < ApplicationRecord
     end
     return if @interrupted
 
-    handler = handler_class.new(self)
     handler.undo if handler.respond_to?(:undo)
     update!(status: "undone") unless @interrupted
   end
 
   def put_back(contact_id, books)
-    versions = contact_versions.not_restored.where(contact_id: contact_id).order(id: :desc).to_a
+    # The "+" keeps SQLite from going through all versions of the operation each time.
+    versions = ContactVersion.not_restored.where(contact_id: contact_id).where("+contact_versions.contact_operation_id = ?", id)
+                             .order(id: :desc).to_a
     return if versions.empty?
     return skip! if books.exclude?(versions.first.addressbook_id) || changed_since?(versions.first)
 

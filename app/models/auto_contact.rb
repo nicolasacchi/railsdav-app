@@ -7,15 +7,16 @@ class AutoContact < ApplicationRecord
   UNVERIFIED_PREFIX = "? ".freeze
   # First note line of a card the server wrote (.capture_note, .lookup_note), as it
   # stands in the vCard: a line break inside the note is a literal "\n" there.
-  # Every language, because a card outlives a change of its owner's language.
+  # Every language, because a card outlives a change of its owner's language; and
+  # the date as it was written at first, 2026-12-22.
   UNVERIFIED_NOTE = /
     (?<=:|\\n)
     ((?:
-      Added\ automatically\ after\ a\ call\ on |
-      Filled\ in\ automatically\ from\ an\ online\ lookup\ on |
-      Aggiunto\ automaticamente\ dopo\ una\ chiamata\ il |
-      Completato\ automaticamente\ con\ una\ ricerca\ online\ il
-    )\ \d{4}-\d{2}-\d{2}\.)
+      (?:Added\ automatically\ after\ a\ call|Filled\ in\ automatically\ from\ an\ online\ lookup)
+      \ on\ (?:\d{4}-\d{2}-\d{2}|\d{1,2}\ \p{L}+\ \d{4}) |
+      (?:Aggiunto\ automaticamente\ dopo\ una\ chiamata|Completato\ automaticamente\ con\ una\ ricerca\ online)
+      \ (?:il\ \d{4}-\d{2}-\d{2}|\(\d{1,2}\ \p{L}+\ \d{4}\))
+    )\.)
     \ (?:Unverified|Non\ verificato)\.
     (?=\\n|\s*\z)
   /ix
@@ -55,11 +56,11 @@ class AutoContact < ApplicationRecord
 
   # In the current locale. confirm! takes the last sentence back (see UNVERIFIED_NOTE).
   def self.capture_note(date)
-    I18n.t("auto_contacts.notes.captured", date: date.iso8601)
+    I18n.t("auto_contacts.notes.captured", date: I18n.l(date, format: "%-d %B %Y"))
   end
 
   def self.lookup_note(date)
-    I18n.t("auto_contacts.notes.looked_up", date: date.iso8601)
+    I18n.t("auto_contacts.notes.looked_up", date: I18n.l(date, format: "%-d %B %Y"))
   end
 
   # The card of an unverified caller. The marked name goes into N as well as FN:
@@ -134,6 +135,8 @@ class AutoContact < ApplicationRecord
     self
   end
 
+  # Ends the wait for a decision. Returns the contact, whose #decision_version
+  # takes it back.
   def confirm!
     with_lock do
       confirmed = contact
@@ -145,7 +148,7 @@ class AutoContact < ApplicationRecord
       # hands the decision back to its groups and its addressbook. Any other
       # policy is the user's own decision and stays.
       confirmed.call_screening_policy = nil if confirmed.automatic_policy?
-      confirmed.save!
+      confirmed.save_decision!(self)
       confirmed.addressbook.record_sync_change!(uri: confirmed.uri, change_type: "modified")
       destroy!
       # The inverse association still points at this destroyed row.

@@ -49,5 +49,6 @@ en:
           attributes:
             phone:
               invalid: "is not a valid phone number"
+              taken: "is already among the spam numbers"
             source:
               unknown: "must be one of %{sources} or 'feed:<id>'"

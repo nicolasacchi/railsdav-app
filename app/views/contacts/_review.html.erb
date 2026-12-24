@@ -1,4 +1,4 @@
-<%# locals: (auto_contact:, contact:, addressbook:, title:) %>
+<%# locals: (auto_contact:, contact:, addressbook:, title:, calls:) %>
 <%# A contact the server made by itself: who it seems to be, and whether it stays.
     What was said on the phone and found online is anybody's text. %>
 <%
@@ -32,6 +32,6 @@
     <%= button_to confirm_auto_contact_path(auto_contact), params: { return_to: addressbook_contact_path(addressbook.uri, contact.uri) }, class: "btn btn--primary" do %><%= icon "check" %><%= t(".keep") %><% end %>
     <%# The contact's own page deletes it, and not the queue: from there it can be taken back. %>
     <%= button_to addressbook_contact_path(addressbook.uri, contact.uri), method: :delete, class: "btn btn--quiet btn--danger",
-          form: { data: { turbo_confirm: t(".remove_confirm", name: title) } } do %><%= t(".remove") %><% end %>
+          form: { data: { turbo_confirm: delete_question(t(".remove_confirm", name: title), contact, calls) } } do %><%= t(".remove") %><% end %>
   </div>
 </div>

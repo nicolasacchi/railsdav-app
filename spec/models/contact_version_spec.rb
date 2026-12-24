@@ -79,7 +79,7 @@ RSpec.describe ContactVersion, type: :model do
       expect(inserts.size).to eq(1)
     end
 
-    it "keeps nothing when the whole address book is deleted, and drops what there was" do
+    it "keeps nothing when the address book goes away for good, and drops what there was" do
       contact.update!(vcard_data: card("ann", "Ann Rossi"))
       save_contact("bob", "Bob").destroy!
       expect(described_class.count).to eq(2)
@@ -136,16 +136,22 @@ RSpec.describe ContactVersion, type: :model do
       expect(contact.contact_groups.pluck(:name)).to eq(["Team"])
     end
 
-    it "does not make the server's own screening a choice of the user" do
-      caller = save_contact("mario", "? Mario")
+    it "puts a caller somebody decided about back among those to decide about, as it was" do
+      caller = save_contact("mario", "? Mario", categories: [Railsdav.caller_group_name], note: "Added automatically after a call on 22 December 2026. Unverified.")
       caller.update!(call_screening_policy: "screen")
-      AutoContact.create!(contact: caller, kind: "caller", phone: "+390212345678", written_etag: caller.etag)
-      caller.reload.auto_contact.confirm!
-      expect(caller.reload.cached_display_name).to eq("Mario")
+      waiting = AutoContact.create!(contact: caller, kind: "caller", created_at: 1.day.ago.change(usec: 0), updated_at: 1.hour.ago.change(usec: 0), phone: "+390212345678", written_etag: caller.etag, call_count: 3,
+                                    call_summary: "Asks for a quote", enrichment_status: "found", enrichment: { "found" => true, "name" => "Studio Verdi" })
+      ContactCall.record!(contact: caller, ref: "call-1", occurred_at: 1.hour.ago, status: "legit")
+      before = [caller.reload.vcard_data, waiting.reload.attributes, caller.contact_groups.pluck(:name)]
 
+      Contacts::PolicyChange.call(contact: caller, policy: "allow")
+      expect(caller.reload).to have_attributes(cached_display_name: "Mario", effective_screening_policy: "allow", auto_contact: nil)
       versions_of(caller).sole.restore!
 
-      expect(caller.reload).to have_attributes(cached_display_name: "? Mario", call_screening_policy: nil)
+      caller = Contact.find(caller.id)
+      expect([caller.vcard_data, caller.auto_contact.attributes, caller.contact_groups.pluck(:name)]).to eq(before)
+      expect(caller.effective_screening).to be_automatic
+      expect(caller.contact_calls.count).to eq(1)
     end
 
     it "refuses a card whose UID somebody else has by now" do

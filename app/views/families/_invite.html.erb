@@ -15,7 +15,7 @@
           <input class="input" type="text" value="<%= join_url %>" readonly aria-label="<%= t(".link") %>" data-select-on-click>
           <button type="button" class="btn copy-btn" data-copy="<%= join_url %>"><%= t(".copy") %></button>
         </div>
-        <p class="muted small"><%= t(".validity", date: l(family.join_token_expires_at.in_time_zone, format: t("families.show.weekday"))) %> <%= t(".shown_once") %></p>
+        <p class="muted small"><%= t(".validity", date: l(family.join_token_expires_at.in_time_zone, format: t("families.show.weekday"))) %> <%= t(".places", count: Family::MAX_MEMBERS - family.memberships.size) %> <%= t(".shown_once") %></p>
       </div>
     </div>
   <% else %>

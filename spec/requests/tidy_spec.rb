@@ -96,6 +96,45 @@ RSpec.describe "Tidying up", type: :request do
       expect(response.body).to include("Every number can be called.")
     end
 
+    it "takes no other wrong number instead, unless the user insists, and never one without a digit" do
+      card = contact(full_name: "Mario Rossi", phones: ["333 12"])
+      path = addressbook_contact_path(book.uri, card.uri)
+      stored = -> { Vcard::Parser.parse(card.reload.vcard_data).phones.pluck(:value) }
+
+      [["ciao", 1], ["ciao", 0], ["333 99", 1]].each do |number, callable_only|
+        patch path, params: { phones: [number], callable_only: callable_only }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(page.css('[name="phones[][value]"][aria-invalid]').pluck("value")).to eq([number])
+        expect(stored.call).to eq(["333 12"])
+      end
+
+      patch path, params: { phones: ["333 99"], callable_only: 0 }
+      expect(stored.call).to eq(["333 99"])
+    end
+
+    it "goes on after the cards that were left alone" do
+      stub_const("TidyController::PER_PAGE", { unnamed: 2 })
+      5.times { |n| contact(full_name: "person#{n}@example.com") }
+      names = -> { page.css("[data-name]").map(&:text) }
+
+      get tidy_cards_path(problem: "unnamed")
+      expect(page.at_css("[data-row-save-target=next]")["href"]).to eq(tidy_cards_path(problem: "unnamed", from: 2))
+      # One of the first two was saved meanwhile.
+      get tidy_cards_path(problem: "unnamed", from: 1)
+      expect(names.call).to eq(["person1@example.com", "person2@example.com"])
+      get tidy_cards_path(problem: "unnamed", from: 99)
+      expect(names.call).to eq(["person4@example.com"])
+    end
+
+    it "counts the sure and the doubtful duplicates apart" do
+      2.times { contact(full_name: "Lucia Bianchi", phones: ["+393331234567"]) }
+      ["Mario", "Mario Rossi"].each { |name| contact(full_name: name, phones: ["+393331234568"]) }
+
+      get tidy_path
+      expect(response.body).to include("1 person is certainly saved more than once. Perhaps 1 more",
+                                       "leaves 2 cards instead of 4 in your address books")
+    end
+
     it "offers the empty cards for deletion, alone and all together" do
       ids = [contact(full_name: "Anna Bianchi"), contact(full_name: "Ugo Verdi")].map { |card| card.id.to_s }
 

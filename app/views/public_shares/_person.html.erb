@@ -10,9 +10,11 @@
   <%
     phones = card.phones.filter { |phone| phone[:value].present? }
     emails = card.emails.filter { |email| email[:value].present? }
-    call = phones.lazy.filter_map { |phone| phone_href(phone[:value]) }.first
+    call = phones.lazy.filter_map { |phone| call_href(phone[:value]) }.first
     write = emails.lazy.filter_map { |email| email_href(email[:value]) }.first
-    name = card.full_name.presence || card.organization.presence || phone_text(phones.first&.fetch(:value)).presence || t("public_shares.show.unnamed")
+    name = shown_name(card.full_name) || card.organization.presence || phone_text(phones.first&.fetch(:value)).presence || t("public_shares.show.unnamed")
+    # "Altro" says nothing about a number.
+    entry_text = ->(field, entry, text) { safe_join([tag.span(text), (tag.span(value_label(field, entry[:label]), class: "muted small") unless entry[:label] == "OTHER")].compact) }
     line = [phones.first && phone_text(phones.first[:value]), card.organization, emails.first&.fetch(:value)].compact_blank.find { |text| text != name }
   %>
   <li class="row public-person">
@@ -28,13 +30,13 @@
     <div class="menu" id="person-<%= contact.id %>" popover>
       <p class="menu__title"><%= [name, card.organization.presence].compact.uniq.join(" · ") %></p>
       <% phones.each do |phone| %>
-        <%= link_to_if phone_href(phone[:value]), safe_join([icon("phone"), tag.span(phone_text(phone[:value]))]), phone_href(phone[:value]), class: "menu__item" do %>
-          <p class="menu__item"><%= icon "phone" %><span><%= phone_text(phone[:value]) %></span></p>
+        <%= link_to_if call_href(phone[:value]), safe_join([icon("phone"), entry_text.(:phones, phone, phone_text(phone[:value]))]), call_href(phone[:value]), class: "menu__item" do %>
+          <p class="menu__item"><%= icon "phone" %><%= entry_text.(:phones, phone, phone_text(phone[:value])) %></p>
         <% end %>
       <% end %>
       <% emails.each do |email| %>
-        <%= link_to_if email_href(email[:value]), safe_join([icon("mail"), tag.span(email[:value])]), email_href(email[:value]), class: "menu__item" do %>
-          <p class="menu__item"><%= icon "mail" %><span><%= email[:value] %></span></p>
+        <%= link_to_if email_href(email[:value]), safe_join([icon("mail"), entry_text.(:emails, email, breakable(email[:value]))]), email_href(email[:value]), class: "menu__item" do %>
+          <p class="menu__item"><%= icon "mail" %><%= entry_text.(:emails, email, breakable(email[:value])) %></p>
         <% end %>
       <% end %>
       <hr class="menu__sep">

@@ -441,6 +441,7 @@
     color: var(--bg);
     pointer-events: auto;
   }
+  .toast:not(:has(.btn)) { padding-right: var(--s-4); }
   .toast--alert { background: var(--block-soft); color: var(--text); }
   .toast :is(.flash, .toast__text) { flex: 1; min-width: 0; padding-block: var(--s-2); overflow-wrap: anywhere; }
   .toast .btn { border-color: transparent; background: transparent; color: inherit; }
@@ -565,7 +566,7 @@
 
     .sheet { inset: 0; width: min(100% - 2 * var(--s-5), var(--sheet-w, 32rem)); height: fit-content; max-height: 84dvh; margin: auto; border: 1px solid var(--border); border-radius: var(--r-2); }
     .confirm { --sheet-w: 27rem; }
-    .confirm .sheet__foot .btn { flex: none; }
+    .confirm .sheet__foot .btn { flex: 0 1 auto; }
   }
 
   /* ---------- Copy ---------- */
@@ -573,7 +574,8 @@
   .copy-btn .copy-btn__done { display: none; }
   .copy-btn.is-copied .copy-btn__done { display: block; }
   .copy-btn.is-copied .copy-btn__done ~ .icon { display: none; }
-  .copy-btn.is-copied { color: var(--accent); }
+  /* A filled button keeps its own colour, or the word could not be read. */
+  .copy-btn.is-copied:not(.btn--primary) { color: var(--accent); }
 
   /* ---------- More, facts, tables, running text ---------- */
 

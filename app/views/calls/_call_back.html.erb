@@ -2,7 +2,7 @@
 <%# The log does not say which number a call came from: with several, the user picks one. %>
 <%
   contact = call.contact
-  name = caller_name(contact)
+  name = contact_name(contact)
   numbers = contact.contact_phone_numbers.map(&:e164)
   menu_id = "call-back-#{call.id}"
 %>

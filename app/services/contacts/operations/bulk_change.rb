@@ -37,6 +37,10 @@ module Contacts
         end
       end
 
+      def undoable?
+        @change.undoable?(@operation.params.fetch("before", []))
+      end
+
       private
 
       def in_batches(items)

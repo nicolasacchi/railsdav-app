@@ -36,7 +36,7 @@
       </div>
       <div class="contacts__state">
         <p class="count" id="contact-count" role="status" data-contact-list-target="count"><%= render "contact_lists/count", listing: @listing %></p>
-        <button type="button" class="btn btn--quiet btn--sm contacts__select" data-selection-target="toggle" data-action="selection#toggleMode" aria-pressed="false"><%= t(".select") %></button>
+        <button type="button" class="btn btn--quiet btn--sm contacts__select" data-selection-target="toggle" data-action="selection#toggleMode" aria-pressed="false"<%= " hidden" unless selectable_list?(@listing) %>><%= t(".select") %></button>
       </div>
       <div id="contact-active-filters" tabindex="-1"><%= render "contact_lists/active_filters", listing: @listing %></div>
     </header>

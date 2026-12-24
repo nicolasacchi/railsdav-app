@@ -1,0 +1,7 @@
+<p style="margin: 0 0 16px;"><%= t(".greeting") %></p>
+<p style="margin: 0 0 16px;"><%= @by ? t(".changed_by", username: @user.username, site: Railsdav.site_name, by: @by.username) : t(".changed", username: @user.username, site: Railsdav.site_name) %></p>
+<p style="margin: 0 0 16px;"><%= t(".new_address") %> <strong><%= @user.email %></strong><br>
+<%= t(".time") %> <%= l(@user.updated_at, format: t(".time_format")) %></p>
+<p style="margin: 0 0 16px;"><%= t(".from_now_on") %></p>
+<p style="margin: 0 0 16px;"><%= t(".mistyped") %></p>
+<p style="margin: 0 0 16px;"><%= t(".not_you", site: Railsdav.site_name) %></p>

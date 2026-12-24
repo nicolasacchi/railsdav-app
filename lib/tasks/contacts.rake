@@ -41,6 +41,15 @@ namespace :contacts do
     each_contact.call(Contact.group_vcards) { |contact| contact.release_stale_groups! }
     each_contact.call(Contact.encrypted) { |contact| contact.clear_leftover_plaintext! }
 
+    # Contacts deleted before their versions said what the trash is searched for, and
+    # which of them are the list of a group.
+    ContactVersion.readable.deletions.where("json_extract(details, '$.search_text') IS NULL").find_each do |version|
+      contact = Contact.new(uri: version.uri, vcard_data: version.vcard_data).tap(&:validate)
+      kept = { "search_text" => "#{contact.search_name_text} #{contact.search_content_text}", "search_digits" => contact.search_phone_digits }
+      kept["group_card"] = 1 if contact.kind == "group"
+      version.update_columns(details: (version.details || {}).merge(kept))
+    end
+
     puts "Checked #{Contact.count} contacts (#{Contact.encrypted.count} encrypted)."
     ["Phone numbers", "Groups", "Group memberships"].zip(before, counts.call) do |label, was, now|
       puts "#{label}: #{was} before, #{now} now."

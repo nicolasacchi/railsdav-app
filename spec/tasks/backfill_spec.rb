@@ -178,4 +178,18 @@ RSpec.describe "upgrade tasks" do
       expect(groups["Team"]).to eq(["ann"])
     end
   end
+
+  it "makes contacts deleted by an older version findable in the trash" do
+    contact = card_contact(create(:addressbook), "Mario Rossi", "TEL:333 1000137", "EMAIL:mario@example.com")
+    contact.destroy!
+    version = contact.deletion_version
+    expected = version.reload.details
+    version.update_columns(details: expected.except("search_text", "search_digits"))
+
+    task = Rake::Task["contacts:after_upgrade"]
+    task.reenable
+    expect { task.invoke }.to output.to_stdout
+
+    expect(version.reload.details).to eq(expected)
+  end
 end

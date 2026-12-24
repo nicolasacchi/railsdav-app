@@ -1,37 +1,55 @@
-<%# The cards to correct in place. Those that are saved leave the list, so "the
-    others" are on the same page again. %>
+<%# The cards to correct in place. %>
 <%# locals: (rows:) %>
-<div data-controller="row-save" class="stack">
+<%
+  size = TidyController::PER_PAGE.fetch(@problem)
+  following = @from + rows.size
+%>
+<div data-controller="row-save" class="stack" data-row-save-from-value="<%= following %>" data-row-save-total-value="<%= @count %>"
+     data-action="beforeunload@window->row-save#leaving">
   <div class="panel">
     <ul class="rows">
       <% rows.each do |contact, card| %>
-        <% name = card_title(contact) %>
+        <% name = contact_name(contact) %>
         <li class="row fix" data-row-save-target="row">
           <div class="fix__who">
-            <p class="row__title" data-name><%= breakable(:emails, name) %></p>
-            <p class="row__sub"><%= card_details(contact, card) %></p>
+            <p class="row__title" data-name><%= breakable(name) %></p>
+            <p class="row__sub"><%= breakable(card_details(contact, card)) %></p>
           </div>
           <%= form_with url: addressbook_contact_path(contact.addressbook.uri, contact.uri), method: :patch, class: "fix__form",
                 data: { action: "row-save#save" } do %>
             <%= hidden_field_tag :card_etag, contact.etag, id: nil %>
             <%= render "tidy/#{@problem}_fields", card: card %>
             <button class="btn"><%= t("tidy.cards.save") %><span class="visually-hidden">: <%= name %></span></button>
+            <% if @problem == :bad_number %>
+              <%# After the other one, which Enter presses. Its value counts, being the
+                  later one; what has no digit is refused all the same. %>
+              <button class="btn btn--quiet fix__anyway" name="callable_only" value="0" hidden data-anyway><%= t("tidy.cards.bad_number.anyway") %></button>
+            <% end %>
           <% end %>
-          <p class="fix__saved" data-saved hidden><%= icon "check", size: 18 %><%= t("tidy.cards.saved") %></p>
+          <div class="fix__saved" data-saved hidden>
+            <p class="fix__done"><%= icon "check", size: 18 %><%= t("tidy.cards.saved") %></p>
+            <% if @problem == :bad_number %>
+              <p class="small muted"><%= t("tidy.cards.bad_number.before", number: card.phones.pluck(:value).compact_blank.to_sentence) %>
+                <%= link_to t("tidy.cards.bad_number.history"), history_addressbook_contact_path(contact.addressbook.uri, contact.uri), "aria-label": t("tidy.cards.bad_number.history_of", name: name) %></p>
+            <% end %>
+          </div>
           <%= link_to edit_addressbook_contact_path(contact.addressbook.uri, contact.uri), class: "btn btn--icon btn--quiet fix__edit",
                 "aria-label": t("tidy.cards.edit_card_of", name: name) do %><%= icon "pencil" %><% end %>
         </li>
       <% end %>
     </ul>
   </div>
-  <p class="fix__more" data-row-save-target="more" hidden>
-    <% if @pagy.pages > 1 %>
-      <%= link_to t("tidy.cards.more"), tidy_cards_path(problem: @problem, page: (@pagy.page if @pagy.next)), class: "btn btn--primary" %>
-    <% else %>
-      <%= link_to t("tidy.cards.finished"), tidy_path, class: "btn" %>
+  <%# The script saves what is typed before it follows these. %>
+  <nav class="pagination" aria-label="<%= t("ui.pagination.label") %>" data-row-save-target="ways">
+    <% if @from.positive? %>
+      <%= link_to t("tidy.cards.previous"), tidy_cards_path(problem: @problem, from: [@from - size, 0].max), class: "btn btn--sm", data: { action: "row-save#go" } %>
     <% end %>
-  </p>
-  <div data-row-save-target="pages">
-    <%= render "shared/pagination", pagy: @pagy, path: ->(page) { tidy_cards_path(problem: @problem, page: page) } %>
-  </div>
+    <% if @count > rows.size %>
+      <span class="pagination__place" data-row-save-target="place"><%= t("tidy.cards.place", first: @from + 1, last: following, count: number_with_delimiter(@count)) %></span>
+    <% end %>
+    <% if following < @count %>
+      <%= link_to t("tidy.cards.next"), tidy_cards_path(problem: @problem, from: following), class: "btn btn--primary", data: { row_save_target: "next", action: "row-save#go" } %>
+    <% end %>
+    <%= link_to t("tidy.cards.finished"), tidy_path, class: "btn", hidden: true, data: { row_save_target: "finished", action: "row-save#go" } %>
+  </nav>
 </div>

@@ -52,7 +52,7 @@
       <%= invite unless @join_url %>
 
       <% if owner %>
-        <div class="sheet" id="rename-family" popover role="dialog" aria-label="<%= t(".rename") %>">
+        <div class="sheet" id="rename-family" popover role="dialog" data-controller="fresh-form" data-action="toggle->fresh-form#reset" aria-label="<%= t(".rename") %>">
           <%= form_with url: family_path, method: :patch do %>
             <div class="sheet__head">
               <h2><%= t(".rename") %></h2>
@@ -122,7 +122,10 @@
             </li>
             <li class="row">
               <%= icon "users" %>
-              <div class="row__main"><p class="row__title"><%= link_to t(".shared_with_me"), auto_contacts_path(kind: "family") %></p></div>
+              <div class="row__main">
+                <p class="row__title"><%= link_to t(".from_family"), auto_contacts_path(kind: "family") %></p>
+                <p class="row__sub"><%= t(".from_family_hint") %></p>
+              </div>
               <div class="row__end"><%= icon "chevron-right" %></div>
             </li>
           </ul>

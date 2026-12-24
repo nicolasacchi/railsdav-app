@@ -79,7 +79,7 @@ module CardDav
         else
           token_value = Addressbook.parse_sync_token(parsed[:sync_token])
 
-          if token_value.nil? || token_value > addressbook.sync_token
+          if token_value.nil? || !addressbook.sync_log_since?(token_value)
             return xml_response(403, INVALID_SYNC_TOKEN_XML)
           end
 

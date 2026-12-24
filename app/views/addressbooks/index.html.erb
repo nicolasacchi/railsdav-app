@@ -5,6 +5,20 @@
   </div>
 
   <div class="stack book-stack">
+    <% @invitations.each do |invitation| %>
+      <section class="panel stack" aria-labelledby="invitation-<%= invitation.id %>">
+        <div>
+          <h2 id="invitation-<%= invitation.id %>"><%= t(".invitation", owner: invitation.addressbook.user.username, book: invitation.addressbook.displayname) %></h2>
+          <p class="muted"><%= t(".invitation_means.#{invitation.permission}") %></p>
+          <%# Without the link itself: only who reads that mail may accept. %>
+          <p><%= t(".accept_by_mail", email: invitation.invited_email, owner: invitation.addressbook.user.username) %></p>
+        </div>
+        <div class="cluster">
+          <%= button_to t(".decline"), addressbook_share_path(invitation.addressbook.uri, invitation), method: :delete, class: "btn" %>
+        </div>
+      </section>
+    <% end %>
+
     <section class="panel" aria-label="<%= t(".own") %>">
       <% if @addressbooks.empty? %>
         <%= render "shared/empty", icon: "library", text: t(".none") %>

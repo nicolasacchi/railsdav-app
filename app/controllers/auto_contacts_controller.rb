@@ -79,7 +79,7 @@ class AutoContactsController < ApplicationController
       end
     end
 
-    flash[:change_contact_path] = addressbook_contact_path(contact.addressbook.uri, contact.uri) if policy
+    flash[:undo_path] = helpers.undo_decision_path(contact)
     back(notice: t("auto_contacts.decided.#{policy || "keep"}", name: name))
   rescue ActiveRecord::RecordNotFound
     back(alert: not_waiting)

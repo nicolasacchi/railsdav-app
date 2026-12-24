@@ -156,26 +156,12 @@ RSpec.describe "Changes to several contacts", type: :request do
     expect(response.body.scan(/^FN:(\w+)/).flatten).to eq(%w[Anna Bea])
   end
 
-  describe "all that match" do
-    it "changes what the filters find, except those taken out again" do
-      change("star", all: 1, q: "a", except: [carla.id.to_s])
-
-      expect(Contact.where.not(starred_at: nil)).to contain_exactly(anna, bea)
-      expect(response).to redirect_to(all_contacts_path(q: "a"))
-    end
-
-    it "does nothing when a filter is gone: it would mean everybody" do
-      change("delete", all: 1, addressbook_id: "999999")
-
-      expect(book.contacts.count).to eq(3)
-      expect(flash[:alert]).to include("nothing was done")
-    end
-
+  describe "many" do
     it "hands more than a hundred to the job, whose page tells the result" do
       stub_const("BulkChangesController::AT_ONCE", 2)
       allow(ContactOperationJob).to receive(:perform_later).and_call_original
 
-      change("star", all: 1)
+      change("star", [anna, bea, carla])
 
       operation = ContactOperation.last
       expect(ContactOperationJob).to have_received(:perform_later).with(operation.id)
@@ -213,6 +199,51 @@ RSpec.describe "Changes to several contacts", type: :request do
     expect(response).to redirect_to("/tidy/cards")
     change("unstar", [anna], return_to: "https://elsewhere.example/")
     expect(response).to redirect_to(all_contacts_path)
+  end
+
+  describe "how many calls the log loses with those to be deleted" do
+    def call_from(contact, ref: SecureRandom.hex)
+      ContactCall.record!(contact: contact, ref: ref, occurred_at: Time.current, status: "completed")
+    end
+
+    def sentence(contacts)
+      change("count_calls", contacts)
+      expect(response).to have_http_status(:ok)
+      response.body
+    end
+
+    it "is asked before, and nothing is deleted yet" do
+      2.times { call_from(anna) }
+      call_from(bea)
+
+      expect(sentence([anna, bea, carla])).to eq("3 calls leave the call log too; restoring brings them back.")
+      expect(sentence([bea])).to start_with("1 call leaves")
+      expect(sentence([carla])).to eq("")
+      expect(sentence([])).to eq("")
+      expect(book.contacts.count).to be >= 3
+      expect(ContactOperation.count).to eq(0)
+    end
+
+    it "leaves out calls that another contact keeps, and those in somebody else's book" do
+      [anna, bea].each { |contact| call_from(contact, ref: "both") }
+      shared = create(:user).addressbooks.first
+      create(:addressbook_share, :write, addressbook: shared, user: user)
+      zoe = add("Zoe", book: shared)
+      call_from(zoe)
+
+      expect(sentence([anna, zoe])).to eq("")
+      expect(sentence([anna, bea, zoe])).to start_with("1 call leaves")
+    end
+
+    it "needs no more queries for more contacts" do
+      queries = lambda do |contacts|
+        count = 0
+        ActiveSupport::Notifications.subscribed(->(*) { count += 1 }, "sql.active_record") { sentence(contacts) }
+        count
+      end
+      queries.([anna])
+      expect(queries.([anna, bea, carla])).to eq(queries.([anna]))
+    end
   end
 
   describe "in somebody else's book" do
@@ -261,5 +292,93 @@ RSpec.describe "Changes to several contacts", type: :request do
       expect(Contact.exists?(zoe.id)).to be(true)
       expect(response.body).not_to include("Zoe")
     end
+  end
+
+  it "keeps somebody blocked who is moved to where the group blocks nobody, and takes that back too" do
+    book.contact_groups.find_by!(name: "Tennis").update!(call_screening_policy: "block")
+    other_book.contact_groups.create!(name: "Tennis")
+
+    change("move", [anna], to: other_book.id)
+    expect(Contact.find(anna.id)).to have_attributes(addressbook: other_book, effective_screening_policy: "block")
+    undo
+
+    expect(Contact.find(anna.id)).to have_attributes(addressbook: book, call_screening_policy: nil, effective_screening_policy: "block")
+  end
+
+  it "finds a group whose name differs in capitals only, instead of making a second one" do
+    change("add_group", [bea], new_group: "tennis")
+
+    expect(groups(bea)).to eq(["Tennis"])
+    undo
+    expect(groups(bea)).to be_empty
+  end
+
+  describe "what the page for tidying up tells of it" do
+    def told
+      get tidy_path
+      latest = response.parsed_body.at_css("[aria-labelledby=tidy-operations] li")
+      [latest&.at_css(".row__title")&.text&.strip, latest&.at_css("form").present?]
+    end
+
+    it "is what was done, also after it was taken back" do
+      change("move", [anna, bea], to: other_book.id)
+      expect(told.first).to eq("2 contacts moved to “Work”")
+      undo
+      expect(told).to eq(["Undone: 2 contacts moved to “Work”", false])
+
+      change("delete", [anna, bea])
+      undo
+      expect(told).to eq(["2 contacts deleted and then restored", false])
+    end
+
+    it "is nothing when nothing was changed" do
+      shared = create(:user).addressbooks.first
+      create(:addressbook_share, addressbook: shared, user: user)
+      change("delete", [add("Zoe", book: shared)])
+
+      expect(told).to eq([nil, false])
+    end
+
+    it "offers no undo once the group is gone, with or without a card" do
+      CallLists.create!(book)
+      { "Tennis" => bea, "☎ Block" => carla }.each do |name, contact|
+        change("add_group", [contact], group: name)
+        expect(told).to eq(["1 contact added to the group “#{name}”", true])
+
+        delete addressbook_group_path(book.uri, book.contact_groups.find_by!(name: name))
+        expect(told).to eq(["1 contact added to the group “#{name}”", false])
+      end
+    end
+
+    it "offers undo only while there is something to take back" do
+      steps = {
+        ["star", {}] => -> { anna.reload.update!(starred_at: nil) },
+        ["unstar", {}] => -> { anna.reload.update!(starred_at: Time.current) },
+        ["call_choice", { policy: "block" }] => -> { Contacts::PolicyChange.call(contact: anna.reload, policy: "allow") },
+        ["copy", { to: other_book.id }] => -> { other_book.contacts.destroy_all },
+        ["remove_group", { group: "Tennis" }] => -> { anna.reload.update!(vcard_data: Vcard::Parser.update_full_name(anna.vcard_data, "Anna Rossi")) },
+        ["move", { to: other_book.id }] => -> { anna.reload.destroy! }
+      }
+      steps.each do |(name, params), step|
+        anna.reload.update!(starred_at: Time.current) if name == "unstar"
+        change(name, [anna], **params)
+        expect(told.last).to be(true), name
+        step.call
+        expect(told.last).to be(false), name
+      end
+    end
+  end
+
+  it "leaves a copy that was taken back out of the trash, unless somebody has used it" do
+    copy = -> { change("copy", [anna], to: other_book.id) && other_book.contacts.sole }
+
+    copy.call
+    undo
+    expect(ContactVersion.restorable_for(user)).to be_empty
+
+    copy.call.update_columns(starred_at: Time.current)
+    undo
+    expect(other_book.contacts).to be_empty
+    expect(ContactVersion.restorable_for(user).count).to eq(1)
   end
 end

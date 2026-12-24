@@ -5,10 +5,11 @@ class Addressbook < ApplicationRecord
   MAX_PER_USER = 20
 
   belongs_to :user
-  has_many :contacts, dependent: :destroy
+  # Deleted by #delete_contents.
+  has_many :contacts
+  has_many :contact_groups
   has_many :sync_changes, dependent: :delete_all
   has_many :contact_versions, dependent: :delete_all
-  has_many :contact_groups, dependent: :destroy
   has_many :shares, class_name: "AddressbookShare", dependent: :destroy
 
   validates :uri, presence: true,
@@ -21,6 +22,7 @@ class Addressbook < ApplicationRecord
   scope :default_first, -> { order(Arel.sql("CASE WHEN addressbooks.uri = 'default' THEN 0 ELSE 1 END"), :id) }
 
   before_create :set_initial_dav_password
+  before_destroy :delete_contents
 
   # The password generated for a new book, readable once on the instance that
   # created it; only its digest is stored.
@@ -39,6 +41,10 @@ class Addressbook < ApplicationRecord
         self.class.where(user_id: user_id, dav_password_digest: old_digest)
             .where.not(id: id)
             .update_all(dav_password_digest: new_digest, updated_at: Time.current)
+        # Nor through one that is deleted, should that be undone.
+        ContactOperation.where(user_id: user_id, kind: "delete_book")
+                        .where("json_extract(params, '$.book.dav_password_digest') = ?", old_digest)
+                        .update_all(["params = json_set(params, '$.book.dav_password_digest', ?)", new_digest])
       end
       update!(dav_password_digest: new_digest)
     end
@@ -67,6 +73,26 @@ class Addressbook < ApplicationRecord
       increment_sync!
       sync_changes.create!(uri: uri, sync_token: sync_token, change_type: change_type)
     end
+  end
+
+  # For a book that is back without its log. A client with a token from before has to
+  # read all of it again, or it would keep for good what had been deleted.
+  def lose_sync_log!
+    record_sync_change!(uri: SyncChange::LOG_LOST, change_type: "deleted")
+  end
+
+  # Whether the log tells everything that has happened since +token+.
+  def sync_log_since?(token)
+    token <= sync_token && !sync_changes.since_token(token).exists?(uri: SyncChange::LOG_LOST)
+  end
+
+  # The book that takes over what can be restored when this one is deleted; nil
+  # when nothing can: there is no other the server may write readable cards to, or
+  # this one is encrypted.
+  def heir
+    return if encryption_enabled?
+
+    user.addressbooks.where(encryption_enabled: false).where.not(id: id).default_first.first
   end
 
   def update_encryption_status!
@@ -111,10 +137,27 @@ class Addressbook < ApplicationRecord
   # not stay readable next to their encrypted cards.
   def enable_encryption!
     transaction do
+      # What it took over from a deleted book is not its own: another book has it now.
+      if (other = heir)
+        ContactVersion.readable.deletions.not_restored.where(addressbook_id: id).of_deleted_book.update_all(addressbook_id: other.id)
+      end
       update!(encryption_enabled: true)
-      ContactVersion.readable.where(addressbook_id: id)
-                    .or(ContactVersion.readable.where(contact_id: contacts.select(:id))).delete_all
+
+      readable = ContactVersion.readable
+      readable.where(addressbook_id: id).or(readable.where(contact_id: contacts.select(:id)))
+              # Its own that another book took over while this one was deleted.
+              .or(readable.where(addressbook_id: user.addressbooks.select(:id)).of_deleted_book(id)).delete_all
     end
+  end
+
+  # In a few statements, however many there are; the database takes away what hangs
+  # on the contacts. This is for good: Contacts::Operations::DeleteBook keeps what
+  # the user can restore.
+  def delete_contents
+    ContactGroupMembership.where(contact_group_id: contact_groups.select(:id))
+                          .or(ContactGroupMembership.where(contact_id: contacts.select(:id))).delete_all
+    ContactGroup.where(addressbook_id: id).delete_all
+    Contact.where(addressbook_id: id).delete_all
   end
 
   def set_initial_dav_password

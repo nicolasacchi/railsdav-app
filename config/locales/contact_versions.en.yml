@@ -1,7 +1,5 @@
 en:
   contact_versions:
-    encrypted: "Encrypted contact"
-    unnamed: "No name"
     by_user: "%{source} (%{username})"
     sources:
       web: "on this site"
@@ -21,6 +19,8 @@ en:
         added: "Name added"
         removed: "Name removed"
         changed: "Name changed"
+        verified: "Name confirmed"
+        unverified: "Name unverified again"
       structured_name:
         added: "First and last name added"
         removed: "First and last name removed"
@@ -93,7 +93,15 @@ en:
         added: "Added to the group"
         removed: "Removed from the group"
       other:
-        changed: "A detail changed that is not shown here, such as the type of a number."
+        changed: "A detail changed that is not shown here."
+      phone_type:
+        changed: "Type of the number %{of}"
+      email_type:
+        changed: "Type of the email %{of}"
+      url_type:
+        changed: "Type of the website %{of}"
+      call_choice:
+        changed: "When they call"
 
     index:
       window_title: "History of %{name}"
@@ -103,10 +111,12 @@ en:
       empty: "No recent changes."
       deleted: "Contact deleted"
       unreadable: "The contact is encrypted: what changed cannot be shown here."
-      call_choice: "When they called, back then: %{choice}."
       restore: "Restore"
       restore_from: "Restore the contact as it was before this change: %{time}"
       restore_confirm: "Take the contact back to what it was before this change? Its groups, its favourite mark and what happens when it calls go back too. If you change your mind, you can return from here."
 
     restore:
       restored: "Contact restored."
+      waiting_again: "%{name} is waiting for a decision again."
+      gone: "There is nothing left to undo: the contact is no longer where it was. If it was deleted or merged with another one, its card is here in the Trash."
+      changed_since: "Nothing was undone: the card or the choice for calls was changed after your decision, and those changes would be lost. Here you see what has changed, and can restore what you want."

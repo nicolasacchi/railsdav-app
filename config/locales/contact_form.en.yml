@@ -8,9 +8,17 @@ en:
     take_photo_away: "Remove"
     put_photo_back: "Put back"
     kept_date: "Now: %{date}. It stays if you leave this empty."
+    unusable_phone: "Write the number with its digits, such as 333 123 4567."
+    unusable_email: "Write the whole address, such as name@example.com."
     leave:
       question: "Your changes are not saved. Leave anyway?"
       leave: "Leave without saving"
+      stay: "Go on writing"
+    draft:
+      offer: "You had started writing and did not save."
+      resume: "Go on with it"
+      discard: "Discard"
+    save_anyway: "Save anyway?"
     more_fields: "More fields"
     phone_type: "Type of phone %{number}"
     email_type: "Type of email %{number}"
@@ -23,6 +31,25 @@ en:
     remove_email: "Remove email %{number}"
     remove_url: "Remove website %{number}"
     remove_address: "Remove address %{number}"
+    # The names Apple devices have for a date and for a related person.
+    dates:
+      anniversary: "Anniversary"
+      other: "Other"
+    related:
+      mother: "Mother"
+      father: "Father"
+      parent: "Parent"
+      brother: "Brother"
+      sister: "Sister"
+      son: "Son"
+      daughter: "Daughter"
+      child: "Child"
+      friend: "Friend"
+      spouse: "Spouse"
+      partner: "Partner"
+      assistant: "Assistant"
+      manager: "Manager"
+      other: "Other"
     labels:
       phones:
         cell: "Mobile"

@@ -7,7 +7,7 @@
       <%= render "shared/form_errors", record: @addressbook %>
       <div class="field">
         <%= f.label :displayname, t("addressbooks.form.name"), class: "field__label" %>
-        <%= f.text_field :displayname, class: "input", required: true, maxlength: 200, autofocus: @addressbook.errors.empty?, autocomplete: "off",
+        <%= f.text_field :displayname, class: "input", required: true, autofocus: @addressbook.errors.empty?, autocomplete: "off",
               placeholder: t(".name_example"), aria: { invalid: (true if @addressbook.errors.include?(:displayname)) } %>
       </div>
       <%= tag.details class: "disclosure", open: @addressbook.errors.any? { |error| error.attribute.in?(%i[uri description]) } do %>

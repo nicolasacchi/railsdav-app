@@ -65,9 +65,10 @@ RSpec.describe Contacts::Problems do
   end
 
   describe "a card with a wrong number" do
-    it "has digits but no number that can be called" do
+    it "has something for a number, but nothing that can be called" do
       expect(kinds_of(card("FN:Mario", "TEL:+333 1234567"))).to eq([:bad_number])
       expect(kinds_of(card("FN:Mario", "TEL:333 12"))).to eq([:bad_number])
+      expect(kinds_of(card("FN:Mario", "TEL:interno"))).to eq([:bad_number])
     end
 
     it "is not one with the number of a service" do
@@ -75,9 +76,9 @@ RSpec.describe Contacts::Problems do
       expect(kinds_of(card("FN:Mario", "TEL:112", "TEL:333 12"))).to eq([:bad_number])
     end
 
-    it "is not one with a valid number too, or without any digits" do
+    it "is not one with a valid number too, or with none" do
       expect(kinds_of(card("FN:Mario", "TEL:333 12", "TEL:333 1234567"))).to eq([])
-      expect(kinds_of(card("FN:Mario", "TEL:interno"))).to eq([])
+      expect(kinds_of(card("FN:Mario", "TEL;TYPE=CELL: ", "NOTE:HOTEL: Roma"))).to eq([])
     end
   end
 

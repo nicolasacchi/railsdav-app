@@ -8,7 +8,7 @@ const PHOTO = /^((?:[\w-]+\.)?PHOTO[^:\r\n]*:).*(?:\r?\n[ \t].*)*/gim
 // The menu of a contact's page. Its entries are links to a page or buttons that
 // work without a script; with it they open a sheet in place of the menu.
 export default class extends Controller {
-  static targets = ["menu", "raw"]
+  static targets = ["menu", "raw", "photo"]
   static values = { name: String, text: String, card: String, photoText: String }
 
   open(event) {
@@ -21,6 +21,28 @@ export default class extends Controller {
     const next = first || sheet.querySelector("button")
     next.focus()
   }
+
+  disconnect() {
+    removeEventListener("popstate", this.backFromPhoto)
+  }
+
+  // On a phone the large photo is like a page of its own: "back" closes it. Beside
+  // the list the history belongs to the list.
+  photoToggled({ newState }) {
+    if (this.element.closest("[data-controller~=contact-list]")) return
+
+    if (newState === "open") {
+      // Turbo loads the page anew on a step back to an entry it has marked.
+      history.replaceState({}, "")
+      history.pushState({ photo: true }, "")
+      addEventListener("popstate", this.backFromPhoto)
+    } else {
+      removeEventListener("popstate", this.backFromPhoto)
+      if (history.state?.photo) history.back()
+    }
+  }
+
+  backFromPhoto = () => this.photoTarget.hidePopover()
 
   // A card can hold a photo of a megabyte, so it is fetched when it is asked for.
   async raw(event) {

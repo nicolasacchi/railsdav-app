@@ -70,6 +70,13 @@ RSpec.describe "Admin::Users", type: :request do
     end
   end
 
+  it "warns that another user name disconnects that person's phones" do
+    get edit_admin_user_path(regular_user)
+
+    name = response.parsed_body.at_css("#user_username")
+    expect(response.parsed_body.at_css("##{name["aria-describedby"]}").text).to include("have to be connected again")
+  end
+
   describe "PATCH /admin/users/:id" do
     it "updates user" do
       patch admin_user_path(regular_user), params: { user: { email: "new@example.com" } }

@@ -11,7 +11,11 @@ export default class extends Controller {
     this.dispatch("ready")
   }
 
-  follow({ detail: { index } }) {
+  follow({ detail: { index, atEnd } }) {
+    // The last letters may never get to the top: the list ends before.
+    if (atEnd && this.aim) return this.show(this.aim)
+
+    this.aim = null
     const passed = this.letterTargets.filter((letter) => !letter.classList.contains("is-empty") && Number(letter.dataset.position) <= index)
     this.show(passed.at(-1))
   }
@@ -26,6 +30,8 @@ export default class extends Controller {
   }
 
   jump(letter) {
+    this.aim = this.letterTargets.find((other) => other.textContent.trim() === letter.dataset.letter)
+    this.show(this.aim)
     this.dispatch("jump", { detail: { index: Number(letter.dataset.position) } })
   }
 

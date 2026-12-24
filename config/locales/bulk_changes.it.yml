@@ -4,7 +4,6 @@ it:
       export_filename: "contatti"
       problems:
         nothing_chosen: "Scegli prima almeno un contatto."
-        list_changed: "La lista è cambiata mentre sceglievi, quindi non è stato fatto nulla. Controlla i filtri e scegli di nuovo."
         no_book: "In quella rubrica non puoi scrivere. Scegline un'altra."
         no_group: "Scegli un gruppo o scrivi il nome di uno nuovo."
         no_choice: "Scegli una delle opzioni proposte per le chiamate."
@@ -34,6 +33,7 @@ it:
       delete:
         one: "1 contatto eliminato."
         other: "%{count} contatti eliminati."
+      delete_one: "%{name}: contatto eliminato."
     skipped:
       gone:
         one: "1 non c'è più."

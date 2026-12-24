@@ -65,7 +65,7 @@ RSpec.describe Contacts::CallerCapture do
 
     it "notes when the call happened and that the contact is unverified" do
       result = capture(occurred_at: Time.utc(2026, 12, 22, 10, 30))
-      expect(Vcard::Parser.parse(result.contact.vcard_data).note).to eq("Added automatically after a call on 2026-12-22. Unverified.")
+      expect(Vcard::Parser.parse(result.contact.vcard_data).note).to eq("Added automatically after a call on 22 December 2026. Unverified.")
     end
 
     it "is named after the number when the caller gave no usable name" do
@@ -540,7 +540,7 @@ RSpec.describe Contacts::CallerCapture do
       card = Vcard::Parser.parse(contact.vcard_data)
       expect(result.action).to eq(:touched)
       expect([ card.full_name, card.first_name, card.organization ]).to eq([ "? Mario Rossi", "? Mario Rossi", "Enel" ])
-      expect(card.note).to include("2026-12-20")
+      expect(card.note).to include("20 December 2026")
       expect(contact.uid).to eq(card.uid)
       expect(result.auto_contact.reload.user_modified?).to be(false)
       expect(book.sync_changes.since_token(token).pluck(:uri, :change_type)).to eq([ [ contact.uri, "modified" ] ])
@@ -561,7 +561,7 @@ RSpec.describe Contacts::CallerCapture do
   it "dates the note with the call's day in the configured time zone" do
     Time.use_zone("Rome") do
       result = capture(occurred_at: Time.utc(2026, 12, 21, 23, 30))
-      expect(Vcard::Parser.parse(result.contact.vcard_data).note).to start_with("Added automatically after a call on 2026-12-22.")
+      expect(Vcard::Parser.parse(result.contact.vcard_data).note).to start_with("Added automatically after a call on 22 December 2026.")
     end
   end
 

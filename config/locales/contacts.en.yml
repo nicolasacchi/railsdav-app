@@ -35,6 +35,7 @@ en:
     errors:
       raw_vcard_start: "Raw vCard must start with BEGIN:VCARD"
       nothing_entered: "Enter at least a name, a company, an email or a phone number"
+      unusable_values: "Nothing was saved. Correct the fields marked below."
       duplicate_uid: "Another contact in this address book already uses this UID"
       changed_elsewhere: "This contact was changed elsewhere in the meantime, so nothing was saved. Below is the current version: make your changes again and save."
       unknown_call_choice: "Choose one of the options listed for calls."
@@ -95,7 +96,8 @@ en:
       social_handle: "URL or handle"
       social_service_number: "Social service %{number}"
       social_profile_number: "Social profile %{number}"
-      calls_hint: "“Screen”: first the assistant asks who it is and why they are calling."
+      calls_hint: "“Same as the address book” now means “%{choice}”."
+      calls_hint_groups: "If you put them in a group that has a choice of its own, that one applies."
       edit_raw: "Raw vCard, for experts (counts instead of the fields above)"
       paste_raw: "Paste a vCard"
       cancel: "Cancel"
@@ -137,6 +139,9 @@ en:
       complete: "Add a number or email"
       calls: "Calls"
       all_calls: "All %{count} calls"
+      calls_go_too:
+        one: "The call leaves the call log too; it comes back if you restore the contact."
+        other: "The %{count} calls leave the call log too; they come back if you restore the contact."
       open_call_at: "Open the call: %{time}"
       stored_html: "Saved in %{book}"
       encrypted: "Encrypted contact"

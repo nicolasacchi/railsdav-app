@@ -72,6 +72,13 @@ RSpec.describe Contacts::Listing do
       expect(rows.map(&:phone)).to eq(["+39 333 1112223", "+39 333 1112224", nil, "+39 333 1112225"])
     end
 
+    it "stays what it is when the name alone was searched" do
+      add("Anna Rossi", "EMAIL:anna.rossi@example.com", "TEL:+39 333 1112223")
+
+      expect(listing(q: "anna rossi").page(1).first.line).to eq("+39 333 1112223")
+      expect(listing(q: "anna example").page(1).first.line).to eq("anna.rossi@example.com")
+    end
+
     it "tells what the search found" do
       add("Anna", "ORG:Acme", "EMAIL:first@example.com", "EMAIL:second@example.com", "TEL:+39 333 1112223")
 
@@ -119,10 +126,14 @@ RSpec.describe Contacts::Listing do
       expect(names(listing(group_name: "Gone"))).to be_empty
     end
 
-    it "says when a filter does not apply" do
-      expect(listing(addressbook_id: other_book.id, q: " ", sort: "recent")).not_to be_filter_dropped
-      expect(listing(addressbook_id: "999999")).to be_filter_dropped
-      expect(listing(calls: "nonsense")).to be_filter_dropped
+    it "tells who is in it, with the book and the groups, for choosing them all" do
+      anna = add("Anna", "CATEGORIES:Tennis")
+      bea = add("Bea", book: other_book)
+      add("Carla")
+      tennis = book.contact_groups.sole.id
+
+      expect(listing.places).to include([anna.id, book.id, [tennis]], [bea.id, other_book.id, []]).and have_attributes(size: 3)
+      expect(listing(q: "bea").places).to eq([[bea.id, other_book.id, []]])
     end
   end
 

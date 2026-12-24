@@ -54,7 +54,6 @@ RSpec.describe "The contact list", type: :request do
     expect(parts["contact-results"]).to include("Anna Rossi", "Bea Rossi")
     expect(parts["contact-results"]).not_to include("Carla")
     expect(parts["contact-filters-side"]).to include("q=rossi")
-    expect(parts["selection-filters"]).to include('value="rossi"')
 
     get all_contacts_path
     expect(parts.keys.reject { |id| page.at_css("##{id}") }).to be_empty
@@ -98,7 +97,9 @@ RSpec.describe "The contact list", type: :request do
     AutoContact.create!(contact: add("? Bea"), kind: "caller", phone: "+393331112224", last_call_at: Time.current)
 
     get all_contacts_path
-    expect(page.css(".favourite").map { |link| link["href"] }).to include("tel:+393331112223")
+    anna = book.contacts.find_by!(cached_display_name: "Anna")
+    expect(page.at_css(".favourites .favourite")["href"]).to eq(addressbook_contact_path(book.uri, anna.uri))
+    expect(page.at_css(".favourites .favourite__call")["href"]).to eq("tel:+393331112223")
     expect(page.at_css(".contacts__waiting")["href"]).to eq(auto_contacts_path)
 
     get all_contacts_path, params: { q: "anna" }
@@ -129,5 +130,73 @@ RSpec.describe "The contact list", type: :request do
 
     8.times { |number| add("Bea #{number}", "CATEGORIES:Tennis", "TEL:+39 333 000000#{number}") }
     expect(count.call).to eq(few)
+  end
+
+  it "offers no selection where the user may only look" do
+    shared = create(:addressbook)
+    share = create(:addressbook_share, addressbook: shared, user: user)
+    shared.contacts.create!(uri: "zoe.vcf", vcard_data: Vcard::Parser.generate(uid: "zoe", full_name: "Zoe"))
+    selection = lambda do
+      get all_contacts_path, params: { addressbook_id: shared.id }
+      [names, page.css("[name='ids[]']").size, page.at_css(".contacts__select")["hidden"].nil?]
+    end
+
+    expect(selection.call).to eq([["Zoe"], 0, false])
+    share.update!(permission: "write")
+    expect(selection.call).to eq([["Zoe"], 1, true])
+  end
+
+  it "says how to fill an empty group, to those who can" do
+    add("Anna")
+    group = create(:contact_group, addressbook: book, name: "Tennis")
+    get all_contacts_path, params: { addressbook_id: book.id, group_id: group.id }
+    expect(page.at_css(".empty").text).to include("“Tennis” is empty", "press “Group”")
+    expect(page.at_css(".empty a")["href"]).to eq(all_contacts_path(addressbook_id: book.id, anchor: "select"))
+
+    shared = create(:addressbook)
+    create(:addressbook_share, addressbook: shared, user: user)
+    get all_contacts_path, params: { addressbook_id: shared.id, group_id: create(:contact_group, addressbook: shared, name: "Golf").id }
+    expect(page.at_css(".empty").text).to include("“Golf” is empty")
+    expect(page.at_css(".empty").text).not_to include("press")
+  end
+
+  it "is not kept with a message, or the way back would show that again" do
+    delete addressbook_contact_path(book.uri, add("Anna").uri)
+    get all_contacts_path
+    expect(response.headers["Cache-Control"]).to include("no-store")
+    get all_contacts_path
+    expect(response.headers["Cache-Control"]).not_to include("no-store")
+  end
+
+  it "says where the contacts are, one by one and all together, for the menus of the selection" do
+    hidden = create(:addressbook)
+    create(:addressbook_share, :write, addressbook: hidden, user: user)
+    add("Anna", "CATEGORIES:Tennis,Golf")
+    add("Bea")
+    hidden.contacts.create!(uri: "zoe.vcf", vcard_data: Vcard::Parser.generate(uid: "zoe", full_name: "Zoe", categories: ["Pests"]))
+    create(:contact_group, addressbook: book, name: "Empty")
+    secret = hidden.contact_groups.find_or_create_by!(name: "Pests")
+    secret.update!(call_screening_policy: "block")
+    create(:contact_group_membership, contact: hidden.contacts.sole, contact_group: secret) if secret.contacts.empty?
+    tennis, golf = %w[Tennis Golf].map { |name| book.contact_groups.find_by!(name: name).id.to_s }
+
+    get contact_rows_path, params: { page: 1 }
+    boxes = page.css("[name='ids[]']")
+    expect(boxes.map { |box| [box["data-books"], box["data-groups"].split.sort] }).to eq([[book.id.to_s, [tennis, golf].sort], [book.id.to_s, []]])
+
+    get contact_rows_path, params: { page: 2 }
+    expect(page.at_css("[name='ids[]']")["data-groups"]).to eq("")
+
+    get contact_rows_path, params: { places: 1 }
+    everybody = response.parsed_body.map { |_id, book_id, group_ids| [book_id, group_ids.map(&:to_s)] }
+    expect(everybody).to contain_exactly([book.id, a_collection_containing_exactly(tennis, golf)], [book.id, []], [hidden.id, []])
+  end
+
+  it "has no letters beside the few a search finds" do
+    add("Anna")
+    get all_contacts_path
+    expect(page.at_css(".letter-index")).to be_present
+    get all_contacts_path, params: { q: "anna" }
+    expect(page.at_css(".letter-index")).to be_nil
   end
 end

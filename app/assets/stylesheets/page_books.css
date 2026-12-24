@@ -109,6 +109,7 @@
 
   /* ---------- Sharing ---------- */
 
+  .share-again { margin-top: var(--s-2); }
   .share-rights__means { display: block; color: var(--muted); font: var(--small); }
   .public-link { gap: var(--s-3); margin-top: var(--s-3); }
   @media (min-width: 768px) { .public-link__off { margin-left: auto; } }
@@ -152,7 +153,8 @@
   /* ---------- What a stranger with the link sees ---------- */
 
   .public-book__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
-  .public-book__tools .search { flex: 1 1 16rem; }
+  .public-book__search { display: flex; flex: 1 1 16rem; gap: var(--s-2); }
+  .public-book__search .search { flex: 1; min-width: 0; }
   .public-person { min-height: 64px; }
   @media (max-width: 767.98px) { .public-person .avatar { display: none; } }
   .public-person .row__title { font-size: 1rem; line-height: 1.5rem; }
@@ -163,4 +165,5 @@
   .public-person .row__title button:focus-visible::after { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: var(--r-1); }
   @media (hover: hover) { .public-person:has(.row__title button):hover { background: var(--surface-2); } }
   .public-person .menu__item span { min-width: 0; overflow-wrap: anywhere; }
+  .public-person .menu__item span + span { flex: none; margin-left: auto; }
 }

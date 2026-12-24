@@ -35,6 +35,52 @@ RSpec.describe "Log of calls", type: :request do
   describe "signed in" do
     before { login_as(user) }
 
+    it "loses the calls of a deleted contact until it is restored, and the question says so" do
+      anna, bea = contact("Anna", phones: ["+393331234567"]), contact("Bea")
+      2.times { call_from(anna) }
+      question = lambda do |person|
+        get addressbook_contact_path(book.uri, person.uri)
+        page.at_css("#card-menu form:has([name=_method][value=delete])")["data-turbo-confirm"]
+      end
+
+      expect(question.(anna)).to end_with("The 2 calls leave the call log too; they come back if you restore the contact.")
+      expect(question.(bea)).not_to include("call")
+
+      delete addressbook_contact_path(book.uri, anna.uri)
+      expect(ContactCall.count).to eq(0)
+      post restore_trash_path, params: { version_ids: [flash[:undo_version_id]] }
+      expect(ContactCall.count).to eq(2)
+    end
+
+    it "says that people who are only in a shared book are not in it, to those who have one" do
+      sentence = "Calls from people who are only in an address book shared with you do not appear"
+      get calls_path
+      expect(page.text).not_to include(sentence)
+
+      share = create(:addressbook_share, :write, addressbook: create(:user).addressbooks.first, user: user, status: "pending")
+      get calls_path
+      expect(page.text).not_to include(sentence)
+
+      share.update!(status: "accepted")
+      [calls_path, calls_path(q: "Neri")].each do |path|
+        get path
+        expect(page.at_css("main").text).to include(sentence)
+      end
+      call_from(contact("Anna"))
+      get calls_path
+      expect(page.at_css("main").text).to include(sentence)
+    end
+
+    it "does not tell a guest who may delete a contact of its calls" do
+      theirs = create(:user).addressbooks.first
+      create(:addressbook_share, :write, addressbook: theirs, user: user)
+      person = contact("Carla", in_book: theirs)
+      call_from(person)
+
+      get addressbook_contact_path(theirs.uri, person.uri, ab: theirs.id)
+      expect(page.at_css("#card-menu form:has([name=_method][value=delete])")["data-turbo-confirm"]).not_to include("call")
+    end
+
     it "groups the calls by day in the server's time zone, the newest first" do
       Time.use_zone("Europe/Rome") do
         travel_to Time.zone.local(2026, 1, 10, 12) do

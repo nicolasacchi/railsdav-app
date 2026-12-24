@@ -1,0 +1,22 @@
+<%# What the user did, newest first; undoing leads back to +return_to+. %>
+<%# locals: (operations:, return_to:) %>
+<div class="panel">
+  <ul class="rows">
+    <% operations.each do |operation| %>
+      <% label = operation_label(operation) %>
+      <li class="row">
+        <div class="row__main">
+          <p class="row__title"><%= link_to label, operation_path(operation) %></p>
+          <p class="row__sub"><%= call_moment(operation.created_at) %></p>
+        </div>
+        <% if operation.anything_to_undo? %>
+          <div class="row__end">
+            <% words, question = operation_undo_words(operation) %>
+            <%= button_to undo_operation_path(operation), class: "btn btn--sm", params: { return_to: return_to },
+                  data: { confirm_label: words }, form: { data: { turbo_confirm: question } } do %><%= t("trash.undo") %><span class="visually-hidden">: <%= label %></span><% end %>
+          </div>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+</div>

@@ -5,9 +5,16 @@ module RailsdavAuthentication
   # device has this cookie besides, which opens the next one.
   STAY_COOKIE = :_railsdav_app_stay
   STAY_FOR = 60.days
+  # Names the session to the page's own script, which compares it when an old page
+  # is shown again (app/javascript/lib/session.js). It opens nothing.
+  MARK_COOKIE = :_railsdav_app_mark
+  # Instead of the mark once somebody has logged out. Without any cookie the browser
+  # was closed, and whoever stays signed in still is.
+  SIGNED_OUT = "out".freeze
 
   included do
-    helper_method :current_user
+    helper_method :current_user, :session_mark
+    before_action :mark_session
     before_action :require_login
     before_action :require_email
     before_action :renew_stay
@@ -50,11 +57,39 @@ module RailsdavAuthentication
     session[:user_id] = user.id
     session[:auth] = session_stamp(user)
     @current_user = user
+    write_mark
   end
 
   def end_session
     reset_session
     request.cookie_jar.delete(STAY_COOKIE)
+    set_mark_cookie(SIGNED_OUT)
+  end
+
+  # A random name for this session; nil when nobody is signed in.
+  def session_mark
+    session[:mark] if current_user
+  end
+
+  # A page and its cookie must agree, or the page would leave again at once: so
+  # both are looked after with every page.
+  def mark_session
+    return unless asks_for_page?
+
+    if current_user
+      write_mark if session[:mark].nil? || request.cookie_jar[MARK_COOKIE] != session[:mark]
+    elsif request.cookie_jar[MARK_COOKIE] && request.cookie_jar[MARK_COOKIE] != SIGNED_OUT
+      request.cookie_jar.delete(MARK_COOKIE)
+    end
+  end
+
+  def write_mark
+    session[:mark] ||= SecureRandom.hex(8)
+    set_mark_cookie(session[:mark])
+  end
+
+  def set_mark_cookie(value)
+    request.cookie_jar[MARK_COOKIE] = { value: value, secure: request.ssl?, same_site: :lax }
   end
 
   # Not +cookies+ anywhere here: in PagesController that is the cookie page.

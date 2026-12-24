@@ -167,6 +167,7 @@ RSpec.describe ContactOperation, type: :model do
         define_method(:initialize) { |operation| @operation = operation }
         define_method(:call) { @operation.advance! }
         define_method(:undo) { undone << @operation.id }
+        define_method(:undoable?) { true }
       end)
       operation = described_class.run!(user: user, kind: "bulk", total: 1)
       expect(operation).to have_attributes(status: "done", done_count: 1)

@@ -35,6 +35,29 @@ RSpec.describe "AddressbookShares", type: :request do
       expect(share.user_id).to be_nil
     end
 
+    it "sends the invitation again to somebody who has another address by now, and keeps one of each person" do
+      invite = ->(email) { post addressbook_shares_path(addressbook.uri), params: { email: email, permission: "write" } }
+      old_address = other_user.email
+      addressbook.shares.create!(invited_email: "new@example.com", permission: "read", status: "pending")
+      invite.call(old_address)
+      other_user.update!(email: "new@example.com")
+
+      expect { invite.call("new@example.com") }.to change { ActionMailer::Base.deliveries.count }.by(1)
+      expect(flash[:notice]).to eq("Invitation sent again to new@example.com.")
+      expect(ActionMailer::Base.deliveries.last.to).to eq(["new@example.com"])
+      expect(addressbook.shares.sole).to have_attributes(user: other_user, invited_email: "new@example.com", permission: "write")
+    end
+
+    it "does not take the invitation of whoever had the address before" do
+      post addressbook_shares_path(addressbook.uri), params: { email: other_user.email }
+      address = other_user.email
+      other_user.update!(email: "moved@example.com")
+      newcomer = create(:user, email: address)
+
+      post addressbook_shares_path(addressbook.uri), params: { email: address }
+      expect(addressbook.shares.pluck(:user_id)).to contain_exactly(other_user.id, newcomer.id)
+    end
+
     it "rejects sharing with yourself" do
       post addressbook_shares_path(addressbook.uri), params: { email: owner.email }
       expect(flash[:alert]).to include("your own email")
@@ -73,6 +96,16 @@ RSpec.describe "AddressbookShares", type: :request do
 
       expect(flash[:notice]).to eq("#{other_user.username} can now edit the address book.")
       expect(share.reload).to be_writable
+    end
+
+    it "sends an open invitation again with a button" do
+      share = addressbook.shares.create!(invited_email: "bob@example.com", permission: "write", status: "pending", invitation_expires_at: 1.day.ago)
+      form = page.at_css("li:has(#share-#{share.id}) .row__main form")
+
+      post form["action"], params: form.css("input[name]").to_h { |input| [input["name"], input["value"]] }
+
+      expect(flash[:notice]).to eq("Invitation sent again to bob@example.com.")
+      expect(share.reload).to have_attributes(permission: "write", invitation_expired?: false)
     end
 
     it "tells open invitations from people and withdraws them" do

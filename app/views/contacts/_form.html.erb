@@ -2,7 +2,8 @@
 <%
   display = @display
   editing = @contact.persisted?
-  nameless = editing && display && nameless_card?(display)
+  # Of the card that is stored: the form that comes back has the fields it was sent with.
+  nameless = editing && display && nameless_card?(@contact.vcard_data_changed? ? Vcard::Parser.parse(@contact.vcard_data_in_database) : display)
   one_line = { class: "input", autocomplete: "off", enterkeyhint: "done" }
 %>
 <%= form_with url: url, method: http_method, local: true, multipart: true, class: "panel contact-form",
@@ -10,8 +11,18 @@
               contact_form_changed_value: @contact.errors.any?,
               contact_form_check_url_value: new_addressbook_contact_path(@addressbook.uri, **contact_route_params(@addressbook)),
               contact_form_except_value: @contact.id,
-              contact_form_question_value: t("contact_form.leave.question"), contact_form_leave_value: t("contact_form.leave.leave") } do |f| %>
+              contact_form_user_value: current_user.id, contact_form_save_anyway_value: t("contact_form.save_anyway"),
+              contact_form_question_value: t("contact_form.leave.question"), contact_form_leave_value: t("contact_form.leave.leave"),
+              contact_form_stay_value: t("contact_form.leave.stay") } do |f| %>
   <div class="contact-form__fields">
+  <div class="notice notice--ok contact-form__draft" role="status" hidden data-contact-form-target="draft">
+    <%= icon "pencil" %>
+    <p class="notice__text"><%= t("contact_form.draft.offer") %></p>
+    <div class="cluster">
+      <button type="button" class="btn btn--sm" data-action="contact-form#resume"><%= t("contact_form.draft.resume") %></button>
+      <button type="button" class="btn btn--quiet btn--sm" data-action="contact-form#discard"><%= t("contact_form.draft.discard") %></button>
+    </div>
+  </div>
   <% if @contact.errors.any? %>
     <div class="notice notice--danger" role="alert" tabindex="-1" data-contact-form-target="problem">
       <%= icon "alert-triangle" %>
@@ -44,7 +55,7 @@
   <% stored_picture = addressbook_contact_photo_path(@addressbook.uri, @contact.uri, v: @contact.photo_version, **contact_route_params(@addressbook)) if editing && @contact.has_photo_in_database %>
   <% removing = params[:remove_photo] == "1" %>
   <% shown_picture = chosen_picture || (stored_picture unless removing) %>
-  <div class="photo-field" data-controller="photo-picker">
+  <div class="photo-field" data-controller="photo-picker" data-action="contact-form:resumed@window->photo-picker#restored">
     <label class="photo-field__face" for="photo">
       <%= tag.img src: shown_picture, alt: t("contact_form.photo_preview"), width: 96, height: 96, class: "avatar avatar--lg",
                   hidden: shown_picture.nil?, data: { photo_picker_target: "preview", stored: stored_picture } %>
@@ -69,7 +80,7 @@
   <% if nameless %>
     <div class="field">
       <%= f.label :full_name, t("contacts.fields.full_name"), class: "field__label" %>
-      <%= f.text_field :full_name, value: editable_name(display), placeholder: display.full_name, **one_line %>
+      <%= f.text_field :full_name, value: editable_name(display), placeholder: shown_name(display.full_name), **one_line %>
     </div>
   <% else %>
     <div class="field-pair">
@@ -82,7 +93,7 @@
     </div>
   <% end %>
 
-  <div data-action="change->contact-form#check" data-contact-form-target="phones">
+  <div data-action="input->contact-form#checkSoon change->contact-form#check" data-contact-form-target="phones">
     <%= render "contacts/value_rows", field: :phones, kind: "phone", entries: display&.phones || [], new_label: "CELL",
                input: { type: "tel" } %>
     <div class="already-saved" role="status" data-contact-form-target="saved"><%= render "contacts/already_saved", numbers: display.phones.pluck(:value) if display && !editing %></div>
@@ -106,7 +117,14 @@
       <%= label_tag :call_screening_policy, t("calling.heading"), class: "field__label" %>
       <%= select_tag :call_screening_policy, call_choice_options(@call_choice || call_choice(@contact)),
                      class: "select", "aria-describedby": "calls-hint" %>
-      <p class="field__hint" id="calls-hint"><%= t(".calls_hint") %></p>
+      <%# The words of the contact's page. A group ticked below may change it. %>
+      <% inherited = @contact.inherited_screening %>
+      <p class="field__hint" id="calls-hint">
+        <%= t(".calls_hint", choice: t("calling.policies.#{inherited.policy}")) %>
+        <%= t("calling.hints.#{inherited.policy}") %>
+        <%= t("calling.sources.#{inherited.source}", name: inherited.group || @addressbook.displayname) %>
+        <% if inherited.source == "addressbook" && @groups.any?(&:call_screening_policy) %><%= t(".calls_hint_groups") %><% end %>
+      </p>
     </div>
   <% end %>
 

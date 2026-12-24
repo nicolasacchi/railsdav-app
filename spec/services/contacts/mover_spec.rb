@@ -52,6 +52,16 @@ RSpec.describe Contacts::Mover do
     expect(Vcard::Parser.member_uids(list.cards.first.vcard_data)).to be_empty
   end
 
+  it "keeps somebody blocked where a group of that name blocks nobody" do
+    contact.contact_groups.sole.update!(call_screening_policy: "block")
+    tennis = target.contact_groups.create!(name: "Tennis")
+
+    move
+
+    expect(Contact.find(contact.id).effective_screening_policy).to eq("block")
+    expect(tennis.reload.call_screening_policy).to be_nil
+  end
+
   it "keeps the groups in the history, so that going back does not lose them" do
     CallLists.create!(book)
     book.contact_groups.find_by!(call_screening_policy: "block").enlist!(contact)

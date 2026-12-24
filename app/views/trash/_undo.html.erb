@@ -1,8 +1,9 @@
 <%# "Annulla" next to the message about a deletion. A controller asks for it with
     flash[:undo_version_id] (one contact: Contact#deletion_version) or
-    flash[:undo_operation_id] (a ContactOperation). A decision about a caller cannot
-    be taken back but changed: flash[:change_contact_path] leads to the contact.
-    flash[:undo_dismissal] holds the contacts that were said to be different people. %>
+    flash[:undo_operation_id] (a ContactOperation). flash[:undo_path]: an address that
+    takes it back by itself (a decision about a caller: undo_decision_path).
+    flash[:undo_dismissal] holds the contacts that were said to be different people.
+    flash[:merged_card]: the address of the card that keeps the data of a restored one. %>
 <% here = request.fullpath if request.get? %>
 <% if flash[:undo_version_id] %>
   <%= button_to t("trash.undo"), restore_trash_path, params: { version_ids: [flash[:undo_version_id]], return_to: here }.compact, class: "btn btn--sm" %>
@@ -10,6 +11,8 @@
   <%= button_to t("trash.undo"), undo_operation_path(flash[:undo_operation_id]), params: { return_to: here }.compact, class: "btn btn--sm" %>
 <% elsif flash[:undo_dismissal] %>
   <%= button_to t("trash.undo"), dismiss_duplicates_path, params: { ids: flash[:undo_dismissal], undo: 1, return_to: here }.compact, class: "btn btn--sm" %>
-<% elsif flash[:change_contact_path] %>
-  <%= link_to t("auto_contacts.change"), flash[:change_contact_path], class: "btn btn--sm" %>
+<% elsif flash[:undo_path] %>
+  <%= button_to t("trash.undo"), flash[:undo_path], params: { return_to: here }.compact, class: "btn btn--sm" %>
+<% elsif flash[:merged_card] %>
+  <%= link_to t("trash.restore.open_merged"), flash[:merged_card], class: "btn btn--sm" %>
 <% end %>

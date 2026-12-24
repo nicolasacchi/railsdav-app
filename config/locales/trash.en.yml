@@ -6,30 +6,38 @@ en:
       one: "1 day left"
       other: "%{count} days left"
     last_day: "last day"
+    former_book: "was in “%{book}”, which is gone"
+    group_card: "List of a group"
 
     show:
       title: "Trash"
-      back: "Tidy up"
       intro: "What you delete stays here for %{days} days, then it is gone for good."
       empty: "The Trash is empty. What you delete stays here for %{days} days."
-      no_match: "Nobody called “%{query}” is in the Trash."
+      no_match: "Nothing in the Trash matches “%{query}”."
       show_all: "Show everything"
-      search: "Search by name"
+      search: "Search name, number or email"
       search_submit: "Search"
       together: "Deleted together"
       single: "One at a time"
       cards:
         one: "1 card"
         other: "%{number} cards"
-      together_text:
-        one: "1 card deleted in one go, %{left}."
-        other: "%{number} cards deleted in one go, %{left}."
+      see_cards:
+        one: "See the card"
+        other: "See the %{number} cards"
+      see_people:
+        one: "See the person"
+        other: "See the %{number} people"
+      all_together: "All (%{count})"
       deleted_html: "deleted %{moment} %{origin}"
       all: "Select all"
       all_of_page: "Select all on this page"
       restore: "Restore"
       restore_one: "Restore %{name}"
       restore_all: "Restore all"
+      restore_confirm:
+        one: "Restore 1 card? Things go back to before this: “%{what}”. What was changed later stays as it is."
+        other: "Restore %{number} cards? Things go back to before this: “%{what}”. What was changed later stays as it is."
       restore_chosen: "Restore the chosen ones"
       restore_count:
         one: "Restore 1 contact"
@@ -43,6 +51,17 @@ en:
       restored:
         one: "%{name}: contact restored."
         other: "%{count} contacts restored."
+      other_book: "It is in “%{book}”, because the address book “%{former}” is gone."
+      other_book_of_several:
+        one: "1 is in “%{book}”, because its address book is gone."
+        other: "%{count} are in “%{book}”, because their address book is gone."
+      book_shared: "Other people can see “%{book}”."
+      book_public: "“%{book}” has a public link: whoever has the link can see it."
+      merged: "The card of %{name}, which it had been merged into, keeps its data too."
+      merged_of_several:
+        one: "The data of 1 also stays in the card it had been merged into."
+        other: "The data of %{count} also stays in the cards they had been merged into."
+      open_merged: "Open that card"
       nothing_chosen: "Nothing was restored. Choose at least one contact that is still in the Trash."
 
     destroy:

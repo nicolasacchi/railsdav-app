@@ -4,6 +4,7 @@ it:
       shared_by_html: "Condivisa da <strong>%{username}</strong> · %{people}"
       list: "Persone"
       search: "Cerca un nome o un numero"
+      search_button: "Cerca"
       nobody_found: "Nessuno trovato per «%{query}»."
       show_all: "Mostra tutti"
       download_all: "Scarica tutti (vCard)"

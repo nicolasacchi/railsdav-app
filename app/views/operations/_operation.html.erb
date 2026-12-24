@@ -11,7 +11,10 @@
           <% if operation.status == "pending" %>
             <%= t("operations.show.waiting") %>
           <% else %>
-            <%= t("operations.show.#{operation.undoing? ? "undoing" : "running_#{operation.kind}"}", done: number.(done), total: number.(operation.total)) %>
+            <% key = operation.undoing? ? "undoing" : "running_#{operation.kind}" %>
+            <%# The steps of a book are its people and the lists of its groups. %>
+            <%= operation.undoing? && operation.kind == "delete_book" ? t("operations.show.undoing_book", percent: number_to_percentage(done * 100.0 / [operation.total, 1].max, precision: 0)) :
+                  t("operations.show.#{key}", done: number.(done), total: number.(operation.total)) %>
           <% end %>
         </p>
         <progress class="progress" value="<%= done %>" max="<%= [operation.total, 1].max %>" aria-label="<%= t("operations.show.progress") %>"></progress>
@@ -34,8 +37,10 @@
         <div role="status" class="operation__result">
           <% if operation.kind == "bulk" %>
             <% bulk_change_report(operation).each do |sentence| %><p><%= sentence %></p><% end %>
+          <% elsif operation.kind == "delete_book" %>
+            <p><%= operation_label(operation) %>.</p>
           <% else %>
-            <% deleted = operation.contact_versions.deletions.count %>
+            <% deleted = operation.contact_versions.deletions.not_restored.count %>
             <p><%= t("operations.show.merged", count: operation.done_count, number: number.(operation.done_count)) %></p>
             <% if deleted.positive? %><p><%= t("operations.show.in_trash", count: deleted, number: number.(deleted), days: ContactVersion::KEPT_FOR.in_days.to_i) %></p><% end %>
             <% merge_skips(operation).each do |reason, count| %>
@@ -45,15 +50,20 @@
         </div>
       <% end %>
 
+      <% can_undo = operation.anything_to_undo? %>
+      <% if operation.emptied_count.positive? && !can_undo && operation.status != "undone" %><p><%= operation_undo_refusal(operation) %></p><% end %>
       <div class="cluster">
         <% if operation.kind == "merge" %>
           <%= link_to t("operations.show.to_duplicates"), duplicates_path_of(operation), class: "btn btn--primary" %>
         <% else %>
           <%= link_to t("operations.show.to_contacts"), all_contacts_path, class: "btn btn--primary" %>
         <% end %>
-        <% if operation.undoable? %>
-          <%= button_to t("operations.show.undo"), undo_operation_path(operation), class: "btn",
-                data: { turbo_confirm: t("operations.show.undo_confirm") } %>
+        <% if operation.kind == "delete_book" && can_undo && (count = operation.in_trash.count).positive? %>
+          <%= link_to see_deleted_words(operation, count), trash_path(operation: operation.id), class: "btn" %>
+        <% end %>
+        <% if can_undo %>
+          <% words, question = operation_undo_words(operation) %>
+          <%= button_to words, undo_operation_path(operation), class: "btn", data: { turbo_confirm: question } %>
         <% end %>
       </div>
     <% end %>

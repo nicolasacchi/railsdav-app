@@ -357,13 +357,13 @@ RSpec.describe AutoContact, type: :model do
     end
 
     it "no longer calls the contact unverified in the note" do
-      expect(card_of(captured.confirm!).note).to eq("Added automatically after a call on 2026-12-22.")
+      expect(card_of(captured.confirm!).note).to eq("Added automatically after a call on 22 December 2026.")
 
       looked_up = captured
       note = "#{AutoContact.lookup_note(Date.new(2026, 12, 23))}\nVia Roma 1, Roma"
       looked_up.contact.update!(vcard_data: AutoContact.caller_vcard(phone: phone, note: note))
       expect(card_of(looked_up.confirm!).note)
-        .to eq("Filled in automatically from an online lookup on 2026-12-23.\nVia Roma 1, Roma")
+        .to eq("Filled in automatically from an online lookup on 23 December 2026.\nVia Roma 1, Roma")
     end
 
     I18n.available_locales.product(%i[capture_note lookup_note]).each do |locale, kind|
@@ -372,7 +372,19 @@ RSpec.describe AutoContact, type: :model do
         auto_contact = captured
         auto_contact.contact.update!(vcard_data: AutoContact.caller_vcard(phone: phone, note: note))
 
-        expect(card_of(auto_contact.confirm!).note).to eq(note[/\A.*2026-12-22\./])
+        expect(card_of(auto_contact.confirm!).note).to eq(note.sub(/ (Unverified|Non verificato)\.\z/, ""))
+        expect(note).to include("22").and include("2026")
+        expect(note).not_to match(/Unverified|2026-12/) if locale == :it
+      end
+    end
+
+    it "knows its note with the date as it was written at first" do
+      { "Added automatically after a call on 2026-12-22." => " Unverified.",
+        "Completato automaticamente con una ricerca online il 2026-12-22." => " Non verificato." }.each do |kept, taken_back|
+        auto_contact = captured
+        auto_contact.contact.update!(vcard_data: AutoContact.caller_vcard(phone: phone, note: kept + taken_back))
+
+        expect(card_of(auto_contact.confirm!).note).to eq(kept)
       end
     end
 

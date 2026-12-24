@@ -1,17 +1,27 @@
 class ContactsController < ApplicationController
   include FindsContact
+  include RemembersWayBack
 
   before_action :set_addressbook
   before_action :set_contact, only: [:show, :edit, :update, :destroy, :export, :call_policy]
   before_action :require_writable_addressbook, only: [:new, :create, :edit, :update, :destroy]
   before_action :require_own_addressbook, only: :call_policy
   before_action :note_where_from, only: [:show, :new, :edit]
-  helper_method :nameless_card?, :editable_name, :call_choice, :chosen_picture, :contacts_with_numbers, :way_back
+  helper_method :nameless_card?, :editable_name, :call_choice, :chosen_picture, :contacts_with_numbers, :way_back, :unusable_value?
 
   FORM_FIELDS = %i[
     full_name first_name last_name name_prefix middle_name name_suffix nickname pronouns emails phones
     organization title role note birthday anniversary urls addresses impp social_profiles gender
   ].freeze
+  # The least a value typed into the form must have.
+  VALUE_SHAPES = { phones: /\d/, emails: /\A[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;.]{2,}\z/ }.freeze
+
+  # The address of a new contact that was refused. The browser asks for it again on
+  # a step back; the form there offers what was typed.
+  def index
+    flash.keep
+    redirect_to new_addressbook_contact_path(@addressbook.uri, **contact_route_params(@addressbook))
+  end
 
   def show
     @display = @contact.encrypted? ? nil : Vcard::Parser.parse(@contact.vcard_data)
@@ -41,7 +51,7 @@ class ContactsController < ApplicationController
 
     @contact = @addressbook.contacts.new(uri: generate_uri, vcard_data: vcard_data)
 
-    if (problem = unusable_card_reason(raw, require_identity: true) || hidden_group_reason(vcard_data) || unusable_call_choice_reason || @photo_problem)
+    if (problem = unusable_card_reason(raw, vcard_data) || hidden_group_reason(vcard_data) || unusable_call_choice_reason || @photo_problem)
       @contact.errors.add(:base, problem)
     elsif save_contact(@contact) { announce_creation(ticked) }
       change_call_policy(submitted_call_choice)
@@ -88,9 +98,10 @@ class ContactsController < ApplicationController
 
     # Ticking a group can change what decides the calls, so this is read first.
     choice = changed_call_choice
+    stored = @contact.vcard_data
     @contact.assign_attributes(vcard_data: vcard_data)
 
-    if (problem = unusable_card_reason(raw, require_identity: false) || hidden_group_reason(vcard_data) || unusable_call_choice_reason || @photo_problem)
+    if (problem = unusable_card_reason(raw, vcard_data, stored: stored) || hidden_group_reason(vcard_data) || unusable_call_choice_reason || @photo_problem)
       @contact.errors.add(:base, problem)
     elsif save_contact(@contact) { announce_update(ticked, unticked) }
       change_call_policy(choice)
@@ -130,6 +141,7 @@ class ContactsController < ApplicationController
     return redirect_to contact_page(@contact), alert: problem if problem
 
     change_call_policy(choice)
+    flash[:undo_path] = helpers.undo_decision_path(@contact)
     redirect_to contact_page(@contact), notice: t(".saved", choice: t("calling.policies.#{call_choice(@contact)}"))
   end
 
@@ -142,11 +154,11 @@ class ContactsController < ApplicationController
 
     case params[:export_format]&.downcase
     when "vcf"
-      send_data @contact.vcard_data, filename: @contact.uri, type: "text/vcard"
+      send_data @contact.vcard_data, filename: Contacts::Exporter.filename(@contact.cached_display_name, "vcf"), type: "text/vcard"
     when "csv"
-      send_data Contacts::Exporter.to_csv([ @contact ]), filename: "#{@contact.uri.sub('.vcf', '')}.csv", type: "text/csv"
+      send_data Contacts::Exporter.to_csv([ @contact ]), filename: Contacts::Exporter.filename(@contact.cached_display_name, "csv"), type: "text/csv"
     when "json"
-      send_data Contacts::Exporter.to_json([ @contact ]), filename: "#{@contact.uri.sub('.vcf', '')}.json", type: "application/json"
+      send_data Contacts::Exporter.to_json([ @contact ]), filename: Contacts::Exporter.filename(@contact.cached_display_name, "json"), type: "application/json"
     else
       redirect_to contact_page(@contact), alert: t(".unknown_format")
     end
@@ -174,7 +186,7 @@ class ContactsController < ApplicationController
   # Contacts in the user's own books that have one of these numbers.
   def contacts_with_numbers(numbers, except: nil)
     e164 = numbers.first(20).filter_map do |value|
-      number = Phonelib.parse(value.to_s, Railsdav.phone_default_country)
+      number = Phonelib.parse(WrittenNumber.before_remark(value) || value.to_s, Railsdav.phone_default_country)
       number.e164 if number.valid?
     end
     return [] if e164.empty?
@@ -195,12 +207,8 @@ class ContactsController < ApplicationController
     return if turbo_frame_request?
     return session.delete(:way_back) if request.referer.blank?
 
-    path = url_from(request.referer) && URI(request.referer).request_uri
-    controller = Rails.application.routes.recognize_path(path)[:controller] if path && path.length < 1000
-    section = UiHelper::NAV_SECTIONS[controller]
-    session[:way_back] = [path, section] if section && (section != :contacts || controller == "contact_lists")
-  rescue ActionController::RoutingError, URI::InvalidURIError
-    nil
+    page = page_before
+    session[:way_back] = [page.path, page.section] if page && (page.section != :contacts || page.controller == "contact_lists")
   end
 
   # [path, section of the navigation it belongs to]
@@ -337,15 +345,31 @@ class ContactsController < ApplicationController
     without_uid.sub(/^(VERSION:[^\r\n]*\r?\n)/i) { "#{$1}UID:#{SecureRandom.uuid}\r\n" }
   end
 
-  def unusable_card_reason(raw, require_identity:)
-    if raw
-      t("contacts.errors.raw_vcard_start") unless raw.strip.match?(/\ABEGIN:VCARD/i)
-    elsif require_identity
-      form = contact_form_params.to_h
-      entered = form.values_at("full_name", "first_name", "last_name", "organization") +
-                Vcard::Parser.labelled_entries(form["emails"]) + Vcard::Parser.labelled_entries(form["phones"])
-      t("contacts.errors.nothing_entered") if entered.all?(&:blank?)
+  # +stored+: the card before an edit. What was in it already never stops a save:
+  # phones store strange things, and cards that say nothing.
+  def unusable_card_reason(raw, vcard_data, stored: nil)
+    return (t("contacts.errors.raw_vcard_start") unless raw.strip.match?(/\ABEGIN:VCARD/i)) if raw
+
+    before = Vcard::Parser.parse(stored)
+    # The parser takes an e-mail, a number or a company for a missing name.
+    if Vcard::Parser.parse(vcard_data).full_name.blank? && (before.nil? || before.full_name.present?)
+      return t("contacts.errors.nothing_entered")
     end
+
+    form = contact_form_params.to_h
+    @unusable_values = VALUE_SHAPES.to_h do |field, shape|
+      typed = Vcard::Parser.labelled_entries(form[field.to_s]).map { |entry| one_line(entry[:value]) }
+      known = before ? before.public_send(field).map { |entry| one_line(entry[:value]) } : []
+      # The page for wrong numbers takes no other wrong one, unless the user insists.
+      callable_only = field == :phones && params[:callable_only] == "1"
+      [field, (typed - known).reject { |value| value.match?(shape) && (!callable_only || helpers.callable_number?(value)) }]
+    end
+    t("contacts.errors.unusable_values") if @unusable_values.values.any?(&:any?)
+  end
+
+  # Whether the form comes back because of this value.
+  def unusable_value?(field, value)
+    @unusable_values.present? && @unusable_values.fetch(field, []).include?(one_line(value))
   end
 
   # A guest's card must not stand for a group that decides calls: who is on it
@@ -400,13 +424,15 @@ class ContactsController < ApplicationController
   end
 
   # Every change is pushed to callscreen, so an unchanged choice is left alone.
-  # Picking the "screen" the server gave a new caller is a change: it makes it
-  # the user's own.
+  # About a caller who waits for a decision even the same choice is one.
   def change_call_policy(choice)
     return if choice.nil?
-    return if choice == call_choice(@contact) && !@contact.effective_screening.automatic?
+    waiting = @contact.auto_contact.present? && choice != Contacts::PolicyChange::INHERIT
+    return if choice == call_choice(@contact) && !waiting
 
-    Contacts::PolicyChange.call(contact: @contact, policy: choice)
+    # The history tells of it. A decision about a caller leaves a version by itself.
+    @contact.keep_version! unless @contact.previously_new_record? || waiting
+    @contact = Contacts::PolicyChange.decide(contact: @contact, policy: choice)
   end
 
   # The groups the user ticked and unticked, against the boxes the page showed:
